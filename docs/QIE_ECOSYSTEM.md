@@ -1,0 +1,86 @@
+# Tidewire: QIE Ecosystem Integration
+
+> QIE judges give bonus points to projects that integrate several QIE components (QIE Wallet, QIE, QIE ID, QIEDEX, Oracles). Tidewire integrates all of them. Facts below were collected on 24 Nov 2026 from QIE's docs, the QIEDEX API and the QIE explorer. **Re-verify every address on the explorer before mainnet use.** This document wins over older docs on QIE integration details.
+
+---
+
+## 1. QIE Mainnet
+- Chain 1990. RPCs `rpc1mainnet` … `rpc5mainnet.qie.digital`.
+- **Tidewire is mainnet-only.** A QIE testnet (chain 1983) exists but is not used. Local development uses the in-process Hardhat chain (31337) with MockUSDC.
+- The app and Hardhat config must use a **fallback across all RPCs** and must not depend on rpc1 alone (the founder's first probe saw `rpc1testnet` time out, so single-endpoint dependence is a known risk). The mainnet probe report decides the default RPC.
+
+## 2. QIE Wallet
+- Detect via EIP-6963 `info.rdns === 'me.qiewallet'`; `window.qie` is its dedicated provider.
+- Signup and login screens show **"Continue with QIE Wallet"** as the first wallet option (above MetaMask). Sign-in = sign a one-time message (SIWE-style) proving wallet ownership, linked to the Tidewire account.
+- Install link when missing: qiewallet.me.
+
+## 3. QIE Stable Coin (QUSDC)
+- `0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5`, 6 decimals, verified source, no pause/blacklist/proxy.
+- Backed 1:1 by WUSDC `0xA6d5BadE588699aD37dc29110aca0852575e26cb`.
+- Other tokens also call themselves "QUSDC" on mainnet. **Always identify by address**, and cross-check against the QIEDEX verified list (`/tokens/verified`).
+
+## 4. QIEDEX (swaps)
+Contracts (from QIEDEX docs):
+
+| Contract | Address |
+|---|---|
+| Router | `0x08cd2e72e156D8563B4351eb4065C262A9f553Ef` |
+| Factory | `0x8E23128a5511223bE6c0d64106e2D4508C08398C` |
+| WQIE | `0x0087904D95BEe9E5F24dc8852804b547981A9139` |
+
+Public API, base `https://api.dex.qie.digital` (no API key; GET only; rate limit 120 requests/min per IP, 60/min on swap endpoints; OpenAPI at `/openapi.json`):
+- `/quote`: expected output + minimum after slippage
+- `/swap`: same, plus an **unsigned router transaction** and, if needed, an **unsigned approval transaction** (`recipient` required, `from` enables balance/allowance checks)
+- `/tokens`, `/tokens/{address}`: USD prices and liquidity
+- `/tokens/verified`: the official verified token list
+- `/pairs`, `/summary`, `/health`
+
+**Liquidity reality (24 Nov 2026):** the main WQIE/QUSDC pool held about 28.3k WQIE and 4.6k QUSDC (~$9.2k), with very low daily volume; total QIEDEX TVL was ~$26k. So:
+- Always show **price impact** and the minimum received before signing.
+- Block swaps whose price impact exceeds **3%**, and suggest a smaller amount.
+- Use swaps for small amounts (paying a small invoice in QIE, topping up network fees), not large treasury conversions.
+
+**Features using QIEDEX:**
+1. **Swap screen** (individual Assets sheet and business Treasury): QIE ↔ QUSDC using `/quote` then `/swap`; the user signs the returned unsigned transactions in their wallet.
+2. **Pay with QIE at checkout:** if the payer has no QUSDC but has QIE, offer "Pay with QIE". Step 1 swaps the needed QUSDC to the payer's own wallet via `/swap` (exact-output if the API supports it, otherwise exact-input with a small buffer), and step 2 is the normal `TidewireRouter.pay()`. The merchant always receives QUSDC. (A single-transaction swap-and-pay router function is a later upgrade, only after the QIEDEX router interface is confirmed.)
+3. **Top up network fees:** swap a small amount of QUSDC → QIE.
+4. **Token safety:** use `/tokens/verified` to label tokens and refuse unverified look-alikes.
+5. Rate limits: the server caches `/tokens` and `/summary` for 30 s; quotes are requested per user action only.
+
+## 5. QIE ID & QIE Pass
+What QIE has announced:
+- **QIE ID** = a human-readable payment name, e.g. `john.qie`. A free tier gives a random EVM-compatible ID (like `xyr34567.qie`); named IDs are a one-time paid purchase (from $5).
+- **QIE Pass** = reusable KYC (verification done once through QIE's partner Sumsub, then reused across participating platforms with user consent). Partners get a "simple integration widget". Announcements also mention an on-chain trust/reputation score.
+- **No public developer API or resolver contract was found** in QIE's docs as of 24 Nov 2026.
+
+**Action for the founder (now):** ask the QIE team (Telegram / info@qiewallet.me) for (1) the QIE ID name-resolution method (contract or API) for chain 1990, (2) QIE Pass partner widget access and its webhook/verification result format, and (3) whether a trust-score API exists. Record the answers in PROGRESS_LOG.
+
+**Integration design (works before and after access is granted):**
+- `packages/core/src/identity/qie-id.ts` exposes `resolveName(name) → address | null`, `reverseLookup(address) → name | null` and `getPassStatus(address) → 'verified' | 'unverified' | 'unknown'`, behind an adapter interface.
+- Until the real API is available, the adapter returns `null`/`'unknown'` and the UI falls back to Tidewire `@handles` and wallet addresses. **No fake verified badges.**
+- Send screens accept `name.qie`, `@handle` or `0x…`; a resolved name always shows the resolved short address and asks for confirmation before the first payment to it.
+- Profile: "Link your QIE ID" (shows your `.qie` name on receipts and your Receive screen).
+- Business verification page: "Verify with QIE Pass" button (H1 KYB path) once the widget is available.
+- Badges: "Verified with QIE Pass" on business profiles, invoices, checkout and recipient rows, only when the adapter returns `'verified'` from QIE's real data.
+
+## 6. QIE Oracle
+- QIE publishes oracle contracts on QIE L1, including a QIE price feed at `0x3Bc617cF3A4Bb77003e4c556B87b13D556903D17` (interface and decimals to confirm on-chain from the oracle docs).
+- Use it to show **network fees in USD**, and cross-check against the QIEDEX `/tokens` price. If they differ by more than 5% or the oracle is stale (> 1 h), hide the USD estimate.
+
+## 7. QIE Bridge
+- `https://bridge.qie.digital`: bridges USDC/USDT from Ethereum to QIE as `wUSDC.eth` (`0x0e93FAcc0a2cfD418403f3AD3EEfB5C8b2dfAec7`) / `wUSDT.eth`.
+- QIEDEX's bridge guide doesn't describe the QUSDC mint step. The QUSDC site (stable.qie.digital) describes WUSDC → QUSDC. **Founder: confirm the exact user path with the QIE team** before writing the in-app "Add dollars" guide.
+- In-app: "Add dollars" shows the bridge steps with links; never automates bridging in H0.
+
+## 8. Where each integration is built
+
+| Integration | Milestone |
+|---|---|
+| QIE Wallet sign-in + connect | M3 |
+| QUSDC settlement | M1, M5 onward |
+| QIE ID resolution, @handle fallback, Link QIE ID | M3 (adapter) + M5b (send/receive) |
+| QIEDEX swap screen, top up network fees | M5b |
+| Pay with QIE at checkout | M8b |
+| QIE Pass badges | M8b (if access granted; otherwise stays hidden) |
+| QIE Oracle USD fee estimate | M10 |
+| Bridge guide | M5b |

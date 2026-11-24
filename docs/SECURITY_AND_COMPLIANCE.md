@@ -1,0 +1,121 @@
+# Tidewire: Security & Compliance
+
+> This is a financial product. Security requirements are acceptance criteria, not suggestions. **I am not a lawyer; this document is engineering guidance, and anything marked "legal" must be confirmed by qualified counsel in each country you operate in.**
+
+---
+
+## 1. Prototype vs. licensed service (the honest line)
+
+| Tidewire H0 **is** | Tidewire H0 **is not** |
+|---|---|
+| Non-custodial software that prepares invoices, links and payment instructions, which users sign in their own wallets | A bank, money transmitter, e-money issuer, or exchange |
+| A record-keeping and reconciliation tool | A holder of customer funds (the router keeps no balance) |
+| | A fiat on/off-ramp (no fiat moves through Tidewire in H0) |
+
+**Legal actions before H2 (fiat):** entity incorporation, counsel opinion on the non-custodial model in each launch country, partnership only with **licensed** providers (they carry KYC/AML/sanctions obligations for fiat legs), terms of service + privacy policy reviewed by counsel, data protection registration where required (e.g. Nigeria's NDPA).
+
+The UI must never claim Tidewire is licensed, insured, or that funds are protected.
+
+---
+
+## 2. Threat model (top risks → controls)
+
+| # | Threat | Control |
+|---|---|---|
+| T1 | Account takeover → attacker changes recipient wallet → payouts stolen | 2FA (TOTP), required for OWNER/ADMIN when org `require2fa`; changing a recipient wallet resets verification, emails all admins, and payouts to wallets changed in the last 24h require approval |
+| T2 | Fake payment status (client lies "paid") | Status only from the indexer; `/submitted` → SETTLING at most |
+| T3 | Replay or double execution | Contract key-based replay protection; unique refs; idempotency keys; ledger idempotency |
+| T4 | Malicious invoice link (phishing lookalike) | Checkout shows the merchant's org name + verified receiving wallet; payment targets come **only** from server intent responses; wallet prompt shows the router address, which is listed on `/legal/contracts` |
+| T5 | Smart contract bug | Small non-upgradeable contract, OZ libs, 100% coverage, randomized tests, pause, no stored funds, external review before scaling volume |
+| T6 | Admin key compromise | Router owner = separate hardware wallet; deployer key drained after deploy; fee cap is a constant so even the owner can't exceed 1% |
+| T7 | Cross-tenant data leak | `forOrg()` tenant extension; authz on every handler; tests that try to read another org's resources by ID → 404 |
+| T8 | Credential stuffing / brute force | Rate limits; generic login errors; password ≥ 10 chars, checked against a common-password list; lockout backoff |
+| T9 | XSS / CSRF | React escaping, strict CSP, no `dangerouslySetInnerHTML`; SameSite=Lax cookies + Origin check on mutations |
+| T10 | SSRF / injection | No user-supplied URLs fetched server-side; Prisma parameterization; zod validation everywhere |
+| T11 | Secrets leak | Env validated at boot; no secrets in `NEXT_PUBLIC_*`; gitleaks in CI; `.env*` in `.gitignore` |
+| T12 | CSV injection in exports | Prefix cells starting with `= + - @ \t \r` with `'` |
+| T14 | Gas-faucet drain (bots farming free QIE) | One drip per verified email, device + IP limits, daily spend cap in code, faucet holds only QIE and is topped up manually, key only in the worker env |
+| T15 | Embedded-wallet provider compromise or outage | Non-custodial provider only (documented key model), key export available to users, connect-own-wallet fallback, provider status shown in /admin/providers |
+| T13 | Sanctioned addresses | H0: screen recipient and payer addresses against a sanctions/risk API **if** a free or affordable provider is chosen (founder decision); otherwise document the gap. H1: mandatory via provider |
+
+---
+
+## 3. Roles & permissions
+
+| Permission | OWNER | ADMIN | FINANCE | VIEWER |
+|---|:-:|:-:|:-:|:-:|
+| org:read | ✓ | ✓ | ✓ | ✓ |
+| org:update | ✓ | ✓ | | |
+| team:read | ✓ | ✓ | ✓ | ✓ |
+| team:manage | ✓ | ✓ (can't touch OWNERs) | | |
+| wallets:manage | ✓ | ✓ | | |
+| recipients:read | ✓ | ✓ | ✓ | ✓ |
+| recipients:manage | ✓ | ✓ | ✓ | |
+| invoices:read / links:read | ✓ | ✓ | ✓ | ✓ |
+| invoices:manage / links:manage | ✓ | ✓ | ✓ | |
+| payments:read | ✓ | ✓ | ✓ | ✓ |
+| payouts:create | ✓ | ✓ | ✓ | |
+| payouts:approve | ✓ | ✓ | | |
+| reports:read / reports:export | ✓ | ✓ | ✓ | read only |
+| audit:read | ✓ | ✓ | | |
+
+Implemented as a static map in `packages/core/src/authz/permissions.ts`; tested exhaustively. `PLATFORM_ADMIN` is separate and only grants `/admin`.
+
+**Approval rules:** payouts and batches with `amount ≥ org.approvalThresholdUnits` need approval by an OWNER/ADMIN who is **not** the requester. Single-member orgs: the threshold has no effect (with a UI note), because a self-approval is meaningless.
+
+---
+
+## 4. Authentication & sessions
+
+- Better Auth email+password; hashing by the library (scrypt/argon2). Email verification required before creating payments or invoices.
+- Sessions: HttpOnly, Secure, SameSite=Lax, 7-day rolling, revocable from Security settings. Rotate the session on login and on privilege change.
+- 2FA: TOTP + 10 one-time backup codes. Step-up re-auth (password or TOTP within the last 10 min) is required to: change wallets, change recipient wallets, change roles, disable 2FA, change the approval policy.
+- Security notifications (email + in-app): new login from a new device, password changed, 2FA enabled/disabled, wallet added/changed, recipient wallet changed, member role changed.
+- Login errors never reveal whether an email exists.
+
+## 5. Data protection
+
+- Minimise PII: name, email, optional country/address/tax ID for invoice customers. No government IDs in H0.
+- Encrypt at rest: managed Postgres encryption; additionally encrypt `Customer.taxId` and `addressLine` with AES-256-GCM using `DATA_ENCRYPTION_KEY` (32 bytes, from a secret manager) via `packages/core/src/crypto/fields.ts`.
+- Bank details (H2) are **never** stored by Tidewire. They're tokenised with the provider; we store the token plus the last 4 digits.
+- Logs: never log full emails in payment logs, signatures, session tokens, or request bodies of auth routes. Pino redaction paths configured.
+- Retention: audit logs and ledger forever (append-only); notifications 1 year; idempotency keys 7 days.
+- User data export + account deletion request flow (H1); deletion anonymises PII but keeps ledger and audit integrity.
+
+## 6. Application security checklist (CI or review gate per milestone)
+
+- [ ] zod validation on every route input (including query params)
+- [ ] authz on every route, with a test for VIEWER denial on mutations
+- [ ] tenant isolation test per resource
+- [ ] rate limits on auth, public, and intent routes
+- [ ] security headers: CSP (`default-src 'self'; connect-src 'self' https://*.qie.digital ...; frame-ancestors 'none'`), HSTS, nosniff, Referrer-Policy, Permissions-Policy
+- [ ] no secrets in the client bundle (`next build` + grep for env names)
+- [ ] `pnpm audit --prod` with no high/critical issues
+- [ ] gitleaks clean
+- [ ] webhook signature verification tested with a bad signature → 401
+- [ ] CSV export injection test
+
+## 7. Smart contract security
+
+See BLOCKCHAIN_ARCHITECTURE.md §4–5. Before mainnet volume exceeds a level the founder sets (suggested: $10k cumulative), get an independent review (a community auditor or QIE ecosystem security contacts) and publish the report.
+
+## 8. Incident runbook
+
+1. **Detect:** Sentry alert, indexer lag > 50 blocks, UNDER_REVIEW spike, user report.
+2. **Contain:** if funds are at risk → owner `pause()` on the router; set `MAINTENANCE_MODE=true` (the app disables new intents and shows a banner). Suspend affected orgs through admin (audited).
+3. **Investigate:** export audit logs, chain events, and Sentry traces; preserve evidence.
+4. **Communicate:** email affected users within 24h with facts, not speculation.
+5. **Recover:** fix, redeploy, unpause; write a post-mortem in `docs/incidents/YYYY-MM-DD.md`.
+
+## 9. Compliance roadmap (H1/H2)
+
+| Control | H0 | H1 | H2 |
+|---|---|---|---|
+| KYB (business verification) | none (disclosed) | provider-based KYB for orgs over a volume threshold | required for all fiat users |
+| KYC on individuals | none | for org owners via provider | per provider requirements |
+| Sanctions / wallet risk screening | optional (founder decision) | required for all counterparties | required |
+| Transaction monitoring | admin dashboards + thresholds | rules engine (velocity, amounts) | provider + internal |
+| Travel rule | n/a | assess with counsel | per jurisdiction |
+| Licensing | none (non-custodial software; confirm with counsel) | counsel opinion per market | licensed partner(s) |
+
+Provider choices for KYB, screening, and off-ramp must be researched per target country at the time of integration, and their **actual** supported countries, currencies and licences confirmed in writing. Do not assume coverage.
