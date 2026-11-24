@@ -1,0 +1,23 @@
+{
+  "name": "qie-probe",
+  "version": "1.0.0",
+  "description": "Standalone QIE feasibility + RPC probe (not part of the app)",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "private": "true",
+  "dependencies": {
+    "@nomicfoundation/hardhat-viem": "2.1.5",
+    "@openzeppelin/contracts": "5.1.0",
+    "@types/node": "26.6.6",
+    "hardhat": "2.22.17",
+    "ts-node": "10.9.2",
+    "typescript": "5.6.3",
+    "viem": "2.58.6"
+  }
+}

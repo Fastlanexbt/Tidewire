@@ -166,7 +166,7 @@ The most important background process. It turns on-chain events into payment sta
 1. Table `chain_cursors(chain_id, contract, last_block)`.
 2. Loop every `INDEXER_POLL_MS` (default 3000):
    - `head = getBlockNumber()`; `safe = head - CONFIRMATIONS` (default **3**; tune after measuring QIE finality, logged in PROGRESS_LOG).
-   - Fetch `getLogs` for `TidewireRouter` from `last_block+1` to `min(safe, last_block+MAX_RANGE)` (MAX_RANGE default 2000; halve on RPC error).
+   - Fetch `getLogs` for `TidewireRouter` from `last_block+1` to `min(safe, last_block+MAX_RANGE)` (MAX_RANGE default 2000; halve on RPC error). **Hard cap: QIE RPCs reject `getLogs` spans over 10,000 blocks** (measured 24 Nov 2026), so `MAX_RANGE` must never exceed 10000.
    - For each log, in a DB transaction: upsert `chain_events` (unique on `tx_hash, log_index`), then call `core.payments.applyChainEvent(event)`, then advance the cursor.
 3. `applyChainEvent` is **idempotent** (unique constraint + state-machine guard), so replaying blocks is safe.
 4. **Reconciler job** every 5 min: payments in `SETTLING` for > 10 min with a known `txHash` → fetch the receipt directly. If reverted → `FAILED` with reason. If not found after 30 min → `FAILED (tx_not_found)`; the user may retry with a new paymentRef.

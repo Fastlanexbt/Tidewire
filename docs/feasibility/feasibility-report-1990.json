@@ -1,0 +1,121 @@
+{
+  "chainId": 1990,
+  "verdict": "FEASIBLE WITH WARNINGS",
+  "feasibilityRouter": null,
+  "results": [
+    {
+      "id": "R1",
+      "check": "Chain ID",
+      "status": "PASS",
+      "detail": "expected 1990, got 1990"
+    },
+    {
+      "id": "R2",
+      "check": "RPC https://rpc1mainnet.qie.digital/",
+      "status": "PASS",
+      "detail": "head 12140819, 1097 ms"
+    },
+    {
+      "id": "R2",
+      "check": "RPC https://rpc2mainnet.qie.digital/",
+      "status": "PASS",
+      "detail": "head 12140819, 1381 ms"
+    },
+    {
+      "id": "R2",
+      "check": "RPC https://rpc3mainnet.qie.digital/",
+      "status": "PASS",
+      "detail": "head 12140819, 1419 ms"
+    },
+    {
+      "id": "R2",
+      "check": "RPC https://rpc4mainnet.qie.digital/",
+      "status": "PASS",
+      "detail": "head 12140820, 1248 ms"
+    },
+    {
+      "id": "R2",
+      "check": "RPC https://rpc5mainnet.qie.digital/",
+      "status": "PASS",
+      "detail": "head 12140820, 918 ms"
+    },
+    {
+      "id": "R2",
+      "check": "RPC redundancy",
+      "status": "PASS",
+      "detail": "5/5 endpoints healthy"
+    },
+    {
+      "id": "R3",
+      "check": "Average block time",
+      "status": "PASS",
+      "detail": "3.62 s over last 50 blocks"
+    },
+    {
+      "id": "R3",
+      "check": "Block gas limit",
+      "status": "PASS",
+      "detail": "4294967295"
+    },
+    {
+      "id": "R3",
+      "check": "EIP-1559 base fee",
+      "status": "PASS",
+      "detail": "1000000000 wei"
+    },
+    {
+      "id": "R3",
+      "check": "Gas price",
+      "status": "PASS",
+      "detail": "1125000000 wei"
+    },
+    {
+      "id": "R4",
+      "check": "Opcode PUSH0 (Shanghai)",
+      "status": "PASS",
+      "detail": "supported (informational; Tidewire compiles for paris and does not need it)"
+    },
+    {
+      "id": "R4",
+      "check": "Opcode TLOAD (Cancun)",
+      "status": "WARN",
+      "detail": "NOT supported — keep evmVersion 'paris' (already the case)"
+    },
+    {
+      "id": "R5",
+      "check": "eth_getLogs max range",
+      "status": "PASS",
+      "detail": "10000 blocks OK (set INDEXER_MAX_RANGE <= this)"
+    },
+    {
+      "id": "R6",
+      "check": "QUSDC 0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5",
+      "status": "PASS",
+      "detail": "symbol=QUSDC decimals=6 supply=8929088928"
+    },
+    {
+      "id": "R6",
+      "check": "WUSDC 0xA6d5BadE588699aD37dc29110aca0852575e26cb",
+      "status": "PASS",
+      "detail": "symbol=WUSDC decimals=6 supply=8935605028"
+    },
+    {
+      "id": "R6",
+      "check": "WUSDC/QUSDC backing ratio",
+      "status": "PASS",
+      "detail": "100.07% (WUSDC supply vs QUSDC supply)"
+    },
+    {
+      "id": "R6",
+      "check": "QUSDC liquidity",
+      "status": "WARN",
+      "detail": "~$8,929 QUSDC in existence — payers must bridge USDC → WUSDC → QUSDC"
+    },
+    {
+      "id": "W*",
+      "check": "Write tests",
+      "status": "SKIP",
+      "detail": "set FEASIBILITY_WRITE=1 to run"
+    }
+  ]
+}

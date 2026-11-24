@@ -7,7 +7,9 @@
 ## 1. QIE Mainnet
 - Chain 1990. RPCs `rpc1mainnet` … `rpc5mainnet.qie.digital`.
 - **Tidewire is mainnet-only.** A QIE testnet (chain 1983) exists but is not used. Local development uses the in-process Hardhat chain (31337) with MockUSDC.
-- The app and Hardhat config must use a **fallback across all RPCs** and must not depend on rpc1 alone (the founder's first probe saw `rpc1testnet` time out, so single-endpoint dependence is a known risk). The mainnet probe report decides the default RPC.
+- **Measured 24 Nov 2026 (`docs/feasibility/rpc-probe-report.md`):** all 5 mainnet RPCs are healthy (12/12 methods each, no rate limiting on a 20-call parallel burst). **rpc5 is the fastest** (median 222 ms vs 292–321 ms for the others).
+- The app and Hardhat config must use a **viem `fallback()` in this order: rpc5, rpc1, rpc2, rpc3, rpc4**, and must not depend on a single endpoint (the founder's first probe saw `rpc1testnet` time out, so single-endpoint dependence is a known risk).
+- All RPCs reject `eth_getLogs` spans over **10,000 blocks** (`maximum [from, to] blocks distance: 10000`).
 
 ## 2. QIE Wallet
 - Detect via EIP-6963 `info.rdns === 'me.qiewallet'`; `window.qie` is its dedicated provider.

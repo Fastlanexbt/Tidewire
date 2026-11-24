@@ -45,7 +45,7 @@ Read from QIE's Blockscout API (`mainnet.qie.digital/api/v2`):
 **Local development:** deploy `MockUSDC` (6 dp, open mint, local Hardhat only, never on mainnet).
 
 ### Network facts (explorer, 24 Nov 2026)
-Mainnet block time ~3.6 s, block gas limit 4,294,967,295, EIP-1559 base fee 1 gwei, ~2,369 tx/day. Measured gas on the Tidewire contracts: `pay` 101,128 · `payout` 96,677 · `batchPayout(200)` 10,157,977 (0.24% of a block). Full report: QIE_FEASIBILITY.md.
+Mainnet block time ~3.6 s, block gas limit 4,294,967,295, EIP-1559 base fee 1 gwei, ~2,369 tx/day. Measured gas on the Tidewire contracts: `pay` 101,116 · `payout` 96,677 · `batchPayout(200)` 10,157,893 (0.24% of a block). Full report: QIE_FEASIBILITY.md.
 
 ## 3. What goes on-chain and what doesn't
 
@@ -402,6 +402,8 @@ Coverage target: 100% lines and branches on `TidewireRouter.sol` (`npx hardhat c
 ## 8. Indexer specifics
 
 - Events are fetched with `getLogs({ address: routers, events: [PaymentSettled, PayoutSettled, BatchSettled], fromBlock, toBlock })`.
+- **QIE RPCs reject `eth_getLogs` spans over 10,000 blocks** (measured on all 5 mainnet RPCs, 24 Nov 2026). Never request more than 10,000 blocks per call; `INDEXER_MAX_RANGE` defaults to 2000 and must stay ≤ 10000.
+- RPC order for the viem `fallback()`: rpc5, rpc1, rpc2, rpc3, rpc4 (see QIE_ECOSYSTEM.md §1).
 - `CONFIRMATIONS` env (default 3). Measure QIE block time and reorg behaviour on mainnet (read-only feasibility run) and record them; adjust.
 - Block timestamps come from `getBlock` (cached per block).
 - On RPC error: back off exponentially (max 30s), rotate RPCs, halve the range.

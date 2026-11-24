@@ -19,8 +19,8 @@
 | Backing | 1:1 with USDC | WUSDC (bridged USDC) supply **8,935.61** vs QUSDC supply **8,929.09**, consistent with full backing | ✅ |
 | Liquidity for real users | Payers must be able to get QUSDC easily | **Only ~$8,929 QUSDC exists, held by 107 addresses.** Every new payer must bridge USDC from Ethereum → WUSDC → mint QUSDC | ⚠️ **Major risk** |
 | Token impersonation | Users must pay the real token | Mainnet has **several other tokens using the symbol "QUSDC"** (e.g. "QIE USDC (Mock)" at `0x88aB…ec2D` and `0xc2e4…CB30`) and other "USD" mocks | ⚠️ Use the **address**, never the symbol |
-| Event indexing | `eth_getLogs` over block ranges | Blockscout indexes logs; RPC range limit **not yet measured** | 🔲 Run R5 |
-| Explorer verification | Judges must read the source | Explorer is **Blockscout**, so `@nomicfoundation/hardhat-verify` with `customChains` (apiURL `https://mainnet.qie.digital/api`) should work | 🔲 Confirm on mainnet (rpc-probe checks the Etherscan-style API; verify the feasibility test router) |
+| Event indexing | `eth_getLogs` over block ranges | Blockscout indexes logs; **measured:** all 5 RPCs accept `eth_getLogs` up to **10,000 blocks** (50,000 fails: `maximum [from, to] blocks distance: 10000`) | ✅ (R5 measured) |
+| Explorer verification | Judges must read the source | Explorer is **Blockscout**, so `@nomicfoundation/hardhat-verify` with `customChains` (apiURL `https://mainnet.qie.digital/api`) should work. **Measured:** the Etherscan-style API **exists** (`GET /api?module=contract&action=getabi` returned QUSDC's 33-entry ABI) | ✅ API exists; 🔲 a real `hardhat verify` of the feasibility test router is still to be confirmed |
 | Wallet | Browser wallet + chain switching | QIE Wallet supports EIP-1193/EIP-6963; MetaMask works via custom network | ✅ |
 | Network activity | Room for traction metrics | ~2,369 tx/day on mainnet, 158k total addresses: low traffic, so Tidewire's volume would be visible | ✅ (and an opportunity) |
 | Test environment | Safe place to test | **No testnet is used.** Local Hardhat (31337) + MockUSDC for development; QIE Mainnet write tests use tiny real amounts (≤ 1.00 QUSDC cap) | ✅ |
@@ -34,11 +34,11 @@ The feasibility script (`packages/contracts/scripts/feasibility.ts`) was run aga
 | Check | Result |
 |---|---|
 | Deploy MockUSDC + TidewireRouter (paris bytecode) | PASS |
-| `pay()` | PASS, **101,128 gas** |
+| `pay()` | PASS, **101,116 gas** |
 | `payout()` | PASS, **96,677 gas** |
-| `batchPayout(10)` | PASS, 582,562 gas |
-| `batchPayout(50)` | PASS, 2,632,353 gas |
-| `batchPayout(200)` | PASS, **10,157,977 gas** (= 0.24% of a QIE block) |
+| `batchPayout(10)` | PASS, 582,538 gas |
+| `batchPayout(50)` | PASS, 2,632,365 gas |
+| `batchPayout(200)` | PASS, **10,157,893 gas** (= 0.24% of a QIE block) |
 | Event retrieval + decode, fee = floor(amount × 50 / 10000) | PASS (fee 6,252,500 on 1,250.50) |
 | Router holds no funds after every call | PASS (balance 0) |
 | Identical `pay()` replay rejected | PASS (`AlreadySettled`) |
@@ -65,10 +65,12 @@ Several tokens use the symbol QUSDC. Tidewire must:
 - show the token address on checkout ("QUSDC · 0x3F43…5DA5 ✓ Verified");
 - have the indexer reject any event where `token` ≠ the allowlisted address (the contract allowlist already enforces this).
 
-### 3.3 🔲 Unmeasured RPC behaviour
-- `eth_getLogs` max range → sets `INDEXER_MAX_RANGE`.
-- Reorg/finality behaviour → sets `CONFIRMATIONS` (default 3 ≈ 11 s).
-- RPC rate limits → if public RPCs throttle the indexer, run QIE's node yourself or use a paid provider (NOWNodes lists QIE support).
+### 3.3 RPC behaviour (measured 24 Nov 2026 on QIE Mainnet; see `docs/feasibility/`)
+- ✅ `eth_getLogs` max range = **10,000 blocks** on all 5 RPCs (larger spans are rejected). `INDEXER_MAX_RANGE` default stays 2000 and must never exceed 10000.
+- ✅ RPC rate limits: none observed. A burst of 20 parallel calls succeeded 20/20 on every endpoint. All 5 endpoints are healthy; rpc5 is fastest (median 222 ms vs ~300 ms).
+- ✅ Opcodes: PUSH0 (Shanghai) is supported; **TLOAD (Cancun) is NOT supported**. Keep `evmVersion: "paris"`.
+- 🔲 Reorg/finality behaviour → sets `CONFIRMATIONS` (default 3 ≈ 11 s). Not yet measured; needs the mainnet write run.
+- If public RPCs ever throttle the indexer, run QIE's node yourself or use a paid provider (NOWNodes lists QIE support).
 
 ### 3.4 ℹ️ QUSDC has no freeze or blacklist
 That's good for users (no one can freeze a merchant's funds), but it means **sanctions screening must happen in Tidewire's app layer** (SECURITY §2 T13) once volume grows.
@@ -98,7 +100,7 @@ npx hardhat run scripts/feasibility.ts --network qieMainnet
 
 Each run writes `feasibility-report-<chainId>.md`. Commit the QIE mainnet reports to `docs/feasibility/`, because they're strong evidence for judges and investors that the product was engineered against the real chain.
 
-**What "pass" looks like on QIE:** R1–R3 PASS; R4 informational; R5 ≥ 1,000 blocks; R6 QUSDC PASS + liquidity WARN (expected); W1–W6 all PASS on mainnet, with confirmation times recorded.
+**What "pass" looks like on QIE:** R1–R3 PASS; R4 informational; R5 ≥ 1,000 blocks (measured: 10,000); R4 TLOAD WARN is expected (measured: unsupported); R6 QUSDC PASS + liquidity WARN (expected); W1–W6 all PASS on mainnet, with confirmation times recorded.
 
 ---
 

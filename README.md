@@ -2,7 +2,9 @@
 
 **One platform. Borderless payments. Built on QIE.**
 
-Tidewire is a borderless payments app for individuals, businesses and global teams. Send, receive, invoice and pay anyone in the world in digital dollars (QUSDC), sign in with QIE Wallet, pay people by their QIE ID name, and pay in QIE while the other side receives dollars, all settled in seconds on QIE Mainnet.
+**Tidewire is a borderless payments platform for individuals, businesses and global teams.** Send, receive, invoice and pay anyone in the world in digital dollars (QUSDC): sign in with QIE Wallet, pay people by their QIE ID name, and pay in QIE while the other side receives dollars, all settled in seconds on QIE Mainnet.
+
+**The problem we're solving:** freelancers, remote teams and growing companies lose days and a painful share of every payment to bank wires, hidden FX markups and middlemen when money crosses borders. Tidewire combines the speed and low cost of stablecoins with the simplicity of a normal payments app, and is building toward licensed banking partners so users can cash out to local bank accounts. Get paid or pay contractors anywhere, without high fees, hidden markups or paperwork chaos.
 
 > QIE Hackathon 3.0 · Track: **Commerce & Real World**
 

@@ -1,0 +1,121 @@
+{
+  "chainId": 31337,
+  "verdict": "FEASIBLE",
+  "feasibilityRouter": null,
+  "results": [
+    {
+      "id": "R1",
+      "check": "Chain ID",
+      "status": "PASS",
+      "detail": "expected 31337, got 31337"
+    },
+    {
+      "id": "R2",
+      "check": "RPC endpoints",
+      "status": "SKIP",
+      "detail": "local network"
+    },
+    {
+      "id": "R3",
+      "check": "Average block time",
+      "status": "SKIP",
+      "detail": "chain too short"
+    },
+    {
+      "id": "R3",
+      "check": "Block gas limit",
+      "status": "PASS",
+      "detail": "30000000"
+    },
+    {
+      "id": "R3",
+      "check": "EIP-1559 base fee",
+      "status": "PASS",
+      "detail": "1000000000 wei"
+    },
+    {
+      "id": "R3",
+      "check": "Gas price",
+      "status": "PASS",
+      "detail": "1875000000 wei"
+    },
+    {
+      "id": "R4",
+      "check": "Opcode PUSH0 (Shanghai)",
+      "status": "PASS",
+      "detail": "supported (informational; Tidewire compiles for paris and does not need it)"
+    },
+    {
+      "id": "R4",
+      "check": "Opcode TLOAD (Cancun)",
+      "status": "PASS",
+      "detail": "supported (informational; Tidewire compiles for paris and does not need it)"
+    },
+    {
+      "id": "R5",
+      "check": "eth_getLogs max range",
+      "status": "SKIP",
+      "detail": "could not test"
+    },
+    {
+      "id": "R6",
+      "check": "QUSDC/WUSDC on mainnet",
+      "status": "SKIP",
+      "detail": "not mainnet"
+    },
+    {
+      "id": "W1",
+      "check": "Deploy MockUSDC + TidewireRouter",
+      "status": "PASS",
+      "detail": "router 0xe7f1725e7734ce288f8367e1bb143e90bb3f0512"
+    },
+    {
+      "id": "W2",
+      "check": "pay()",
+      "status": "PASS",
+      "detail": "gas 101116, receipt 1 ms, 3 conf 4 ms"
+    },
+    {
+      "id": "W3",
+      "check": "payout()",
+      "status": "PASS",
+      "detail": "gas 96677"
+    },
+    {
+      "id": "W4",
+      "check": "batchPayout(10)",
+      "status": "PASS",
+      "detail": "gas 582538 (1.94% of block gas limit)"
+    },
+    {
+      "id": "W4",
+      "check": "batchPayout(50)",
+      "status": "PASS",
+      "detail": "gas 2632365 (8.77% of block gas limit)"
+    },
+    {
+      "id": "W4",
+      "check": "batchPayout(200)",
+      "status": "PASS",
+      "detail": "gas 10157893 (33.85% of block gas limit)"
+    },
+    {
+      "id": "W5",
+      "check": "Event indexing (getLogs + decode)",
+      "status": "PASS",
+      "detail": "fee 6252500 matches floor(amount*50/10000)"
+    },
+    {
+      "id": "W5",
+      "check": "Router holds no funds",
+      "status": "PASS",
+      "detail": "balance 0"
+    },
+    {
+      "id": "W6",
+      "check": "Replay protection",
+      "status": "PASS",
+      "detail": "reverted AlreadySettled"
+    }
+  ]
+}

@@ -119,7 +119,7 @@ RESEND_API_KEY, EMAIL_FROM            (dev: EMAIL_TRANSPORT=console logs emails 
 DATA_ENCRYPTION_KEY                   (32-byte base64)
 CHAIN_ID                              (31337 local | 1990 QIE Mainnet; no testnet)
 QIE_RPC_URLS                          (comma-separated; defaults per chain)
-CONFIRMATIONS=3, INDEXER_POLL_MS=3000, INDEXER_MAX_RANGE=2000
+CONFIRMATIONS=3, INDEXER_POLL_MS=3000, INDEXER_MAX_RANGE=2000   (QIE RPCs reject eth_getLogs spans > 10,000 blocks; never set above 10000)
 SENTRY_DSN (optional), UPSTASH_REDIS_REST_URL/TOKEN (optional)
 MAINTENANCE_MODE=false
 NEXT_PUBLIC_APP_URL, NEXT_PUBLIC_CHAIN_ID
