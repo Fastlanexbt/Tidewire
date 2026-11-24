@@ -19,7 +19,7 @@
 
 ## 2. One-sentence pitch
 
-**Tidewire is a borderless payments platform for individuals, businesses and global teams.** Send, receive, invoice and pay anyone in the world in digital dollars (QUSDC): sign in with QIE Wallet, pay people by their QIE ID name, and pay in QIE while the other side receives dollars, all settled in seconds on QIE Mainnet.
+**Tidewire is a borderless payments platform for individuals, businesses and global teams.** Send, receive, invoice and pay anyone in the world in digital dollars (QUSDC): sign in with QIE Wallet, pay people by name (@handle today, QIE ID names as soon as QIE's resolver is available), and pay in QIE while the other side receives dollars, all settled in seconds on QIE Mainnet.
 
 **The problem we're solving:** freelancers, remote teams and growing companies lose days and a painful share of every payment to bank wires, hidden FX markups and middlemen when money crosses borders. Tidewire combines the speed and low cost of stablecoins with the simplicity of a normal payments app, and is building toward licensed banking partners so users can cash out to local bank accounts. Get paid or pay contractors anywhere, without high fees, hidden markups or paperwork chaos.
 
@@ -83,7 +83,7 @@ A pre-seed investor or ecosystem fund writing a ~$200k cheque needs evidence, no
 | Simplicity | A new user can create and share a payment link in under 60 seconds without help text. |
 | Transparency | Every confirmation screen shows the amount, the fee as its own line, what the other side receives, the network and the token. |
 | Reliability | UI status is always derived from server-verified chain state, never from a frontend callback. |
-| Security | No private key, seed or signing secret ever exists in the frontend bundle, the database, or the app's environment variables. |
+| Security | No private key, seed or signing secret ever exists in the frontend bundle, the database, or the web app's environment variables. **One documented exception (founder-approved):** a worker-only gas-drip key that holds only QIE for network fees (never user funds), has a hard daily cap in code, and is topped up manually. See SECURITY_AND_COMPLIANCE.md §2 (T14) and SYSTEM_ARCHITECTURE.md ADR-005. |
 | Accessibility | WCAG 2.2 AA contrast, full keyboard navigation, labelled fields, visible focus. |
 | Blockchain abstraction | The business UI never shows "gas", "nonce", "ABI" or "wei". It uses "Network fee" and "Transaction ID". Hashes appear only in detail panels and receipts. |
 | Honesty | The UI never implies a bank transfer happened unless a licensed provider confirmed it. |
@@ -97,7 +97,7 @@ A pre-seed investor or ecosystem fund writing a ~$200k cheque needs evidence, no
 | 1 | Auth & onboarding | Email+password signup, email verification, login, logout, password reset, TOTP 2FA (optional per user, can be required per org), create org, connect receiving wallet, team invites with roles | KYB (H1) |
 | 2 | Dashboard | Wallet balances (QUSDC + QIE, read on-chain), collected/paid totals, pending/completed/failed counts, 30-day volume chart, recent activity, quick actions | Category analytics (H1) |
 | 3 | Payouts ("Send payment") | Pick or add a recipient → amount → review (fee, recipient gets) → sign → live tracking | Bank payouts (H2) |
-| 4 | Invoicing | Create/edit/duplicate, customer, line items, tax %, discount, due date, notes, USD, PDF, email/share, public invoice page, pay, statuses incl. **Overdue** (job) and **Partially paid** (multiple payments allowed) | Non-USD (H2), recurring (H1) |
+| 4 | Invoicing | Create/edit/duplicate, customer, line items, tax %, discount, due date, notes, USD, PDF, email/share, public invoice page, pay, statuses incl. **Overdue** (job). The payer always pays the **full outstanding amount**; a smaller on-chain amount goes to UNDER_REVIEW as a mismatch | Non-USD (H2), recurring (H1), partial payments (H1: the `PARTIALLY_PAID` status stays in the schema but is not set in H0) |
 | 5 | Payment links | Fixed amount, description, expiry, single-use or reusable, unique URL, copy/share/QR, status, public checkout, optional link to invoice | Variable amount (H1) |
 | 6 | Recipients | Individual/business, name, email, country, wallet (checksummed, validated), notes, payment history, search/filter, "verified" when they've confirmed their wallet via signed message | Bank details (H2, tokenised by provider only) |
 | 7 | Batch payouts | CSV upload → validate → preview → approval (if required) → one on-chain tx → per-line status → CSV report | |
@@ -105,7 +105,7 @@ A pre-seed investor or ecosystem fund writing a ~$200k cheque needs evidence, no
 | 9 | Transactions | Unified list, filters, search, detail drawer (refs, tx hash, explorer link, fee, timestamps), receipt PDF, CSV export | Provider refs (H2) |
 | 10 | Notifications | In-app bell + email for: payment initiated, settled on-chain, completed, failed, invoice viewed/paid/overdue, link paid/expired, recipient verified, new login, 2FA changes, team changes | SMS (H1) |
 | 11 | Team | Roles: Owner, Admin, Finance, Viewer; invites; approval policy ("payouts above $X need a second approver"); activity log | Spending limits per member (H1) |
-| 12 | Admin | `/admin`, PLATFORM_ADMIN only: orgs, users, payments, failed payments, indexer health, audit log viewer. Read-only, except suspending an org (audited). | Compliance queues (H1) |
+| 12 | Admin | `/admin`, PLATFORM_ADMIN only: orgs, users, payments, failed payments, indexer health, audit log viewer. Read-only, except two audited actions: suspending an org, and **resolving under-review payments** (accept as settled, or mark failed; a written reason is required). | Compliance queues (H1) |
 
 ### Explicitly out of H0 (do not build, do not fake)
 Fiat deposits, fiat balances, bank payouts, FX conversion, custodial balances, KYC/KYB screens that pretend to verify anyone.
@@ -115,7 +115,7 @@ Fiat deposits, fiat balances, bank payouts, FX conversion, custodial balances, K
 ## 8. Core user journeys
 
 ### J1: Get paid via invoice
-1. Owner signs up → verifies email → creates org "Acme Studio" → connects QIE Wallet as the **receiving wallet** (proves ownership by signing a message).
+1. Owner signs up → verifies email → creates org "Acme Studio" → uses the **built-in wallet** as the **receiving wallet** by default (or connects QIE Wallet instead, proving ownership by signing a message).
 2. Creates INV-0001 for "Northwind Ltd": 2 line items, 7.5% tax, due in 14 days.
 3. **Send** → the client gets an email with `/i/{publicId}`; status `SENT`.
 4. The client opens it → `VIEWED` (first view recorded server-side).
@@ -192,6 +192,9 @@ QIE disqualifies forked/recycled code, copied projects, simple clones, **AI-gene
 | D8 | QUSDC mainnet address | `0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5`, **confirmed on the QIE explorer** (verified source, 6 dp). Still run the live checklist before deploy. |
 | D9 | Stablecoin liquidity plan (only ~$8.9k QUSDC exists) | Contact the QIE team for liquidity/on-ramp support; pilot with crypto-native merchants; build the "Get QUSDC" flow. See QIE_FEASIBILITY.md §3.1 |
 | D10 | Accept WUSDC as a second token (H1)? | No in H0; decide after the pilot |
+| D11 | Environments and demo | **Decided:** exactly two environments: local (Hardhat + MockUSDC) and production (QIE Mainnet + real QUSDC). No testnet, no staging, no fake demo build. Judges use the live mainnet app with small real amounts: the founder creates a demo business account and funds a demo payer wallet, and the README documents a $0.10 test invoice. |
+| D12 | Gas drip for built-in wallets | **Decided:** option A (ACCOUNT_TYPES.md §4.3) as an explicit, documented exception to the "no server key" rule: one worker-only key holding only QIE, hard daily cap in code, topped up manually. |
+| D13 | Local tooling | **Decided:** Node `>=22 <25` (CI on 22 and 24), pnpm, hosted Neon Postgres (one dev DB, one test DB), no Docker, `EMAIL_TRANSPORT=console` in dev. |
 
 ---
 

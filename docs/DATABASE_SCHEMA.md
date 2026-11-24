@@ -266,6 +266,7 @@ model Invoice {
   @@index([status, dueDate])
 }
 
+// PARTIALLY_PAID is reserved for H1 (partial payments). It is NEVER set in H0: the payer always pays the full outstanding amount.
 enum InvoiceStatus { DRAFT SENT VIEWED PARTIALLY_PAID PAID OVERDUE CANCELLED }
 
 model InvoiceLineItem {
@@ -319,7 +320,8 @@ model Payment {
   recipientId      String?
   batchId          String?
 
-  ref              String          @unique // 0x + 64 hex, random, the on-chain ref
+  ref              String          @unique // 0x + 64 hex, random, the on-chain ref. For a mirror row: keccak256(abi.encode(ref, "mirror")), derived, never used on chain
+  mirrorOfId       String?         @unique // set only on the receiver-side mirror of a TRANSFER / INTERNAL_TRANSFER (PAYMENT_ENGINE.md §5); points at the sender's payment
   chainId          Int
   tokenAddress     String
   tokenSymbol      String
@@ -360,6 +362,8 @@ model Payment {
   paymentLink      PaymentLink?    @relation(fields: [paymentLinkId], references: [id])
   recipient        Recipient?      @relation(fields: [recipientId], references: [id])
   batch            Batch?          @relation(fields: [batchId], references: [id])
+  mirrorOf         Payment?        @relation("PaymentMirror", fields: [mirrorOfId], references: [id])
+  mirror           Payment?        @relation("PaymentMirror")
   events           PaymentEvent[]
   approvals        Approval[]
 
@@ -616,7 +620,17 @@ CREATE CONSTRAINT TRIGGER ledger_balanced_check AFTER INSERT ON "LedgerEntry"
 
 ---
 
-## 5. Seed (`pnpm db:seed`, dev/staging only)
+## 4b. Databases (hosted Neon, no Docker)
+
+- Three Neon databases: **dev** (`DATABASE_URL`), **test** (`TEST_DATABASE_URL`) and **production**. The founder pastes the dev and test connection strings into `.env` (never committed).
+- The test suite **refuses to run** if `TEST_DATABASE_URL` equals `DATABASE_URL`, if either is missing, or if `NODE_ENV=production`, because tests migrate and truncate the test database. Seed and tests never touch production.
+- CI uses a GitHub Actions Postgres service container instead of the founder's Neon test database, so the Node 22 and 24 matrix jobs never share one database.
+- **Verify in M0:** whether Prisma migrate and pg-boss need Neon's direct (non-pooled) connection string rather than the pooled one. If so, add the matching env vars (for example a `DIRECT_URL`) to `packages/config/src/env.ts` and `.env.example`.
+- Organizations, `Membership`, `Invitation` and `OrgRole` are our own tables (ADR-006); Better Auth's organization plugin is not used.
+
+---
+
+## 5. Seed (`pnpm db:seed`, local dev only)
 
 - Users: `owner@tidewire.test` (OWNER), `finance@tidewire.test` (FINANCE), `admin@tidewire.test` (PLATFORM_ADMIN). Password `Password123!` (dev only; the seed refuses to run when `NODE_ENV=production`).
 - Org "Acme Studio" with a receiving wallet = Hardhat account #1.

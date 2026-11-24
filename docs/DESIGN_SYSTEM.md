@@ -103,7 +103,7 @@ All numbers use `font-variant-numeric: tabular-nums`.
 | CANCELLED / EXPIRED | neutral | Cancelled / Expired |
 | REFUNDED | neutral | Refunded |
 | UNDER_REVIEW | warning | Under review |
-| Invoice: SENT / VIEWED / PARTIALLY_PAID / PAID / OVERDUE | info / info / warning / success / danger | |
+| Invoice: SENT / VIEWED / PARTIALLY_PAID / PAID / OVERDUE | info / info / warning / success / danger | PARTIALLY_PAID is reserved for H1 and never shown in H0 |
 
 Badges always include text (never color alone).
 
@@ -162,7 +162,7 @@ PUBLIC TRANSACTIONAL (minimal layout, org-branded, mobile-first)
 
 INDIVIDUAL (/home, mobile shell with bottom nav; see ACCOUNT_TYPES.md §3)
 /home                  Wallet home (balance card, Send/Bills/Add cash/Receive, recent activity)
-/home/send  /home/receive  /home/add-cash  /home/activity  /home/activity/[id]
+/home/send  /home/receive  /home/add-cash  /home/swap  /home/activity  /home/activity/[id]
 /home/services  /home/cards (Coming soon)  /home/profile
 
 APP (/app, AppShell; Business and Global accounts)
@@ -214,8 +214,8 @@ Every app page has: **Loading** = skeletons matching the final layout (no spinne
 | **Landing** | Explain the product, convert to signup | Hero (display serif headline "Get paid across borders. Pay your team the same day."; subcopy; CTA "Start free" + "See how it works"); 3-step "how it works" (Invoice → Client pays → Funds in your wallet); feature grid (Invoices, Payment links, Payouts, Batch, Receipts, Team approvals); fee transparency strip; "Built on QIE" section; FAQ; footer | static + `/public/config` for network | Sign up, Login | n/a |
 | **Pricing** | Transparent fees | Fee table from config (collection %, payout %, no monthly fee in H0), worked example ("Invoice $1,000 → you receive $995.00"), FAQ | config | Sign up | |
 | **About / Contact** | Trust | Story, principles, contact form (name, email, company, message) | | Submit | |
-| **Register / Login / Reset / Verify** | Access | Centered card 400px, logo, fields, password rules shown inline, "Verify your email" screen with resend (60s cooldown) | | | |
-| **Onboarding** | Get to first value | 3-step progress: Business details → Connect receiving wallet (WalletConnectButton + sign message) → "You're ready" with 3 quick actions | | Skip wallet (shows banner until done) | |
+| **Register / Login / Reset / Verify** | Access | Centered card 400px, logo, fields, password rules shown inline, "Verify your email" screen with resend (60s cooldown). Login and register show **"Continue with QIE Wallet"** as the first wallet option (above MetaMask): a real login method (SIWE-style signed message), not just a wallet connection | | | |
+| **Onboarding** | Get to first value | 3-step progress: Business details → **"Your Tidewire wallet is ready"** (the built-in wallet is the default receiving wallet; the secondary link "Use my own wallet instead" opens WalletConnectButton + sign message, per ACCOUNT_TYPES.md §2 and §4) → "You're ready" with 3 quick actions | | Use my own wallet instead (secondary) | |
 | **Overview** | At-a-glance health | Row 1: BalanceCard (2/3) + Quick actions card (1/3: Send payment, Create invoice, Payment link, Add recipient, Batch payout). Row 2: 4 StatCards (Collected 30d, Paid out 30d, Pending, Failed). Row 3: Volume chart (2/3) + Outstanding invoices list (1/3). Row 4: Recent activity table (8 rows) | `/dashboard/summary`, `/wallets`, `/payments?limit=8` | quick actions, row → details | New org: a checklist card (connect wallet, add recipient, create first invoice) replaces rows 2–4 |
 | **Payments** | All money movement | Tabs All/Incoming/Outgoing, filter bar (status multi-select, date range, search by name/ref/hash), table: Date · Counterparty · Type · Status · Amount (signed, right) · ⋯ ; row click opens the detail **Sheet** | `/payments` | Export CSV, New payment | "No payments yet" + buttons |
 | **Send payment** | Single payout | Stepper in one card (max 560px): 1 Recipient (Combobox + Add new inline) → 2 Amount (MoneyInput, description) → 3 Review (FeeBreakdown, recipient card w/ verified badge, warning if unverified or first payment to this wallet) → 4 Sign (WalletConnectButton, Approve → Send with per-step status) → Success (timeline live) | quote, create, tx-params | Back, Submit for approval (if threshold), Sign | |
@@ -226,7 +226,7 @@ Every app page has: **Loading** = skeletons matching the final layout (no spinne
 | **Create/Edit invoice** | Compose | InvoiceEditor: customer (combobox + inline new), dates, line items (description, qty, unit price, amount auto), discount, tax %, notes; live InvoicePaper preview; sticky footer: Save draft · Preview · Send | | Save, Send (Dialog with email message) | |
 | **Invoice details** | Track & collect | InvoicePaper (left), right rail: status, amount due, public link (copy/QR/share), timeline (sent, viewed, payments), payments list | | Send/Resend, Copy link, Download PDF, Duplicate, Cancel, Create payment link | |
 | **Payment links** | Shareable checkout | Table: Title · Amount · Type (single/reusable) · Expires · Status · Payments; create via `/app/links/new` (single card form w/ live checkout preview) | `/links` | Copy, QR, Disable | "Get paid with a link" |
-| **Public invoice /i/** | Payer pays | Org logo/name, InvoicePaper (responsive), sticky bottom (mobile)/right card (desktop) CheckoutCard: amount due, FeeBreakdown (merchant receives), WalletConnectButton → Approve → Pay → live status → receipt link. "Paying with QUSDC on QIE" with help popover (how to get QUSDC/QIE) | public invoice, intent, status poll | Pay, Download PDF | Paid → success state with receipt; Cancelled/expired → clear message |
+| **Public invoice /i/** | Payer pays | Org logo/name, InvoicePaper (responsive), sticky bottom (mobile)/right card (desktop) CheckoutCard: amount due, FeeBreakdown (merchant receives), WalletConnectButton → Approve → Pay → live status → receipt link. "Paying with QUSDC on QIE" with help popover (how to get QUSDC/QIE). The payer always pays the **full outstanding amount** (no partial amount field). From M8b, a "Pay with QIE" option for small amounts, which states the per-swap limit (about $130–140) and suggests paying in QUSDC for larger amounts | public invoice, intent, status poll | Pay, Download PDF | Paid → success state with receipt; Cancelled/expired → clear message |
 | **Public link /p/** | Payer pays | Centered CheckoutCard (480px), title, description, amount-lg, same flow | | | Expired/disabled/paid states |
 | **Receipt /r/** | Proof | Paper-style receipt: from/to, amount, fee, date, Transaction ID + explorer link, "Verified on QIE" stamp | | Download PDF, Print | |
 | **Batches** | Bulk payouts | List table; new flow: Dropzone (+ template download) → validation table with error count banner, toggle "show only errors" → summary (rows, total, fee, sender pays) → approval (if needed) → sign (Approve total → Send batch) → live per-row status | validate, create, tx-params | Fix by re-uploading, Remove invalid rows, Submit | |

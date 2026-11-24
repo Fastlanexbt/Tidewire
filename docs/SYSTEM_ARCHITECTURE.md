@@ -82,8 +82,13 @@ tidewire/
 │  ├─ email/                   # React Email templates
 │  └─ config/                  # zod-validated env, eslint, tsconfig bases
 ├─ docs/                       # these documents + PROGRESS_LOG.md + ADRs
+├─ tools/qie-probe/            # standalone QIE feasibility/RPC probe (own package-lock.json)
+├─ reference-contracts/        # reference Solidity (copied into packages/contracts in M1)
+├─ reference-scripts/          # reference feasibility script + local report
 └─ .github/workflows/ci.yml
 ```
+
+`tools/qie-probe/`, `reference-contracts/` and `reference-scripts/` stay at the repo root and are **excluded from the pnpm workspace, lint and typecheck** (`pnpm-workspace.yaml` negations, ESLint `ignores`, tsconfig `exclude`).
 
 **Dependency rule (enforced by ESLint `import/no-restricted-paths`):**
 `apps/* → packages/core → packages/db, packages/chain`. `packages/core` must not import from `apps/*`, `next`, or `react`.
@@ -100,19 +105,20 @@ tidewire/
 | Forms/validation | react-hook-form + **zod** (schemas shared with API) | One schema for client + server |
 | Data fetching | TanStack Query on client; server components for first paint | Cache + polling for live status |
 | Charts | Recharts | Adequate, small |
-| Auth | **Better Auth** (email+password, email verification, 2FA plugin, organization plugin) | Sessions in our Postgres, has 2FA + orgs built in. *Verify plugin APIs against current docs before use.* |
-| DB | **PostgreSQL 16** on Neon (or Supabase) | Brief preference; serverless-friendly |
+| Auth | **Better Auth** (email+password, email verification, 2FA plugin). **Not** its organization plugin: `Organization`, `Membership`, `Invitation` and `OrgRole` are **our own tables** (DATABASE_SCHEMA.md; ADR-006). "Continue with QIE Wallet" (SIWE-style signed message) is a real login method implemented by us and linked to the Better Auth user | Sessions in our Postgres, 2FA built in. *Verify plugin and session-creation APIs against the installed version before use.* |
+| DB | **PostgreSQL 16, hosted on Neon**: one database for dev, one for tests, one for production. No Docker | Brief preference; serverless-friendly. *In M0 verify whether Prisma migrate and pg-boss need Neon's direct (non-pooled) connection string; if so add the matching env vars.* |
 | ORM | **Prisma 6** | Brief preference; `Decimal` + raw SQL escape hatch for ledger checks |
 | Jobs | **pg-boss** | Queue in Postgres, no Redis needed for MVP |
 | Chain client | **viem 2** (server + client), **wagmi 2** (client wallet state) | QIE Wallet docs list viem/wagmi support; typed ABIs |
 | Contracts | **Hardhat 2 + hardhat-viem** (see ADR-003) + OpenZeppelin Contracts 5.1, Solidity 0.8.24, `evmVersion: paris` | Matches QIE's own docs; tests in TypeScript with the same viem used by the app |
-| Email | Resend + React Email | Fast to ship |
+| Email | Resend + React Email in production; `EMAIL_TRANSPORT=console` in dev (emails are printed to the terminal; no Mailpit) | Fast to ship |
 | PDF | `@react-pdf/renderer` (server-side) | Invoices + receipts |
 | Rate limiting | Upstash Ratelimit (Redis REST), or a Postgres token bucket if no Upstash | Login, signup, public endpoints |
 | Logging | pino (JSON) | Structured logs |
 | Errors | Sentry | Web + worker |
 | Hosting | Vercel (web) + Railway/Render/Fly (worker, always-on) | Worker needs a long-running process |
-| CI | GitHub Actions: typecheck, lint, unit tests, `hardhat test`, prisma validate | |
+| Runtime | **Node `>=22 <25`** (`engines`); pnpm | Node 22 LTS and 24 are both supported |
+| CI | GitHub Actions on a **Node 22 and 24 matrix**: typecheck, lint, unit tests, `hardhat test`, prisma validate. DB tests in CI use a GitHub Actions Postgres service container (so the two matrix jobs never share one Neon database) | |
 
 ---
 
@@ -171,12 +177,13 @@ The most important background process. It turns on-chain events into payment sta
 3. `applyChainEvent` is **idempotent** (unique constraint + state-machine guard), so replaying blocks is safe.
 4. **Reconciler job** every 5 min: payments in `SETTLING` for > 10 min with a known `txHash` → fetch the receipt directly. If reverted → `FAILED` with reason. If not found after 30 min → `FAILED (tx_not_found)`; the user may retry with a new paymentRef.
 5. On startup, `last_block` defaults to the router's deployment block (stored in `packages/chain/addresses.ts`).
+6. **Local chain:** `pnpm chain:node` mines every ~1 s (and on every transaction), and the indexer keeps `CONFIRMATIONS=3` locally, so the local code path is identical to production. A local payout reaches COMPLETED in a few seconds; on QIE Mainnet, 3 confirmations at ~3.6 s plus polling is roughly 11–14 s.
 
 ---
 
 ## 7. Security architecture (summary; details in SECURITY_AND_COMPLIANCE.md)
 
-- **Non-custodial:** the platform has no hot wallet in H0. The only server-side key is the **deployer/admin key** for contract admin functions (pause, fee, token allowlist). It is held in a hardware wallet or at minimum a separate machine, **never** in the app's env vars.
+- **Non-custodial:** the platform holds no user funds and no wallet that can move them. The deployer/admin key for contract admin functions (pause, fee, token allowlist) is held in a hardware wallet or at minimum a separate machine, **never** in the app's env vars. **One documented exception (ADR-005):** the worker-only **gas-drip key**, which holds **only QIE for network fees** (never user funds or QUSDC), has a per-drip amount and a hard daily cap as constants in code, lives only in the worker's runtime secret store (never the web app), and is topped up manually.
 - Session cookies: `HttpOnly; Secure; SameSite=Lax`; CSRF via SameSite plus Origin check on mutations.
 - Security headers via middleware: strict CSP (allow wallet RPC origins), HSTS, `X-Frame-Options: DENY` (except none needed), `Referrer-Policy: strict-origin-when-cross-origin`.
 - All org-scoped queries go through a repository helper that requires `orgId`. A Prisma middleware/extension rejects queries on tenant tables without an `organizationId` filter.
@@ -187,8 +194,10 @@ The most important background process. It turns on-chain events into payment sta
 
 | Env | Chain | DB | URL |
 |---|---|---|---|
-| local | Hardhat (31337) + MockUSDC | Docker Postgres | localhost:3000 |
-| production | QIE Mainnet (1990) + QUSDC | Neon main | app domain |
+| local | Hardhat (31337, mining every ~1 s) + MockUSDC | Hosted Neon **dev** DB (tests use a separate Neon **test** DB) | localhost:3000 |
+| production | QIE Mainnet (1990) + real QUSDC | Neon production DB | app domain |
+
+These are the **only two environments**: no testnet, no staging, no Docker, no simulated demo build. Judges and reviewers use the live mainnet app with small real amounts (a founder-created demo business account, a founder-funded demo payer wallet, and a documented $0.10 test invoice). Preview deployments, if any, must never point at the production database or router.
 
 `packages/config/env.ts` validates env with zod at boot; the app refuses to start on missing or invalid vars. `CHAIN_ID` selects the address book.
 
@@ -220,7 +229,13 @@ H0 ships exactly **one** implementation: `OnChainWalletProvider` (payout = QUSDC
 
 **ADR-003: Hardhat (not Foundry).** QIE's developer docs document Hardhat deployment (Solidity 0.8.20 example). Hardhat + `@nomicfoundation/hardhat-viem` keeps contracts, tests, deploy scripts and the app in one language with one chain library (viem). Compile with Solidity **0.8.24**, optimizer 200 runs, **`evmVersion: "paris"`** (avoids PUSH0/MCOPY in case QIE's EVM lags upstream forks). The reference `TidewireRouter.sol` has been compiled successfully with this exact configuration. Fuzz-style tests are written as randomized loops in the TS test suite. Verification risk: QIE docs do not document `hardhat verify` against `mainnet.qie.digital`. **Test verification on mainnet in Milestone 1 against the throwaway feasibility test router** (no testnet is used); if the plugin doesn't work, verify manually in the explorer UI with `npx hardhat flatten`.
 
-**ADR-004: QUSDC as the only settlement asset in H0.** Reported by QIE (press release, Jan 2026) as a 1:1 USDC-backed token with **6 decimals** at `0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5`. This address is **not yet confirmed on an official QIE docs page**. Before mainnet deployment, the founder must confirm on `mainnet.qie.digital`: contract exists, symbol `QUSDC`, `decimals() == 6`, holders > 0, and a test transfer works. The router uses a **token allowlist**, so the address is set by an admin tx, not hard-coded in Solidity.
+**ADR-004: QUSDC as the only settlement asset in H0.** Reported by QIE (press release, Jan 2026) as a 1:1 USDC-backed token with **6 decimals** at `0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5`. This address is **confirmed on the QIE explorer** (verified source, 6 decimals, 107 holders) **and by the live mainnet probe of 24 Nov 2026** (`docs/feasibility/`: code exists, symbol `QUSDC`, `decimals() == 6`, supply 8,929.09, backed by WUSDC at 100.07%). It is still not on an official QIE docs page, so the launch-day checklist (BLOCKCHAIN_ARCHITECTURE.md §2) stays: re-run the probe, make a test transfer, and get the QIE team to confirm it is canonical. The router uses a **token allowlist**, so the address is set by an admin tx, not hard-coded in Solidity.
+
+**ADR-005: Capped gas-drip key (documented exception to "no server key"), 24 Nov 2026.** Built-in wallets start with 0 QIE and cannot pay network fees, so the worker sends a small QIE amount once per verified user (ACCOUNT_TYPES.md §4.3 option A). Rules: one key, **worker-only**, holding **only QIE** (never QUSDC or user funds); the per-drip amount and the **hard daily cap are constants in code**, not config; topped up manually; one drip per verified user plus device/IP limits; an incident switch disables the job. Never present in the web app's environment, the database or `NEXT_PUBLIC_*`. This is the only server-side key besides the offline deployer/admin key.
+
+**ADR-006: Our own organization tables, not Better Auth's organization plugin, 24 Nov 2026.** `Organization`, `Membership`, `Invitation` and `OrgRole` (including `GROUP_ADMIN`) are defined in DATABASE_SCHEMA.md and owned by us, because the account types, entity hierarchy, approval policy and tenant isolation (`forOrg`) need full control. Better Auth is used only for users, sessions, email verification, password reset and 2FA. Wallet sign-in is custom and links to the Better Auth user.
+
+**ADR-007: Cash-basis ledger, 24 Nov 2026.** Revenue is recognised when a payment **settles on chain**: `org:revenue_collected` is credited on IN settlement for invoices **and** payment links. Sending an invoice posts nothing to the ledger; "outstanding" invoice amounts come from invoice data (`totalUnits − paidUnits`), not the ledger. See PAYMENT_ENGINE.md §5.
 
 **ADR-005: Amounts as bigint base units.** DB columns are `NUMERIC(78,0)` (fits uint256). TypeScript uses `bigint`. Prisma `Decimal` is converted at the repository boundary. Never `Number`.
 

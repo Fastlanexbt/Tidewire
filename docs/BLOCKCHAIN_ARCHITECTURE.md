@@ -370,7 +370,7 @@ Coverage target: 100% lines and branches on `TidewireRouter.sol` (`npx hardhat c
 5. Write `deployments/{chainId}.json` `{ router, token, deployBlock, txHash, deployer, owner, feeRecipient, commit }` and regenerate `packages/chain/src/addresses.ts`.
 6. Print explorer links.
 
-**Key handling:** the deployer key comes from `DEPLOYER_PRIVATE_KEY` in the **shell environment only** (never `.env` committed, never in the web/worker env). For mainnet, the router **owner** should be a separate wallet (ideally hardware). The fee recipient is a plain treasury wallet. Store the deployer key in a password manager and drain it after deployment.
+**Key handling:** the deployer key comes from `DEPLOYER_PRIVATE_KEY` in the **shell environment only** (never `.env` committed, never in the web/worker env; the separate, QIE-only gas-drip key is the one documented exception, see SYSTEM_ARCHITECTURE.md ADR-005). For mainnet, the router **owner** should be a separate wallet (ideally hardware). The fee recipient is a plain treasury wallet. Store the deployer key in a password manager and drain it after deployment.
 
 **Verification:** the QIE explorer is **Blockscout**, so use `@nomicfoundation/hardhat-verify` with `etherscan.customChains`: `{ network: 'qieMainnet', chainId: 1990, urls: { apiURL: 'https://mainnet.qie.digital/api', browserURL: 'https://mainnet.qie.digital' } }` (an apiKey is usually not required by Blockscout, so any placeholder string works). Then `npx hardhat verify --network qieMainnet <addr> <args>`. If unsupported, use the explorer's manual verification with `npx hardhat flatten contracts/TidewireRouter.sol`, compiler 0.8.24, optimizer 200, EVM `paris`. Record what worked.
 
@@ -395,7 +395,7 @@ Coverage target: 100% lines and branches on `TidewireRouter.sol` (`npx hardhat c
 3. Immediately POST the hash to `/submitted`; poll the payment status every 3s.
 4. Pre-flight checks before step 1: the payer has ≥ amount QUSDC, and enough native QIE for network fees (else link to "How to get QIE").
 
-**QIE Oracle (bonus integration):** QIE publishes oracle contracts on QIE Layer 1, including a QIE Native feed at `0x3Bc617cF3A4Bb77003e4c556B87b13D556903D17`. The docs page doesn't state the interface, network or decimals. Before use: read the oracle "Smart Contract Integration" page, call it on mainnet, and confirm `decimals()` and freshness. Use it **only** to show the estimated network fee in USD. Never use it for payment amounts. If it's stale (> 1h) or reverts, hide the USD estimate.
+**QIE Oracle (required integration, built in M10):** QIE publishes oracle contracts on QIE Layer 1, including a QIE Native feed at `0x3Bc617cF3A4Bb77003e4c556B87b13D556903D17`. The docs page doesn't state the interface, network or decimals. Before use: read the oracle "Smart Contract Integration" page, call it on mainnet, and confirm `decimals()` and freshness. Use it **only** to show the estimated network fee in USD. Never use it for payment amounts. If it's stale (> 1h) or reverts, hide the USD estimate at runtime (the integration itself stays required).
 
 ---
 
@@ -404,6 +404,7 @@ Coverage target: 100% lines and branches on `TidewireRouter.sol` (`npx hardhat c
 - Events are fetched with `getLogs({ address: routers, events: [PaymentSettled, PayoutSettled, BatchSettled], fromBlock, toBlock })`.
 - **QIE RPCs reject `eth_getLogs` spans over 10,000 blocks** (measured on all 5 mainnet RPCs, 24 Nov 2026). Never request more than 10,000 blocks per call; `INDEXER_MAX_RANGE` defaults to 2000 and must stay ≤ 10000.
 - RPC order for the viem `fallback()`: rpc5, rpc1, rpc2, rpc3, rpc4 (see QIE_ECOSYSTEM.md §1).
+- **Local node:** configure the Hardhat network with `mining: { auto: true, interval: 1000 }` (used by `pnpm chain:node`) so blocks are mined every ~1 s as well as on every transaction. The indexer keeps `CONFIRMATIONS=3` locally, so the local code path matches production. (The standalone feasibility script mines extra blocks itself with `hardhat_mine` and is unaffected.)
 - `CONFIRMATIONS` env (default 3). Measure QIE block time and reorg behaviour on mainnet (read-only feasibility run) and record them; adjust.
 - Block timestamps come from `getBlock` (cached per block).
 - On RPC error: back off exponentially (max 30s), rotate RPCs, halve the range.

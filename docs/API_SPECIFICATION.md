@@ -30,6 +30,8 @@
 | Method | Path | Notes |
 |---|---|---|
 | * | `/api/auth/*` | Better Auth: sign-up/email, sign-in/email, sign-out, verify-email, forget-password, reset-password, two-factor/* |
+| POST | `/api/v1/auth/wallet/challenge` | public, rate-limited (10/min/IP). `{ address }` → `{ message, nonce, expiresAt }`: SIWE-style text (domain, chain 1990, statement, single-use nonce, 10-min expiry) for **"Continue with QIE Wallet"** |
+| POST | `/api/v1/auth/wallet/login` | public, rate-limited. `{ address, signature, nonce }` → verified with viem `verifyMessage`; the wallet must be linked and verified on a user (or the new-visitor path in ACCOUNT_TYPES §2 applies); creates the Better Auth session. A reused nonce → 401. Does not bypass email verification, 2FA or step-up |
 | GET | `/api/v1/me` | `{ user, memberships:[{org, role}], activeOrgId }` |
 | PATCH | `/api/v1/me` | name |
 | POST | `/api/v1/me/active-org` | `{ orgId }` |
@@ -144,7 +146,7 @@ CSV columns: `name,email,wallet,amount,reference` (header required; `email`, `re
 |---|---|---|
 | GET | `/public/invoices/{publicId}` | invoice view model (org name/logo, line items, totals, status, receiving wallet short form). The first GET by a non-member sets `firstViewedAt` and moves SENT→VIEWED |
 | GET | `/public/invoices/{publicId}/pdf` | |
-| POST | `/public/checkout/invoice/{publicId}/intent` **[I]** | see PAYMENT_ENGINE.md §4.1 |
+| POST | `/public/checkout/invoice/{publicId}/intent` **[I]** | see PAYMENT_ENGINE.md §4.1. **No amount parameter:** the intent is always the full outstanding amount (`totalUnits − paidUnits`); partial payments are H1 |
 | GET | `/public/links/{slug}` | |
 | POST | `/public/checkout/link/{slug}/intent` **[I]** | |
 | POST | `/public/payments/{paymentId}/submitted` | `{ ref, txHash }`: ref must match (acts as a bearer secret) |
@@ -160,7 +162,7 @@ CSV columns: `name,email,wallet,amount,reference` (header required; `email`, `re
 | POST | `/admin/orgs/{id}/suspend` / `unsuspend` | `{ reason }` required; audited |
 | GET | `/admin/users` | |
 | GET | `/admin/payments?status=FAILED,UNDER_REVIEW` | |
-| POST | `/admin/payments/{id}/resolve` | `{ resolution: 'mark_failed'\|'accept_as_settled', note }`; audited |
+| POST | `/admin/payments/{id}/resolve` | `{ resolution: 'accept_as_settled'\|'mark_failed', reason }`; **`reason` required**; audited. Only valid for UNDER_REVIEW payments. `accept_as_settled` → SETTLED_ON_CHAIN → COMPLETED with the ledger posted from the on-chain values; `mark_failed` → FAILED (PAYMENT_ENGINE.md §3.5) |
 | GET | `/admin/audit` | |
 | GET | `/admin/health` | `{ db, rpc:[{url, ok, latencyMs, head}], indexer:{ lastBlock, head, lagBlocks, lastTickAt }, queue:{ pending, failed } }` |
 

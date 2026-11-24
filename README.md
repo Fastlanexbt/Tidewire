@@ -2,7 +2,7 @@
 
 **One platform. Borderless payments. Built on QIE.**
 
-**Tidewire is a borderless payments platform for individuals, businesses and global teams.** Send, receive, invoice and pay anyone in the world in digital dollars (QUSDC): sign in with QIE Wallet, pay people by their QIE ID name, and pay in QIE while the other side receives dollars, all settled in seconds on QIE Mainnet.
+**Tidewire is a borderless payments platform for individuals, businesses and global teams.** Send, receive, invoice and pay anyone in the world in digital dollars (QUSDC): sign in with QIE Wallet, pay people by name (@handle today, QIE ID names as soon as QIE's resolver is available), and pay in QIE while the other side receives dollars, all settled in seconds on QIE Mainnet.
 
 **The problem we're solving:** freelancers, remote teams and growing companies lose days and a painful share of every payment to bank wires, hidden FX markups and middlemen when money crosses borders. Tidewire combines the speed and low cost of stablecoins with the simplicity of a normal payments app, and is building toward licensed banking partners so users can cash out to local bank accounts. Get paid or pay contractors anywhere, without high fees, hidden markups or paperwork chaos.
 
@@ -22,7 +22,7 @@ Moving money across borders is still slow, expensive and confusing:
 
 | Account | For | What you can do |
 |---|---|---|
-| **Individual** | Freelancers, remote workers, anyone | Hold digital dollars, send to a name (`sarah.qie`) or QR, receive with a link or QR, swap QIE ↔ USD |
+| **Individual** | Freelancers, remote workers, anyone | Hold digital dollars, send to a name (`@sarah` today; `sarah.qie` once QIE's resolver is available) or QR, receive with a link or QR, swap QIE ↔ USD |
 | **Business** | Agencies, studios, small companies | Invoices with PDF, payment links, single and batch payouts (up to 200 people in one transaction), team roles and approvals, receipts, reports |
 | **Global** | Companies operating in several countries | One group with country entities, consolidated dashboard, internal transfers between entities |
 
@@ -44,8 +44,8 @@ Everyone gets a **built-in wallet** at signup (no seed phrase needed) or can **c
 
 ## What's new
 
-1. **Pay in QIE, get paid in dollars.** A payer who only holds QIE can still pay a USD invoice: Tidewire swaps through QIEDEX at checkout and the merchant receives exact QUSDC.
-2. **Pay a name, not an address.** Send to `sarah.qie` or `@sarah` instead of a 42-character address, which removes the most common way people lose money.
+1. **Pay in QIE, get paid in dollars.** A payer who only holds QIE can still pay a USD invoice: Tidewire swaps through QIEDEX at checkout and the merchant receives exact QUSDC. Because QIEDEX liquidity is thin, this works for small amounts (about $130–140 per swap); the app says so and suggests paying in QUSDC for larger amounts.
+2. **Pay a name, not an address.** Send to `@sarah` instead of a 42-character address, which removes the most common way people lose money. QIE ID names (`sarah.qie`) will work as soon as QIE publishes a resolver; until then the app never shows a QIE ID or QIE Pass badge it cannot verify.
 3. **Verified counterparties.** QIE Pass badges show who has been verified before you pay or accept an invoice, helping stop impersonation and invoice fraud.
 4. **Receipts anyone can verify.** Every payment links to its QIE transaction, and the receipt shows the exact fee taken on-chain.
 5. **From one freelancer to a multi-country group in one app**, with an upgrade path that keeps all history.
@@ -103,14 +103,19 @@ _Real users, transactions and volume will be listed here with explorer links._
 
 ## Run locally
 
+Requirements: Node 22 or 24, pnpm, and two hosted Neon Postgres databases (one for dev, one for tests). No Docker. Put both connection strings in `.env` (`DATABASE_URL`, `TEST_DATABASE_URL`) and set `EMAIL_TRANSPORT=console` (emails are printed to the terminal).
+
 ```bash
 pnpm i
-pnpm db:up
 pnpm db:migrate && pnpm db:seed
-pnpm chain:node
+pnpm chain:node            # local Hardhat chain (31337), mines every ~1 s
 pnpm contracts:deploy:local
 pnpm dev
 ```
+
+## Try it live (judges)
+
+Tidewire runs only on **QIE Mainnet**, with real QUSDC; there is no testnet and no simulated demo. To try it with a small real amount, use the demo business account and funded demo payer wallet provided in the submission, and pay the **$0.10 test invoice**: _demo account details and invoice link to be added at launch_. Every payment links to its transaction on the QIE explorer.
 
 ## Honest limits
 

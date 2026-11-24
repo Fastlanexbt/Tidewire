@@ -29,7 +29,7 @@
 
 ## 2. Local proof: the Tidewire contracts run end to end
 
-The feasibility script (`packages/contracts/scripts/feasibility.ts`) was run against an in-process Hardhat EVM with write tests enabled. Result: **FEASIBLE, 0 fail.**
+The feasibility script (`tools/qie-probe/scripts/feasibility.ts`, also kept in `reference-scripts/`) was run against an in-process Hardhat EVM with write tests enabled. Result: **FEASIBLE, 0 fail.**
 
 | Check | Result |
 |---|---|
@@ -79,14 +79,21 @@ That's good for users (no one can freeze a merchant's funds), but it means **san
 
 ## 4. Run the test yourself (completes the evidence)
 
-```bash
-cd packages/contracts
+All commands are PowerShell, run from the standalone probe project `tools/qie-probe` (a separate package, excluded from the pnpm workspace). Once the app exists, `packages/contracts` gets the same script copied unchanged.
+
+```powershell
+cd "C:\Users\Philip Odey\Desktop\Tidewire\tools\qie-probe"
 
 # 1) Local self-test (no network needed)
-FEASIBILITY_WRITE=1 npx hardhat run scripts/feasibility.ts
+$env:FEASIBILITY_WRITE = "1"
+npx hardhat run scripts/feasibility.ts
+Remove-Item Env:FEASIBILITY_WRITE
 
 # 2) Mainnet, read-only (free, no key needed)
 npx hardhat run scripts/feasibility.ts --network qieMainnet
+
+# 2b) RPC + explorer probe (read-only): every RPC, every method, log ranges, rate limits, Blockscout APIs
+npx ts-node scripts/rpc-probe.ts
 
 # 3) Mainnet WRITE test: real QUSDC, tiny amounts. Keys live in YOUR shell only (never in chat or files).
 #    Needs: deployer with >= 0.5 QIE and >= 1.00 QUSDC; FEASIBILITY_RECIPIENT = your own second wallet.
@@ -96,9 +103,12 @@ $env:DEPLOYER_PRIVATE_KEY = "0x..."
 $env:FEASIBILITY_RECIPIENT = "0x..."
 $env:FEASIBILITY_WRITE = "1"; $env:FEASIBILITY_ALLOW_MAINNET = "1"
 npx hardhat run scripts/feasibility.ts --network qieMainnet
+
+# Clear everything afterwards
+Remove-Item Env:DEPLOYER_PRIVATE_KEY, Env:FEASIBILITY_RECIPIENT, Env:FEASIBILITY_WRITE, Env:FEASIBILITY_ALLOW_MAINNET
 ```
 
-Each run writes `feasibility-report-<chainId>.md`. Commit the QIE mainnet reports to `docs/feasibility/`, because they're strong evidence for judges and investors that the product was engineered against the real chain.
+Each run writes `feasibility-report-<chainId>.md` (and `.json`) into the current folder; move them into `docs/feasibility/`. Commit the QIE mainnet reports to `docs/feasibility/`, because they're strong evidence for judges and investors that the product was engineered against the real chain.
 
 **What "pass" looks like on QIE:** R1–R3 PASS; R4 informational; R5 ≥ 1,000 blocks (measured: 10,000); R4 TLOAD WARN is expected (measured: unsupported); R6 QUSDC PASS + liquidity WARN (expected); W1–W6 all PASS on mainnet, with confirmation times recorded.
 

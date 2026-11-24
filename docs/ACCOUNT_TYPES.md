@@ -43,6 +43,11 @@ Because every payment, invoice, ledger entry and permission is already org-scope
           Individual → /home        Business → /app        Global → /app?view=group
 ```
 
+**Login methods (M3):** email + password, and **"Continue with QIE Wallet"** (a SIWE-style signed message; QIE Wallet is the first wallet option, MetaMask below it). Wallet login is a real login method linked to the Better Auth user, not just a wallet connection:
+- A wallet that is already linked and verified on a Tidewire account logs that user in (single-use nonce, 10-minute expiry, chain 1990, statement tied to the Tidewire domain; a replayed signature is rejected).
+- A brand-new visitor who starts with a wallet still completes Steps 1–3 (account type, details, **email verification**). Email verification stays mandatory before creating payments or invoices (SECURITY §4), and the connected wallet becomes the user's first wallet.
+- Onboarding always follows Step 4 above: **the built-in wallet is the default and connecting your own wallet is the secondary option.**
+
 Individuals pick a unique **@handle** (3–20 chars, `a–z 0–9 _`, case-insensitive, reserved words blocked: admin, support, tidewire, qie, …). Business and Global accounts get an optional public handle for payment pages (`tidewire.app/@acme`).
 
 ---
@@ -76,10 +81,10 @@ The founder supplied a screenshot of a consumer stablecoin wallet as a **layout 
 | Total balance | Sum of QUSDC across the user's wallets, read on-chain (15 s cache) | |
 | Scan | Opens camera; decodes Tidewire QR (`tidewire:@handle?amount=`), EIP-681 or plain address → prefilled Send | |
 | USD ▸ | Sheet showing USD (QUSDC) | Other currencies "Coming soon" |
-| Assets ▸ | QUSDC + QIE (network-fee balance) per wallet, with "Get QIE for network fees" | |
+| Assets ▸ | QUSDC + QIE (network-fee balance) per wallet, with **Swap QIE ↔ QUSDC** (QIEDEX, QIE_ECOSYSTEM §4) and **"Top up network fees"** (swap a little QUSDC → QIE) | |
 | **Send** | To @handle, address, or QR → amount → review (fee, network fee) → confirm → live status | |
 | **Bills** | Opens a "Coming soon" sheet with a waitlist button | Bill payments need licensed partners (H2) |
-| **Add cash** | "Receive from another wallet" (address + QR) and "Get QUSDC" guide (bridge USDC → QUSDC, QIEDEX link) | Card/bank top-up "Coming soon" (needs licensed on-ramp, H2) |
+| **Add cash** | "Receive from another wallet" (address + QR) and the **bridge guide** "Add dollars" (bridge USDC → QUSDC, QIE_ECOSYSTEM §7; never automated) | Card/bank top-up "Coming soon" (needs licensed on-ramp, H2) |
 | **Receive** | QR + @handle + address + copy/share; optional amount to create a request; "Create payment link" | |
 | Recent activity | Last 10 payments, tap for details sheet with Transaction ID + explorer link | |
 | Services tab | Payment links, Request money, "Upgrade to Business"; future services listed as Coming soon | |
@@ -97,6 +102,7 @@ Responsive: this is a **mobile-first** layout. On desktop it renders centered at
 - Must be **non-custodial**: Tidewire's servers never hold or can reconstruct the private key. The provider's key-splitting/MPC model must be documented in SECURITY_AND_COMPLIANCE.md before launch.
 - Users can **export their private key** from Profile → Wallets (provider feature), with strong warnings.
 - Signing happens in the provider's secure iframe/SDK; the app only receives signatures and tx hashes.
+- **Custom chains and local development:** the provider must support custom EVM chains. If it cannot use the local chain 31337, local development uses a **dev-only injected test wallet** (Hardhat accounts) behind the env flag `DEV_TEST_WALLET_ENABLED`. **That flag can never be enabled in production:** `packages/config` validation must fail the boot if it is `true` when `NODE_ENV=production` or the configured chain is 1990, the test-wallet code must not ship in production bundles, and a CI test asserts this. Record in PROGRESS_LOG which of the two paths applies once the provider's docs are checked.
 
 ### 4.2 Connected (external) wallet
 - QIE Wallet first (EIP-6963 `me.qiewallet`), MetaMask as fallback (as in BLOCKCHAIN_ARCHITECTURE.md §7).
@@ -108,11 +114,11 @@ New built-in wallets start with 0 QIE, so they can't pay network fees. Options:
 
 | Option | How | Trade-off |
 |---|---|---|
-| **A. Gas drip (default)** | After email verification + first login, a platform "gas faucet" wallet sends a tiny amount of QIE (e.g. enough for ~50 txs) once per verified user, rate-limited | Simple. The faucet wallet holds **only QIE for gas**, never user funds. Needs anti-abuse (1 per verified email + device fingerprint + daily cap) |
+| **A. Gas drip (APPROVED, explicit exception)** | After email verification + first login, a platform "gas faucet" wallet sends a tiny amount of QIE (e.g. enough for ~50 txs) once per verified user, rate-limited | Simple. The faucet wallet holds **only QIE for gas**, never user funds. Needs anti-abuse (1 per verified email + device fingerprint + daily cap) |
 | B. Sponsored gas (ERC-4337 paymaster) | Provider or bundler pays gas | Only if a bundler/paymaster exists for QIE chain 1990; **unverified**, check before choosing |
 | C. User buys QIE | "Get QIE" guide | Worst UX for non-crypto users |
 
-Default to **A** unless B is confirmed to work on QIE. The faucet key lives in the worker's secret store (never the web app), is topped up manually, and has a hard daily spend cap in code.
+**Decision (founder, 24 Nov 2026): A is approved** as an explicit, documented exception to the "no server-side key" rule (PRD §6, SYSTEM_ARCHITECTURE §7 and ADR-005, SECURITY T14). Rules: **one worker-only key that holds only QIE for network fees, never user funds or QUSDC**; it lives in the worker's runtime secret store (never the web app); the per-drip amount and a **hard daily cap are constants in code**, not config; it is topped up manually; one drip per verified user plus device/IP limits; the drip job can be switched off in an incident. Option B stays a future option only if a bundler/paymaster for chain 1990 is confirmed.
 
 ---
 
@@ -182,6 +188,8 @@ Constraints: individual orgs have exactly one membership (service-enforced); a c
 
 | Method | Path | Notes |
 |---|---|---|
+| POST | `/api/v1/auth/wallet/challenge` | `{ address }` → `{ message, nonce, expiresAt }` for "Continue with QIE Wallet" (SIWE-style, chain 1990, single-use nonce, 10-min expiry); rate-limited |
+| POST | `/api/v1/auth/wallet/login` | `{ address, signature, nonce }` → verifies with viem, requires the wallet to be linked and verified on a user (or completes signup per §2), creates the Better Auth session |
 | POST | `/api/v1/signup/complete` | `{ accountType, name, country, handle?, businessName?, entity? }` → creates the user's org(s) after Better Auth sign-up; idempotent |
 | GET | `/api/v1/handles/{handle}/available` | rate-limited |
 | GET | `/api/v1/handles/{handle}` | public profile for sending: display name, avatar initials, verified receiving wallet (short) |
@@ -198,6 +206,6 @@ Constraints: individual orgs have exactly one membership (service-enforced); a c
 
 ## 8. Build order (inserted into the roadmap)
 
-- **M3** (auth) now includes: account-type selection, handles, embedded wallet provider integration, connect-own-wallet option, personal-org creation, routing by type.
-- **M5b, Individual experience** (after M5): the mobile home (§3), Send to @handle/address/QR, Receive, Add cash guide, Services/Cards/Profile tabs, gas drip.
+- **M3** (auth) now includes: account-type selection, handles, embedded wallet provider integration (or the dev-only test wallet, §4.1), connect-own-wallet option, **"Continue with QIE Wallet" login**, personal-org creation, routing by type, and the **QIE ID adapter** (QIE_ECOSYSTEM §5).
+- **M5b, Individual experience** (after M5): the mobile home (§3), Send to @handle/address/QR, Receive, Add cash + **bridge guide**, **swap screen and network-fee top-up** (QIEDEX), Services/Cards/Profile tabs, gas drip.
 - **M12b, Global accounts** (after M12): groups, entities, entity switcher, consolidated views, GROUP_ADMIN, internal transfers.

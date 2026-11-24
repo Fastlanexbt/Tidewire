@@ -1,6 +1,15 @@
 # Tidewire: Instructions for Claude Code
 
-> **Copy this file to the repo root as `CLAUDE.md`.** Claude Code reads it at the start of every session. It contains the standing rules; the per-milestone tasks are in `docs/CLAUDE_CODE_PROMPTS.md`.
+> **This file is the single source of truth for the standing rules** (`docs/CLAUDE_CODE_INSTRUCTIONS.md` is only a pointer to it). Claude Code reads it at the start of every session. The per-milestone tasks are in `docs/CLAUDE_CODE_PROMPTS.md`.
+
+## Environments and tooling (founder decisions, 24 Nov 2026)
+
+- **Exactly two environments:** `local` (in-process/`hardhat node` chain 31337 + MockUSDC, hosted Neon **dev** database) and `production` (QIE Mainnet 1990 + real QUSDC). No testnet, no staging, no Docker, no fake demo build. Judges use the live mainnet app with small real amounts.
+- **Node:** `engines: ">=22 <25"`; CI runs on Node 22 **and** 24. Package manager: pnpm.
+- **Databases:** hosted **Neon** Postgres: one database for dev (`DATABASE_URL`) and a separate one for tests (`TEST_DATABASE_URL`). Tests must refuse to run if the two are equal or if `NODE_ENV=production`.
+- **Dev email:** `EMAIL_TRANSPORT=console` prints emails to the terminal (no Mailpit). Production uses Resend.
+- **Local chain:** `pnpm chain:node` mines on an interval of about 1 s (plus on every transaction) and the indexer keeps `CONFIRMATIONS=3`, so the code path matches production.
+- **Not part of the pnpm workspace, lint or typecheck:** `tools/qie-probe/`, `reference-contracts/`, `reference-scripts/` (they stay at the repo root).
 
 ---
 
@@ -41,7 +50,7 @@ If a spec is ambiguous or two specs conflict: **stop and ask**, quoting both pas
 6. All status changes go through `payments/state-machine.ts`. No direct `status:` updates anywhere else (grep check in CI).
 
 ### Security
-7. No private keys, mnemonics or signing secrets in code, `.env` files committed to git, the DB, or `NEXT_PUBLIC_*` vars. The deployer key exists only in the founder's shell when running deploy scripts.
+7. No private keys, mnemonics or signing secrets in code, `.env` files committed to git, the DB, or `NEXT_PUBLIC_*` vars. The deployer key exists only in the founder's shell when running deploy scripts. **One documented exception (approved by the founder):** the worker-only **gas-drip key** (`GAS_DRIP_PRIVATE_KEY`). It holds **only QIE for network fees, never user funds or QUSDC**; it exists only in the worker's runtime secret store (never the web app, never `NEXT_PUBLIC_*`, never committed); the per-drip amount and a hard daily cap are constants in code (not config); it is topped up manually. See SECURITY_AND_COMPLIANCE.md §2 (T14) and SYSTEM_ARCHITECTURE.md ADR-005.
 8. Every route handler: zod-parse input → authenticate → `authz.assert` → service. Every tenant query uses `forOrg(orgId)`.
 9. Every POST that creates money objects requires `Idempotency-Key`.
 10. Never log secrets, session tokens, signatures, or full request bodies of auth routes.
@@ -98,12 +107,11 @@ feat(mx): …
 ```bash
 pnpm i                       # install
 pnpm dev                     # web (3000) + worker
-pnpm db:up                   # docker compose postgres
-pnpm db:migrate              # prisma migrate dev
+pnpm db:migrate              # prisma migrate against DATABASE_URL (hosted Neon dev DB)
 pnpm db:seed                 # dev seed (refuses in production)
 pnpm test                    # all vitest suites
 pnpm test:e2e                # playwright (M14)
-pnpm chain:node              # hardhat node on :8545
+pnpm chain:node              # hardhat node on :8545, mining every ~1 s so CONFIRMATIONS=3 works
 pnpm contracts:test          # hardhat tests
 pnpm contracts:deploy:local  # deploy MockUSDC + router to localhost, write addresses
 pnpm contracts:export-abi    # artifacts → packages/chain/src/abi.ts
@@ -113,12 +121,17 @@ pnpm typecheck && pnpm lint
 ## Environment variables (validated in `packages/config/src/env.ts`)
 
 ```
-NODE_ENV, APP_URL, DATABASE_URL
+NODE_ENV, APP_URL
+DATABASE_URL                          (hosted Neon dev DB; production DB in production)
+TEST_DATABASE_URL                     (separate Neon test DB; must differ from DATABASE_URL; tests only)
 BETTER_AUTH_SECRET, BETTER_AUTH_URL
-RESEND_API_KEY, EMAIL_FROM            (dev: EMAIL_TRANSPORT=console logs emails instead)
+EMAIL_TRANSPORT=console|resend        (dev: console prints emails to the terminal; production: resend)
+RESEND_API_KEY, EMAIL_FROM            (production only)
+GAS_DRIP_PRIVATE_KEY                  (WORKER ONLY, QIE-only key, see rule 7 exception; never in the web app env)
+DEV_TEST_WALLET_ENABLED=false         (dev-only injected Hardhat test wallet; boot MUST fail if true in production or on chain 1990)
 DATA_ENCRYPTION_KEY                   (32-byte base64)
 CHAIN_ID                              (31337 local | 1990 QIE Mainnet; no testnet)
-QIE_RPC_URLS                          (comma-separated; defaults per chain)
+QIE_RPC_URLS                          (comma-separated; mainnet default order rpc5, rpc1, rpc2, rpc3, rpc4)
 CONFIRMATIONS=3, INDEXER_POLL_MS=3000, INDEXER_MAX_RANGE=2000   (QIE RPCs reject eth_getLogs spans > 10,000 blocks; never set above 10000)
 SENTRY_DSN (optional), UPSTASH_REDIS_REST_URL/TOKEN (optional)
 MAINTENANCE_MODE=false

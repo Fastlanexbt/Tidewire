@@ -34,7 +34,9 @@ The UI must never claim Tidewire is licensed, insured, or that funds are protect
 | T10 | SSRF / injection | No user-supplied URLs fetched server-side; Prisma parameterization; zod validation everywhere |
 | T11 | Secrets leak | Env validated at boot; no secrets in `NEXT_PUBLIC_*`; gitleaks in CI; `.env*` in `.gitignore` |
 | T12 | CSV injection in exports | Prefix cells starting with `= + - @ \t \r` with `'` |
-| T14 | Gas-faucet drain (bots farming free QIE) | One drip per verified email, device + IP limits, daily spend cap in code, faucet holds only QIE and is topped up manually, key only in the worker env |
+| T14 | Gas-faucet drain (bots farming free QIE), and the gas-drip key as the one server-side key (**documented, founder-approved exception**, ADR-005) | One drip per verified email, device + IP limits; the per-drip amount and a **hard daily cap are constants in code** (not config); the key holds **only QIE** (never QUSDC or user funds), lives only in the worker's runtime secret store (never the web app, DB, `NEXT_PUBLIC_*` or git), and is topped up manually; an incident switch disables the job; the worker alerts when the faucet balance is low or the daily cap is hit. Worst case = the QIE in that wallet. |
+| T16 | Dev-only test wallet enabled in production | `DEV_TEST_WALLET_ENABLED` must fail the boot when `true` with `NODE_ENV=production` or chain 1990; the test-wallet code is excluded from production bundles; a CI test asserts both |
+| T17 | Wallet-login replay or phishing | SIWE-style message with domain, chain 1990, statement and a single-use 10-min nonce; signature verified server-side; the session is created only for a wallet already linked and verified on a user |
 | T15 | Embedded-wallet provider compromise or outage | Non-custodial provider only (documented key model), key export available to users, connect-own-wallet fallback, provider status shown in /admin/providers |
 | T13 | Sanctioned addresses | H0: screen recipient and payer addresses against a sanctions/risk API **if** a free or affordable provider is chosen (founder decision); otherwise document the gap. H1: mandatory via provider |
 
@@ -42,24 +44,25 @@ The UI must never claim Tidewire is licensed, insured, or that funds are protect
 
 ## 3. Roles & permissions
 
-| Permission | OWNER | ADMIN | FINANCE | VIEWER |
-|---|:-:|:-:|:-:|:-:|
-| org:read | ✓ | ✓ | ✓ | ✓ |
-| org:update | ✓ | ✓ | | |
-| team:read | ✓ | ✓ | ✓ | ✓ |
-| team:manage | ✓ | ✓ (can't touch OWNERs) | | |
-| wallets:manage | ✓ | ✓ | | |
-| recipients:read | ✓ | ✓ | ✓ | ✓ |
-| recipients:manage | ✓ | ✓ | ✓ | |
-| invoices:read / links:read | ✓ | ✓ | ✓ | ✓ |
-| invoices:manage / links:manage | ✓ | ✓ | ✓ | |
-| payments:read | ✓ | ✓ | ✓ | ✓ |
-| payouts:create | ✓ | ✓ | ✓ | |
-| payouts:approve | ✓ | ✓ | | |
-| reports:read / reports:export | ✓ | ✓ | ✓ | read only |
-| audit:read | ✓ | ✓ | | |
+| Permission | OWNER | ADMIN | FINANCE | VIEWER | GROUP_ADMIN |
+|---|:-:|:-:|:-:|:-:|:-:|
+| org:read | ✓ | ✓ | ✓ | ✓ | ✓ (every entity) |
+| org:update | ✓ | ✓ | | | ✓ |
+| team:read | ✓ | ✓ | ✓ | ✓ | ✓ |
+| team:manage | ✓ | ✓ (can't touch OWNERs) | | | ✓ (can't touch an entity's OWNERs) |
+| wallets:manage | ✓ | ✓ | | | ✓ |
+| recipients:read | ✓ | ✓ | ✓ | ✓ | ✓ |
+| recipients:manage | ✓ | ✓ | ✓ | | ✓ |
+| invoices:read / links:read | ✓ | ✓ | ✓ | ✓ | ✓ |
+| invoices:manage / links:manage | ✓ | ✓ | ✓ | | ✓ |
+| payments:read | ✓ | ✓ | ✓ | ✓ | ✓ |
+| payouts:create | ✓ | ✓ | ✓ | | ✓ |
+| payouts:approve | ✓ | ✓ | | | ✓ (still never the requester) |
+| reports:read / reports:export | ✓ | ✓ | ✓ | read only | ✓ (consolidated across entities) |
+| audit:read | ✓ | ✓ | | | ✓ |
+| group:manage (create entities, internal transfers, upgrade to Global, entity switcher "All entities") | | | | | ✓ |
 
-Implemented as a static map in `packages/core/src/authz/permissions.ts`; tested exhaustively. `PLATFORM_ADMIN` is separate and only grants `/admin`.
+`GROUP_ADMIN` is a role on the **parent** (GLOBAL) organization and applies to every entity of that group; entity members stay isolated to their own entity. Entity-level roles are still OWNER/ADMIN/FINANCE/VIEWER. Implemented as a static map in `packages/core/src/authz/permissions.ts`; tested exhaustively (every role × every permission, plus the cross-entity isolation test). `PLATFORM_ADMIN` is separate and only grants `/admin`.
 
 **Approval rules:** payouts and batches with `amount ≥ org.approvalThresholdUnits` need approval by an OWNER/ADMIN who is **not** the requester. Single-member orgs: the threshold has no effect (with a UI note), because a self-approval is meaningless.
 
@@ -72,6 +75,7 @@ Implemented as a static map in `packages/core/src/authz/permissions.ts`; tested 
 - 2FA: TOTP + 10 one-time backup codes. Step-up re-auth (password or TOTP within the last 10 min) is required to: change wallets, change recipient wallets, change roles, disable 2FA, change the approval policy.
 - Security notifications (email + in-app): new login from a new device, password changed, 2FA enabled/disabled, wallet added/changed, recipient wallet changed, member role changed.
 - Login errors never reveal whether an email exists.
+- **Wallet login ("Continue with QIE Wallet"):** a real login method alongside email + password (ACCOUNT_TYPES §2). Rate-limited like other auth routes (10/min per IP); it does not bypass email verification before payments, 2FA requirements, or step-up re-auth.
 
 ## 5. Data protection
 
@@ -94,6 +98,8 @@ Implemented as a static map in `packages/core/src/authz/permissions.ts`; tested 
 - [ ] gitleaks clean
 - [ ] webhook signature verification tested with a bad signature → 401
 - [ ] CSV export injection test
+- [ ] `DEV_TEST_WALLET_ENABLED=true` with `NODE_ENV=production` (or chain 1990) fails the boot; the test wallet is absent from the production bundle
+- [ ] the gas-drip key exists only in the worker environment (grep the web build and env schema); per-drip amount and daily cap are code constants with tests
 
 ## 7. Smart contract security
 
@@ -102,7 +108,7 @@ See BLOCKCHAIN_ARCHITECTURE.md §4–5. Before mainnet volume exceeds a level th
 ## 8. Incident runbook
 
 1. **Detect:** Sentry alert, indexer lag > 50 blocks, UNDER_REVIEW spike, user report.
-2. **Contain:** if funds are at risk → owner `pause()` on the router; set `MAINTENANCE_MODE=true` (the app disables new intents and shows a banner). Suspend affected orgs through admin (audited).
+2. **Contain:** if funds are at risk → owner `pause()` on the router; set `MAINTENANCE_MODE=true` (the app disables new intents and shows a banner). Suspend affected orgs through admin (audited). If the gas-drip job is being abused, switch it off and let the faucet wallet's QIE run down; its worst case is the QIE it holds.
 3. **Investigate:** export audit logs, chain events, and Sentry traces; preserve evidence.
 4. **Communicate:** email affected users within 24h with facts, not speculation.
 5. **Recover:** fix, redeploy, unpause; write a post-mortem in `docs/incidents/YYYY-MM-DD.md`.

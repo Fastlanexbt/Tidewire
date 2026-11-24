@@ -7,10 +7,10 @@
 
 ## Before you start (one-time setup on your machine)
 
-1. Install **Node 22 LTS**, **pnpm** (`npm i -g pnpm`), **Docker Desktop**, **Git**, and the **Claude Code** extension in VS Code.
+1. Install **Node 22 or 24** (the repo uses `engines: ">=22 <25"`), **pnpm** (`npm i -g pnpm`), **Git**, and the **Claude Code** extension in VS Code. **Docker is not used.**
 2. Install **QIE Wallet** (browser extension) and **MetaMask** for testing. Tidewire is **mainnet-only** (no testnet): local development uses the in-process Hardhat chain, and anything on QIE Mainnet uses real money, so keep amounts tiny.
-3. Create an empty folder `tidewire`, open it in VS Code, and run `git init`.
-4. Create `docs/` and put all the documents in it. Copy `docs/CLAUDE_CODE_INSTRUCTIONS.md` to the repo root as **`CLAUDE.md`**, and copy the `reference-contracts/` and `reference-scripts/` folders to the repo root.
+3. The repo folder already exists and is a git repository (no GitHub remote yet; add it later). Open it in VS Code. Create **two hosted Neon Postgres databases**, one for dev and one for tests, and put both connection strings in a local `.env` (`DATABASE_URL`, `TEST_DATABASE_URL`). The `.env` is never committed.
+4. `docs/`, the root `CLAUDE.md` (the single source of truth; `docs/CLAUDE_CODE_INSTRUCTIONS.md` is only a pointer to it), `reference-contracts/`, `reference-scripts/` and `tools/qie-probe/` are already in the repo root. Keep them there.
 5. Create separate wallets: a *deployer* (holds a little real QIE for network fees plus about 1 QUSDC for the feasibility write test), a *recipient* (your own second wallet, used as FEASIBILITY_RECIPIENT) and a *treasury* (fee recipient). Never paste a private key into Claude Code chat; you'll set it in your own terminal when deploying.
 6. Create a GitHub repo and push the docs commit: `docs: add Tidewire specification`.
 
@@ -40,18 +40,19 @@ Then give me:
 Implement Milestone M0 (docs/IMPLEMENTATION_ROADMAP.md) following CLAUDE.md.
 
 Build the monorepo exactly as in docs/SYSTEM_ARCHITECTURE.md §2:
-- pnpm workspaces + Turborepo. Packages: apps/web (Next.js 15 App Router, React 19, TS strict, Tailwind v4), apps/worker (Node 22 + tsx), packages/core, packages/db, packages/chain, packages/contracts (leave empty for M1), packages/email, packages/config.
+- pnpm workspaces + Turborepo. Packages: apps/web (Next.js 15 App Router, React 19, TS strict, Tailwind v4), apps/worker (Node 22/24 + tsx), packages/core, packages/db, packages/chain, packages/contracts (leave empty for M1), packages/email, packages/config.
 - packages/config: shared tsconfig base (strict, noUncheckedIndexedAccess), ESLint flat config, Prettier, and src/env.ts with zod validation of every variable listed in CLAUDE.md (server and client schemas separated; the app must crash at boot with a clear message if one is missing).
 - ESLint rules: import boundaries (packages/core cannot import next/react/apps), ban parseFloat/Number( and the Math.* functions inside packages/core/src/{money,payments,ledger,invoices}.
-- docker-compose.yml with Postgres 16 (port 5432) and a Mailpit container for dev email (SMTP 1025, UI 8025).
+- **No Docker, no docker-compose, no Mailpit.** The database is hosted Neon: `DATABASE_URL` (dev) and `TEST_DATABASE_URL` (tests) come from `.env`; the test setup must refuse to run if they are equal, missing, or `NODE_ENV=production`. Dev email uses `EMAIL_TRANSPORT=console` (emails are printed to the terminal). First verify against Neon's current docs whether Prisma migrate and pg-boss need the direct (non-pooled) connection string, and if so add the env vars for it.
+- Root `package.json` has `engines: { "node": ">=22 <25" }`. `pnpm-workspace.yaml`, ESLint ignores and tsconfig excludes must **exclude `tools/qie-probe`, `reference-contracts` and `reference-scripts`** (they stay at the repo root, outside the workspace).
 - Vitest workspace config; one smoke test per package.
 - Root scripts from CLAUDE.md "Commands" (stub the ones that belong to later milestones with a clear "available from Mx" message).
-- GitHub Actions CI: install, typecheck, lint, test (with a Postgres service).
+- GitHub Actions CI on a **Node 22 and Node 24 matrix**: install, typecheck, lint, test. DB tests in CI use a GitHub Actions Postgres service container (not the founder's Neon test database, so the two matrix jobs never share one database).
 - apps/web shows a placeholder page "Tidewire: coming soon" at /, and /api/health returns {ok, version, commit}.
 - Create docs/PROGRESS_LOG.md with a header and your M0 entry.
 - .gitignore must include .env*, except .env.example (which you create with every variable and safe dev defaults; no secrets).
 
-Acceptance: on a clean clone, `pnpm i && pnpm db:up && pnpm typecheck && pnpm lint && pnpm test && pnpm dev` all work. Show me the real command output. Then stop and give the milestone report.
+Acceptance: on a clean clone with `.env` filled in, `pnpm i && pnpm typecheck && pnpm lint && pnpm test && pnpm dev` all work on Node 22 and Node 24 (there is no `db:up` and no Docker). Show me the real command output. Then stop and give the milestone report.
 ```
 
 ---
@@ -69,7 +70,7 @@ Implement Milestone M1 following docs/BLOCKCHAIN_ARCHITECTURE.md (all of §4–�
 6. scripts/verify-token.ts <address> --network <net>: checks code exists, symbol, decimals, totalSupply, prints a report.
 6b. Copy reference-scripts/feasibility.ts into packages/contracts/scripts/ unchanged and make sure `FEASIBILITY_WRITE=1 npx hardhat run scripts/feasibility.ts` passes locally. Add @nomicfoundation/hardhat-verify with a Blockscout customChain for qieMainnet (see BLOCKCHAIN_ARCHITECTURE.md §6).
 7. packages/chain: chains.ts (qieMainnet 1990 and hardhat 31337, via viem defineChain with all RPCs from §1; no testnet), clients.ts (fallback transport), explorer.ts.
-8. Root scripts: chain:node, contracts:test, contracts:deploy:local, contracts:export-abi.
+8. Root scripts: chain:node (a Hardhat node configured with `mining: { auto: true, interval: 1000 }`, so blocks are mined every ~1 s and on every transaction), contracts:test, contracts:deploy:local, contracts:export-abi.
 9. Log gas usage for pay, payout, batchPayout(10/50/200) into docs/PROGRESS_LOG.md.
 
 Do NOT send any transaction to QIE Mainnet yourself. When everything passes on local Hardhat, give me the exact PowerShell commands to run in my own terminal for: (a) the read-only mainnet feasibility run, (b) the mainnet feasibility write test (tiny amounts, real QUSDC, FEASIBILITY_RECIPIENT = my second wallet), (c) verification of the feasibility test router (I will set DEPLOYER_PRIVATE_KEY in my shell). Then stop and report.
@@ -84,19 +85,21 @@ Do NOT send any transaction to QIE Mainnet yourself. When everything passes on l
 ```
 Implement Milestone M2 following docs/DATABASE_SCHEMA.md, docs/PAYMENT_ENGINE.md and CLAUDE.md.
 
+PREREQUISITE (met): the founder approved the TRANSFER / INTERNAL_TRANSFER ledger postings, the new ledger accounts and the receiver-side mirror payment (`mirrorOfId String? @unique`, `ref = keccak256(ref, "mirror")`) on 24 Nov 2026; they are marked APPROVED in PAYMENT_ENGINE.md §5 and the field is in DATABASE_SCHEMA.md. Implement them as written; if anything in them looks wrong, stop and ask me.
+
 1. packages/db: implement the Prisma schema from DATABASE_SCHEMA.md §2 verbatim (leave the Better Auth tables as specified; they'll be reconciled in M3). Add the raw SQL migration from §3. Resolve the cascade-vs-immutable-trigger note by removing cascades that would touch immutable tables, and explain what you changed.
 2. packages/db/src/money.ts: Decimal ⇄ bigint helpers. packages/db/src/tenant.ts: forOrg(orgId) Prisma extension (§4).
 3. packages/core modules, each with tests listed in PAYMENT_ENGINE.md §9:
    - money/ (parseAmount, formatAmount, mulBps, mulMilli, sum)
    - invoices/totals.ts (§1.2)
-   - payments/state-machine.ts: transition table from §3.1 as DATA; transition(ctx, paymentId, trigger, payload) runs in a transaction with SELECT … FOR UPDATE, writes PaymentEvent and AuditLog, and enqueues outbox jobs. The chainSettled idempotent no-op is required.
-   - payments/matching.ts (§3.3), payments/parents.ts (§3.4)
-   - ledger/ (accounts, post() with balance check, postings for IN and OUT settlement, invoice issue/cancel) (§5)
+   - payments/state-machine.ts: transition table from §3.1 as DATA (including late settlement of EXPIRED/FAILED/CANCELLED → UNDER_REVIEW, and the audited ADMIN exits UNDER_REVIEW → SETTLED_ON_CHAIN → COMPLETED and UNDER_REVIEW → FAILED, §3.5, reason required); transition(ctx, paymentId, trigger, payload) runs in a transaction with SELECT … FOR UPDATE, writes PaymentEvent and AuditLog, and enqueues outbox jobs. The chainSettled idempotent no-op is required.
+   - payments/matching.ts (§3.3: any different amount, smaller or larger, is a mismatch), payments/parents.ts (§3.4: no partial payments in H0; PARTIALLY_PAID is never set)
+   - ledger/ (accounts, post() with balance check, CASH-BASIS postings per ADR-007: IN settlement credits org:revenue_collected for invoices AND payment links; sending or cancelling an invoice posts nothing; OUT settlement; the approved TRANSFER and INTERNAL_TRANSFER postings) (§5)
    - authz/permissions.ts (SECURITY_AND_COMPLIANCE.md §3) + assert()
    - idempotency/ (§6.1) as a reusable wrapper for route handlers
    - audit/ (write helper)
    - Service context type: { db, actor, orgId?, clock, chain, logger, jobs }
-4. Integration tests against the docker Postgres (separate test DB, migrated in globalSetup): ledger trigger rejects unbalanced entries; tenant isolation; state machine under concurrency (two parallel chainSettled calls → one ledger transaction).
+4. Integration tests against the hosted Neon **test** database (TEST_DATABASE_URL; in CI a Postgres service container), migrated in globalSetup, refusing to run if it equals DATABASE_URL: ledger trigger rejects unbalanced entries; tenant isolation; state machine under concurrency (two parallel chainSettled calls → one ledger transaction).
 5. mulBps parity test: start an in-process Hardhat node, deploy MockUSDC + TidewireRouter with fee 50 bps, compare quoteCollection vs mulBps on 1,000 random amounts.
 6. Seed script per DATABASE_SCHEMA.md §5 (refuses to run in production).
 
@@ -108,26 +111,28 @@ Then stop and report with real test output.
 ## Prompt 4: M3 Auth, organizations, onboarding, wallets
 
 ```
-Implement Milestone M3 following docs/ACCOUNT_TYPES.md (§1, §2, §4, §6, §7 — this doc wins on conflicts), docs/API_SPECIFICATION.md §2–3, docs/SECURITY_AND_COMPLIANCE.md §4, docs/DESIGN_SYSTEM.md (auth + onboarding pages) and CLAUDE.md.
+Implement Milestone M3 following docs/ACCOUNT_TYPES.md (§1, §2, §4, §6, §7 — this doc wins on conflicts), docs/API_SPECIFICATION.md §2–3, docs/SECURITY_AND_COMPLIANCE.md §4, docs/QIE_ECOSYSTEM.md §2 and §5, docs/DESIGN_SYSTEM.md (auth + onboarding pages) and CLAUDE.md.
 
 0. Account types & wallets first:
    - Apply the schema additions from ACCOUNT_TYPES.md §6 (AccountType, handles, parentId, WalletKind, GROUP_ADMIN, TRANSFER kinds, GasDrip).
    - /register step 1 shows three cards in this exact order: Individual, Business, Global. Fields per type (§1). Individuals must choose an @handle (availability check endpoint).
-   - Embedded wallet: research the current docs of Privy, Dynamic, thirdweb and Web3Auth and tell me which ones support a custom EVM chain with chain ID 1990, are non-custodial, and allow key export. Recommend one with evidence (links), then WAIT for my approval before integrating it.
-   - After approval: create the built-in wallet automatically after email verification, register it via POST /api/v1/wallets/embedded, and keep "connect QIE Wallet / MetaMask instead" as a secondary option.
+   - Embedded wallet: research the current docs of Privy, Dynamic, thirdweb and Web3Auth and tell me which ones support a custom EVM chain with chain ID 1990 AND a local custom chain (31337), are non-custodial, and allow key export. Recommend one with evidence (links), then WAIT for my approval before integrating it. If the chosen provider cannot use chain 31337, local development uses a dev-only injected test wallet (Hardhat accounts) behind `DEV_TEST_WALLET_ENABLED`; boot must FAIL if that flag is true when NODE_ENV=production or the chain is 1990, the test-wallet code must not be in production bundles, and a test must assert this (ACCOUNT_TYPES.md §4.1).
+   - After approval: create the built-in wallet automatically after email verification, register it via POST /api/v1/wallets/embedded, and keep "connect QIE Wallet / MetaMask instead" as the SECONDARY option (the built-in wallet is the default).
+   - "Continue with QIE Wallet" is a REAL login method: POST /api/v1/auth/wallet/challenge and /login (SIWE-style message, chain 1990, single-use 10-minute nonce, viem verifyMessage), linked to the Better Auth user, shown as the first wallet option on /login and /register. It never bypasses email verification before payments. Verify the Better Auth session-creation API from the installed version.
+   - QIE ID / QIE Pass adapter (packages/core/src/identity/qie-id.ts, QIE_ECOSYSTEM.md §5): resolveName, reverseLookup, getPassStatus behind an interface; until QIE's real API details are in PROGRESS_LOG it returns null / 'unknown' and the UI shows NO badges.
    - Every signup creates an Organization (personal org for Individuals). Route after onboarding: Individual → /home, Business → /app, Global → /app?view=group (group pages come in M12b; show a placeholder).
 
-1. Better Auth in apps/web with the Prisma adapter: email+password, required email verification, password reset. Generate its schema and reconcile it with packages/db (keep our User fields). Verify the current Better Auth APIs from node_modules types; don't rely on memory. If a plugin you need is missing or broken, tell me before switching approach.
-2. packages/email: React Email templates (verify email, reset password, invitation placeholder) in the Tidewire style (tokens from DESIGN_SYSTEM.md). Dev transport sends to Mailpit; prod uses Resend.
+1. Better Auth in apps/web with the Prisma adapter: email+password, required email verification, password reset, and the 2FA plugin later (M12). Do NOT use its organization plugin: Organization, Membership, Invitation and OrgRole are OUR OWN tables (ADR-006). Generate its schema and reconcile it with packages/db (keep our User fields). Verify the current Better Auth APIs from node_modules types; don't rely on memory. If a plugin you need is missing or broken, tell me before switching approach.
+2. packages/email: React Email templates (verify email, reset password, invitation placeholder) in the Tidewire style (tokens from DESIGN_SYSTEM.md). Dev transport is EMAIL_TRANSPORT=console (the email is printed to the terminal); prod uses Resend.
 3. Pages: /register, /login, /verify-email, /forgot-password, /reset-password (centered card layout, accessible forms, inline password rules, generic login errors).
 4. middleware.ts: protect /app/*, redirect unverified users to /verify-email, add the security headers from SECURITY §6.
 5. Endpoints: GET/PATCH /api/v1/me, POST /api/v1/me/active-org, POST /api/v1/orgs (creates the OWNER membership and ledger accounts), GET/PATCH /api/v1/orgs/current, wallet challenge + verify + list + patch + delete (API_SPECIFICATION §3 Wallets). The challenge nonce is single-use with a 10-min expiry, and the signature is verified with viem verifyMessage.
 6. Route-handler toolkit in apps/web/lib/api: handler(spec) wrapper that does requestId, rate limit, auth, zod parse, authz, idempotency, and problem+json error mapping. Every later endpoint must use it.
 7. wagmi config with the injected connector (EIP-6963), QIE Wallet surfaced first (rdns 'me.qiewallet'), and chain switching with the 4902 → addEthereumChain fallback (BLOCKCHAIN_ARCHITECTURE §7). WalletConnectButton component with all states.
-8. /onboarding: 3 steps (business details → connect & verify receiving wallet → done).
-9. Tests: every endpoint (happy path + authz denial + validation), nonce replay rejected, unverified user can't create an org payment (add a guard used by later milestones).
+8. /onboarding: 3 steps (details → "Your Tidewire wallet is ready" with the built-in wallet as the default receiving wallet, plus a secondary "Use my own wallet instead" that connects and verifies one by signature → done), per ACCOUNT_TYPES.md §2 and §4.
+9. Tests: every endpoint (happy path + authz denial + validation), nonce replay rejected for wallet linking AND wallet login, unverified user can't create an org payment (add a guard used by later milestones), DEV_TEST_WALLET_ENABLED fails the boot in production, the QIE ID adapter returns null/'unknown' and shows no badge.
 
-Acceptance: I can register, read the verification email in Mailpit, verify, log in, create an org, and connect + verify a wallet against the local Hardhat node (chain 31337) using MetaMask. Give me the exact steps to test this manually, then stop and report.
+Acceptance: I can register, read the verification email in the terminal where the app runs (EMAIL_TRANSPORT=console), verify, log in with email and again with "Continue with QIE Wallet", create an org, and get a wallet (built-in, or the dev test wallet on the local Hardhat node, chain 31337) or connect + verify one using MetaMask. Give me the exact steps to test this manually, then stop and report.
 ```
 
 ---
@@ -177,8 +182,9 @@ Implement Milestone M5b following docs/ACCOUNT_TYPES.md §3 (layout + behaviour 
 4. Add cash: "Receive from another wallet" + a step-by-step "Get QUSDC" guide (bridge USDC → QUSDC, QIEDEX link). Card/bank top-up shows "Coming soon".
 5. Bills and Cards: honest Coming-soon sheet/page with a waitlist button. NO fake balances, card numbers or billers.
 6. Services tab (payment links, request money, Upgrade to Business) and Profile tab (wallets incl. key export via the provider, security, notifications, sign out).
-7. Gas drip (option A): worker job sends a small fixed amount of QIE once per verified user with an embedded wallet; faucet key only in the worker env; daily cap enforced in code; anti-abuse rules from ACCOUNT_TYPES.md §4.3.
-8. Tests: handle rules, transfer service, gas-drip limits (cap, one per user), and a chain E2E: user A sends 5.00 to @userB → COMPLETED (after M6 is in place, mark it pending until then).
+7. Gas drip (option A, the founder-approved documented exception, ADR-005): worker job sends a small fixed amount of QIE once per verified user with an embedded wallet; the key (`GAS_DRIP_PRIVATE_KEY`) holds ONLY QIE, lives only in the worker env (never the web app env schema, never NEXT_PUBLIC_*), the per-drip amount and the hard daily cap are CONSTANTS IN CODE (not config), plus an off switch; alert when the faucet balance is low; anti-abuse rules from ACCOUNT_TYPES.md §4.3.
+7b. QIEDEX (QIE_ECOSYSTEM.md §4): build packages/core/src/dex/qiedex.ts here (typed client for https://api.dex.qie.digital: /quote, /swap, /tokens, /tokens/verified, /health; zod-validated; 30 s cache for token data; respect the published rate limits; read /openapi.json first and show me anything that differs from QIE_ECOSYSTEM.md). Build the Swap screen (/home/swap, QIE ↔ QUSDC: /quote then /swap, the user signs the returned unsigned transactions) with the price-impact guard (block above 3%) and a clear message about the per-swap limit (about $130–140 right now because liquidity is thin; the real limit is what /quote reports at 3% impact) that suggests a smaller amount. Add "Top up network fees" (swap a little QUSDC → QIE) and the bridge guide "Add dollars" (QIE_ECOSYSTEM.md §7; confirm the exact user path with me first, never automate bridging).
+8. Tests: handle rules, transfer service, gas-drip limits (cap, one per user, off switch), a mocked QIEDEX API (msw or nock) for quote/swap, the price-impact guard, and a chain E2E: user A sends 5.00 to @userB → COMPLETED (after M6 is in place, mark it pending until then).
 
 Acceptance: the M5b criteria in IMPLEMENTATION_ROADMAP.md. Screenshot /home at 390px wide into docs/screenshots/m5b/. Stop and report.
 ```
@@ -195,7 +201,7 @@ Implement Milestone M6 following docs/SYSTEM_ARCHITECTURE.md §6, docs/PAYMENT_E
 3. Jobs: reconcile-payment, expire-intents, expire-links, invoice-overdue (logic only; invoices come in M7), idempotency-gc. Use singletonKey for per-entity jobs.
 4. Health metrics written to a small table or memory endpoint consumed later by /admin/health: lastBlock, head, lag, lastTickAt.
 5. pnpm dev runs web + worker together.
-6. Scripted E2E test (Vitest, tests/e2e-chain/): start the Hardhat node, deploy, seed, run the worker in-process, then use viem with Hardhat test accounts to: (a) execute a payout → COMPLETED within 10s; (b) kill/restart the worker mid-stream → no missed events; (c) replay a block range → no duplicate ledger transactions; (d) a reverted tx reported via /submitted ends FAILED via the reconciler; (e) a pay() with the right ref but wrong amount → UNDER_REVIEW.
+6. Scripted E2E test (Vitest, tests/e2e-chain/): start the Hardhat node, deploy, seed, run the worker in-process, then use viem with Hardhat test accounts to: (a) execute a payout → COMPLETED within 10s; (b) kill/restart the worker mid-stream → no missed events; (c) replay a block range → no duplicate ledger transactions; (d) a reverted tx reported via /submitted ends FAILED via the reconciler; (e) a pay() with the right ref but wrong amount (smaller AND larger) → UNDER_REVIEW; (f) a matching event arriving after the payment was EXPIRED or FAILED → UNDER_REVIEW with failureCode 'late_settlement' and no ledger posting. Run the local Hardhat node with interval mining (~1 s) and CONFIRMATIONS=3 so the code path matches production.
 
 Acceptance: all five E2E scenarios pass (paste the output). Manually, my M5 payout now reaches COMPLETED in the UI. Stop and report.
 ```
@@ -213,7 +219,7 @@ Implement Milestone M7 following docs/API_SPECIFICATION.md §5 and §10, docs/PA
 4. PDF generation with @react-pdf/renderer that mirrors InvoicePaper (shared layout constants).
 5. Public /i/[publicId]: org-branded, mobile-first, CheckoutCard using lib/wallet/tx.ts with the pay() function; intent endpoint per PAYMENT_ENGINE §4.1 (reuse a 30-min intent, rate limits); public submitted + status polling; the first non-member view sets VIEWED. A help popover covers how to get QUSDC and QIE.
 6. Overdue job now active. Invoice-sent email to the customer (template now; full notifications in M11).
-7. Tests: totals rounding cases, numbering under concurrency, status transitions, the public endpoints' rate limits and validation, and an E2E chain test: create → send → view → pay → PAID with the ledger posted; plus partial payment → PARTIALLY_PAID.
+7. Tests: totals rounding cases, numbering under concurrency, status transitions, the public endpoints' rate limits and validation, and an E2E chain test: create → send → view → pay the full outstanding amount → PAID with the ledger posted (cash basis: sending posts nothing); plus an on-chain payment of a smaller amount → UNDER_REVIEW. There is NO partial-payment flow in H0: the intent endpoint takes no amount and the UI has no amount field; PARTIALLY_PAID stays in the schema for H1 and is never set.
 
 Stop and report with real output.
 ```
@@ -239,8 +245,8 @@ Stop and report.
 
 ```
 Implement Milestone M8b following docs/QIE_ECOSYSTEM.md §4 and §5 and CLAUDE.md.
-1. packages/core/src/dex/qiedex.ts: typed client for https://api.dex.qie.digital (/quote, /swap, /tokens, /tokens/verified, /health) with zod-validated responses, 30 s server cache for token data, and respect for the published rate limits. Read /openapi.json first and match its real parameter names; show me anything that differs from QIE_ECOSYSTEM.md.
-2. Checkout: when the payer's QUSDC is insufficient but QIE is sufficient, offer "Pay with QIE": show the swap quote, price impact and minimum received; block above 3% impact; step 1 = sign the unsigned approval (if any) + swap tx from /swap; step 2 = the normal pay() flow. The merchant must receive exactly the invoice amount in QUSDC.
+1. Reuse the QIEDEX client built in M5b (packages/core/src/dex/qiedex.ts); extend it if needed. If /openapi.json differs from QIE_ECOSYSTEM.md, show me.
+2. Checkout: when the payer's QUSDC is insufficient but QIE is sufficient, offer "Pay with QIE": show the swap quote, price impact and minimum received; block above 3% impact and say clearly that Pay with QIE works only up to about $130–140 right now because QIE liquidity is limited, suggesting payment in QUSDC for larger amounts (the real limit is what /quote reports at 3% impact); step 1 = sign the unsigned approval (if any) + swap tx from /swap; step 2 = the normal pay() flow. The merchant must receive exactly the invoice amount in QUSDC.
 3. Verified-token guard: refuse any token not on /tokens/verified or not matching the QUSDC address.
 4. QIE ID / QIE Pass adapter from §5: if I have provided real API details in PROGRESS_LOG, implement them; otherwise implement the adapter returning null/'unknown', and the UI must show NO badges.
 5. Tests: a mocked QIEDEX API (msw or nock) for quote/swap; a chain E2E on local Hardhat with a mock DEX pair; the price-impact guard; the badge-hidden-when-unknown rule.
@@ -274,7 +280,7 @@ Implement Milestone M10 following docs/API_SPECIFICATION.md §7 and §9 and the 
 2. Unified /app/payments with tabs, filters, search (name, ref, tx hash), a detail Sheet, and streamed CSV export.
 3. Treasury: wallet balances (server reads chain, 15s cache), deposit QR + address + network warning, "Get QUSDC" (QIEDEX link) and "Get QIE for network fees" help, a fiat section with "Coming soon" and NO numbers.
 4. Reports: range picker, totals, monthly chart, top customers/recipients, export.
-5. Optional QIE Oracle integration for the network-fee USD estimate ONLY if I've confirmed the oracle interface (BLOCKCHAIN_ARCHITECTURE §7). If not confirmed, leave a TODO(founder) and hide the USD estimate.
+5. QIE Oracle integration is REQUIRED (the judges list Oracles; QIE_ECOSYSTEM.md §6, BLOCKCHAIN_ARCHITECTURE §7). First read the oracle "Smart Contract Integration" docs and call the feed at 0x3Bc617cF3A4Bb77003e4c556B87b13D556903D17 on mainnet (read-only) to confirm the interface, decimals() and freshness, and show me the result. Then use it ONLY for the network-fee USD estimate (never payment amounts), cross-checked against the QIEDEX /tokens price. Only the USD estimate is hidden at runtime, when the feed is stale (> 1 h), reverts, or differs from QIEDEX by more than 5%. If the interface cannot be confirmed, stop and ask me; do not skip the integration.
 6. Tests: summary numbers equal hand-computed sums over seeded data; CSV injection test; empty states.
 
 Stop and report.
@@ -338,9 +344,9 @@ Acceptance: the M12b criteria in IMPLEMENTATION_ROADMAP.md. Stop and report.
 Implement Milestone M13 following docs/API_SPECIFICATION.md §11 and the Admin rows of DESIGN_SYSTEM.md §4–5.
 
 1. /admin shell (separate layout, an "ADMIN" chip), accessible only to PLATFORM_ADMIN with 2FA; everyone else gets a 404 (not 403).
-2. Overview, orgs list/detail with suspend/unsuspend (reason required), users, payments with filters, failed + under-review queue with a resolve action (reason required), audit viewer, providers page (onchain_wallet status + RPC health), health page (DB, each RPC latency/head, indexer lag, queue depth), compliance placeholder.
+2. Overview, orgs list/detail with suspend/unsuspend (reason required), users, payments with filters, failed + under-review queue with the audited resolve action (PAYMENT_ENGINE.md §3.5: `accept_as_settled` → SETTLED_ON_CHAIN → COMPLETED with the ledger posted from the on-chain values, or `mark_failed` → FAILED; a written reason is REQUIRED and stored in the AuditLog), audit viewer, providers page (onchain_wallet status + RPC health), health page (DB, each RPC latency/head, indexer lag, queue depth), compliance placeholder.
 3. Suspended orgs: public checkout shows "This merchant is not accepting payments right now"; new intents are blocked; existing on-chain settlements are still indexed.
-4. Every admin mutation writes an AuditLog. Tests for the access control and audit writes.
+4. Every admin mutation writes an AuditLog. Tests for the access control and audit writes, resolving without a reason being rejected, and accept_as_settled posting a balanced ledger transaction.
 
 Stop and report.
 ```
@@ -373,6 +379,7 @@ Prepare Milestone M15: mainnet launch. Do NOT deploy or move funds yourself; pro
 1. Run scripts/verify-token.ts against the QUSDC address in docs/BLOCKCHAIN_ARCHITECTURE.md §2 on mainnet (read-only) and show me the output. If anything doesn't match (symbol, 6 decimals, supply), STOP and tell me.
 2. Write docs/LAUNCH_CHECKLIST.md: owner wallet setup (separate, ideally hardware), deployer key handling, deploy command for qieMainnet with SETTLEMENT_TOKEN set, acceptOwnership step, verification steps (both methods), addresses.ts regeneration, production env vars on Vercel (web) and the worker host, DB migration, CONFIRMATIONS choice, a smoke-test plan (one invoice, one link, one payout, one 3-line batch with small real amounts), rollback/pause procedure.
 3. Production config review: list every env var and where it must be set; confirm no secret is exposed to the client.
+3b. Demo for judges (no testnet, no fake demo build): document in docs/LAUNCH_CHECKLIST.md how I create the demo business account and fund a demo payer wallet myself, and add to the README a "Try it live" section for a $0.10 real test invoice (I will paste the demo details and invoice link). Do not fabricate demo accounts, addresses or links.
 4. Update README.md: what Tidewire is, architecture diagram, QIE components used (Mainnet, QUSDC, QIE Wallet, Oracle if done, QIEDEX link), how to run locally, test commands, contract addresses + explorer links (placeholders until I deploy), license credits.
 5. Write docs/DEMO_SCRIPT.md: a 4-minute demo following J1 → J2 → J3, with what to say at each step and which tx hashes to show.
 
