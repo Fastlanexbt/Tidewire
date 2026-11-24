@@ -17,6 +17,29 @@ export const MONEY_PATHS = ['money', 'payments', 'ledger', 'invoices'].map(
 const MONEY_MESSAGE =
   'Money must be bigint base units (CLAUDE.md rule 1): no parseFloat, Number(), Math.* or toFixed here.';
 
+const CORE_BOUNDARY = {
+  group: [
+    'next',
+    'next/*',
+    'react',
+    'react/*',
+    'react-dom',
+    'react-dom/*',
+    '@tidewire/web',
+    '@tidewire/web/*',
+    '@tidewire/worker',
+    '@tidewire/worker/*',
+    '**/apps/**',
+  ],
+  message: 'packages/core must not import next, react or apps/* (it is pure domain logic).',
+};
+
+const RAW_DB_CLIENT = {
+  group: ['@tidewire/db/system', '**/db/src/system', '**/db/src/system.*'],
+  message:
+    "The raw Prisma client bypasses tenant isolation (CLAUDE.md rule 5). Use the client from ctx (forOrg); only core's system/ entry points and tests may import '@tidewire/db/system'.",
+};
+
 export default tseslint.config(
   {
     // tools/qie-probe, reference-contracts and reference-scripts stay at the repo root but are
@@ -67,32 +90,22 @@ export default tseslint.config(
     // Import boundary: packages/core is pure domain logic (SYSTEM_ARCHITECTURE.md §2).
     // It must not import next, react or anything under apps/.
     files: ['packages/core/**/*.{ts,tsx}'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: [
-                'next',
-                'next/*',
-                'react',
-                'react/*',
-                'react-dom',
-                'react-dom/*',
-                '@tidewire/web',
-                '@tidewire/web/*',
-                '@tidewire/worker',
-                '@tidewire/worker/*',
-                '**/apps/**',
-              ],
-              message:
-                'packages/core must not import next, react or apps/* (it is pure domain logic).',
-            },
-          ],
-        },
-      ],
-    },
+    rules: { 'no-restricted-imports': ['error', { patterns: [CORE_BOUNDARY] }] },
+  },
+  {
+    // Tenant isolation (CLAUDE.md rule 5): the raw, unscoped Prisma client lives in '@tidewire/db/system'.
+    // Domain code works through a client handed in by the caller (ctx.db / forOrg), so only the explicit
+    // `system/` entry points (seed, jobs) and tests may import it. A rule block REPLACES the previous
+    // `no-restricted-imports` for the files it matches, so this one repeats the boundary pattern.
+    files: ['packages/core/**/*.{ts,tsx}'],
+    ignores: ['packages/core/src/system/**', '**/*.test.{ts,tsx}', 'packages/core/src/testing.ts'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [CORE_BOUNDARY, RAW_DB_CLIENT] }] },
+  },
+  {
+    // The web app reaches data through core services, never through the raw client.
+    files: ['apps/web/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [RAW_DB_CLIENT] }] },
   },
   {
     // Money bans (CLAUDE.md rule 1).

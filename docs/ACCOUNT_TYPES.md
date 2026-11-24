@@ -136,6 +136,8 @@ New built-in wallets start with 0 QIE, so they can't pay network fees. Options:
 
 ## 6. Data model changes (apply on top of DATABASE_SCHEMA.md)
 
+> **Status (M2, 24 Nov 2026): applied.** `PaymentKind` has `TRANSFER` and `INTERNAL_TRANSFER` and `Payment.mirrorOfId` exists in `schema.prisma`; the real file writes enums one value per line (Prisma rejects the single-line form shown below). The sender and receiver postings in `packages/core/src/ledger/postings.ts` and the mirror payment in `payments/state-machine-writes.ts` implement §5 exactly as approved.
+
 ```prisma
 enum AccountType { INDIVIDUAL BUSINESS GLOBAL }
 enum WalletKind { EMBEDDED EXTERNAL }

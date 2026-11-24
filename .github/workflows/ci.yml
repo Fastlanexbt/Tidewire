@@ -18,8 +18,9 @@ jobs:
       matrix:
         node: [22, 24]
 
-    # A Postgres service container for the database tests that arrive in M2. It is a GitHub-run
+    # A Postgres service container for the database integration tests (M2). It is a GitHub-run
     # container, not the founder's Neon test database, so the two matrix jobs never share a database.
+    # The test setup migrates TEST_DATABASE_URL itself; DATABASE_URL is never touched by tests.
     services:
       postgres:
         image: postgres:16
@@ -36,8 +37,7 @@ jobs:
           --health-retries 10
 
     env:
-      # M0 has no database tests yet. These two exist so M2 can use them: two DIFFERENT
-      # databases (tests refuse to run if they are equal). The dev database is created by M2.
+      # Two DIFFERENT databases (tests refuse to run if they are equal). Only the test one exists in CI.
       DATABASE_URL: postgresql://tidewire:tidewire@localhost:5432/tidewire_dev
       TEST_DATABASE_URL: postgresql://tidewire:tidewire@localhost:5432/tidewire_test
 
@@ -59,6 +59,8 @@ jobs:
           key: hardhat-solc-${{ runner.os }}-0.8.24
 
       - run: pnpm install --frozen-lockfile
+      # Prisma client (needs no database connection).
+      - run: pnpm db:generate
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm format:check

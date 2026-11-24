@@ -28,6 +28,18 @@ IdempotencyKey (per org or per public scope)  Session / Verification / TwoFactor
 
 ## 2. Prisma schema (authoritative; implement verbatim, then extend)
 
+> **As implemented in M2 (24 Nov 2026), the real `schema.prisma` differs from the listing below in four deliberate ways. The file in `packages/db/prisma/` is the source of truth.**
+>
+> 1. **Enums are one value per line.** Prisma rejects the single-line `enum X { A B }` form used below for compactness (it produced 204 validation errors). Values and order are unchanged.
+> 2. **`onDelete: Restrict`** (not `Cascade`) on every relation that points at an append-only table or its parent: `Payment.organization`, `PaymentEvent.payment`, `LedgerAccount.organization`, `AuditLog.organization` and `AuditLog.actor`. See the note under §3 for why. Every other tenant relation keeps `Cascade`.
+> 3. **`PaymentKind` also has `TRANSFER` and `INTERNAL_TRANSFER`** (approved 24 Nov 2026), and `Payment.mirrorOfId String? @unique` links the receiver-side mirror payment to the sender's payment.
+> 4. **A partial unique index `ledger_platform_account`** on `LedgerAccount(code, currency) WHERE organizationId IS NULL` (§3). `@@unique([organizationId, code, currency])` does not protect platform accounts, because Postgres treats NULLs as distinct.
+>
+> Added after M2 review (migration `20261124130000_unmatched_and_quoted`):
+>
+> 5. **`Payment.quotedAmountUnits Decimal(78,0)`**: the amount the intent asked for. Set at creation and **never changed** (a trigger `payment_quoted_amount_immutable` forbids it; `CHECK > 0`). `amountUnits` is replaced by the on-chain amount when an admin accepts an under/over-payment, so the original quote would otherwise be lost. Events are matched against the quote.
+> 6. **`UnmatchedIncoming`** (tenant-scoped, one row per `ChainEvent`): a transfer that reached a merchant's receiving wallet carrying a payment's `ref` but not matching it (different amount or token, or the payment was already settled or under review). It never changes the payment; it is logged so the merchant can reconcile the money. Relations are `Restrict` (it is a record of money movement). See PAYMENT_ENGINE.md §3.3.
+
 ```prisma
 generator client {
   provider = "prisma-client-js"
@@ -327,7 +339,8 @@ model Payment {
   tokenSymbol      String
   tokenDecimals    Int
 
-  amountUnits      Decimal         @db.Decimal(78, 0) // gross: what payer sends (IN) / what recipient gets (OUT)
+  quotedAmountUnits Decimal        @db.Decimal(78, 0) // the amount the intent asked for: set at creation, NEVER changed (trigger)
+  amountUnits      Decimal         @db.Decimal(78, 0) // gross: what payer sends (IN) / what recipient gets (OUT); replaced by the on-chain amount on admin accept
   feeUnits         Decimal         @db.Decimal(78, 0) // quoted fee; replaced by on-chain fee when settled
   netUnits         Decimal         @db.Decimal(78, 0) // IN: merchant receives; OUT: sender pays (amount+fee)
   feeBpsQuoted     Int
@@ -357,7 +370,7 @@ model Payment {
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 
-  organization     Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization     Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   invoice          Invoice?        @relation(fields: [invoiceId], references: [id])
   paymentLink      PaymentLink?    @relation(fields: [paymentLinkId], references: [id])
   recipient        Recipient?      @relation(fields: [recipientId], references: [id])
@@ -373,8 +386,32 @@ model Payment {
   @@index([status, expiresAt])
 }
 
+// A stray transfer that reached the merchant's wallet with a payment's ref but did not match it (see §2 note 6).
+model UnmatchedIncoming {
+  id             String   @id @default(cuid())
+  organizationId String
+  paymentId      String
+  chainEventId   String   @unique
+  ref            String
+  chainId        Int
+  tokenAddress   String
+  fromAddress    String
+  toAddress      String
+  amountUnits    Decimal  @db.Decimal(78, 0)
+  txHash         String
+  logIndex       Int
+  reason         String   // settlement_mismatch | unexpected_sender | ref_reused_after_settlement | under_review
+  diffs          Json?
+  createdAt      DateTime @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  payment        Payment      @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  chainEvent     ChainEvent   @relation(fields: [chainEventId], references: [id], onDelete: Restrict)
+  @@index([organizationId, createdAt])
+  @@index([paymentId])
+}
+
 enum PaymentDirection { IN OUT }
-enum PaymentKind { INVOICE PAYMENT_LINK PAYOUT BATCH_PAYOUT }
+enum PaymentKind { INVOICE PAYMENT_LINK PAYOUT BATCH_PAYOUT TRANSFER INTERNAL_TRANSFER }
 enum PaymentStatus {
   DRAFT
   PENDING_APPROVAL
@@ -402,7 +439,8 @@ model PaymentEvent {
   source    EventSource
   data      Json?
   createdAt DateTime      @default(now())
-  payment   Payment       @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  // Restrict, not Cascade: PaymentEvent is append-only (a DB trigger forbids DELETE).
+  payment   Payment       @relation(fields: [paymentId], references: [id], onDelete: Restrict)
   @@index([paymentId, createdAt])
 }
 
@@ -464,9 +502,9 @@ model LedgerAccount {
   currency       String   // "QUSDC"
   normalSide     Side
   createdAt      DateTime @default(now())
-  organization   Organization? @relation(fields: [organizationId], references: [id])
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   entries        LedgerEntry[]
-  @@unique([organizationId, code, currency])
+  @@unique([organizationId, code, currency]) // platform accounts (organizationId NULL): see the partial index in §3
 }
 
 enum Side { DEBIT CREDIT }
@@ -566,8 +604,9 @@ model AuditLog {
   userAgent      String?
   metadata       Json?
   createdAt      DateTime @default(now())
-  organization   Organization? @relation(fields: [organizationId], references: [id])
-  actor          User?    @relation("actor", fields: [actorUserId], references: [id])
+  // Restrict, not the optional-relation default SetNull: SetNull would UPDATE an append-only table.
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  actor          User?    @relation("actor", fields: [actorUserId], references: [id], onDelete: Restrict)
   @@index([organizationId, createdAt])
   @@index([targetType, targetId])
 }
@@ -608,15 +647,30 @@ BEGIN
 END; $$ LANGUAGE plpgsql;
 CREATE CONSTRAINT TRIGGER ledger_balanced_check AFTER INSERT ON "LedgerEntry"
   DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION ledger_balanced();
+
+-- Platform ledger accounts have organizationId NULL, and Postgres treats NULLs as distinct, so the Prisma
+-- @@unique does not stop two "platform:fee_revenue" rows. This partial index does. (Added in M2.)
+CREATE UNIQUE INDEX ledger_platform_account ON "LedgerAccount"("code","currency") WHERE "organizationId" IS NULL;
+
+-- (migration 20261124130000_unmatched_and_quoted) The quote is set at creation and never overwritten.
+ALTER TABLE "Payment" ADD CONSTRAINT payment_quoted_pos CHECK ("quotedAmountUnits" > 0);
+CREATE OR REPLACE FUNCTION forbid_quoted_amount_change() RETURNS trigger AS $$
+BEGIN RAISE EXCEPTION 'Payment.quotedAmountUnits is immutable'; END; $$ LANGUAGE plpgsql;
+CREATE TRIGGER payment_quoted_amount_immutable
+  BEFORE UPDATE OF "quotedAmountUnits" ON "Payment"
+  FOR EACH ROW WHEN (OLD."quotedAmountUnits" IS DISTINCT FROM NEW."quotedAmountUnits")
+  EXECUTE FUNCTION forbid_quoted_amount_change();
 ```
 
-> Cascading deletes from `Organization` would conflict with the immutable triggers. Organizations are **never hard-deleted**; set `status = SUSPENDED`. Remove `onDelete: Cascade` from models that point at immutable tables if Prisma tries to cascade.
+> **Cascade versus the immutable triggers (resolved in M2).** `forbid_mutation()` makes `LedgerEntry`, `LedgerTransaction`, `AuditLog` and `PaymentEvent` append-only. A cascading `DELETE` from `Organization` (or an optional relation's default `SET NULL`, which is an UPDATE) would try to touch those rows and fail with "is append-only". So every relation on the path from `Organization`/`User` to those tables is `onDelete: Restrict` (`Payment.organization`, `PaymentEvent.payment`, `LedgerAccount.organization`, `AuditLog.organization`, `AuditLog.actor`), and the database refuses to delete an organization that has payments, ledger accounts or audit history. That is the intended behavior: **organizations are never hard-deleted**; set `status = SUSPENDED`. Because ledger accounts are created together with the organization, in practice every organization is permanent. `packages/db/test/constraints.test.ts` proves it.
+>
+> `20261124120100_constraints/migration.sql` contains the statements above, including the `ledger_platform_account` index.
 
 ---
 
 ## 4. Tenant isolation
 
-`packages/db/src/tenant.ts` exports `forOrg(orgId)`, which returns a Prisma client extension that injects `where: { organizationId }` into every `findMany/findFirst/update/delete/count/aggregate` on tenant models and sets it on `create`. Services **must** use `forOrg(ctx.orgId)`; using the raw client in `packages/core` is allowed only in files under `core/**/system/` (indexer, admin) and is lint-flagged elsewhere.
+`packages/db/src/tenant.ts` exports `forOrg(client, orgId)`, which returns a Prisma client extension that injects `where: { organizationId }` (AND-ed with the caller's own filter) into every `findMany/findFirst/findUnique/update/delete/count/aggregate/groupBy` on tenant models and stamps it on `create`. Child tables without their own `organizationId` (for example `InvoiceLineItem`) are scoped through their parent relation, and a model the extension does not know is **refused** rather than passed through. Raw SQL (`$queryRaw`) is **not** scoped, so it is only used inside `packages/core` for locks and ledger posting, always keyed by an id the service has already scoped. Services **must** use `forOrg(...)`; the raw client lives in `@tidewire/db/system`, which ESLint forbids importing from `packages/core` (except `core/src/system/**` for the seed and jobs, and test files) and from `apps/web` (the web app goes through core services). The indexer/worker may use it.
 
 ---
 
@@ -632,7 +686,8 @@ CREATE CONSTRAINT TRIGGER ledger_balanced_check AFTER INSERT ON "LedgerEntry"
 
 ## 5. Seed (`pnpm db:seed`, local dev only)
 
-- Users: `owner@tidewire.test` (OWNER), `finance@tidewire.test` (FINANCE), `admin@tidewire.test` (PLATFORM_ADMIN). Password `Password123!` (dev only; the seed refuses to run when `NODE_ENV=production`).
+- Users: `owner@tidewire.test` (OWNER), `finance@tidewire.test` (FINANCE), `admin@tidewire.test` (PLATFORM_ADMIN). The seed refuses to run when `NODE_ENV=production`. **No passwords are created in M2** (`Password123!` is not set): credentials belong to Better Auth, which arrives in M3, so the M3 seed step adds the `Account` rows with hashes produced by Better Auth. Until then these users exist but cannot sign in.
 - Org "Acme Studio" with a receiving wallet = Hardhat account #1.
-- 3 customers, 5 recipients (Hardhat accounts #2–#6), 4 invoices in different statuses, 2 payment links.
-- Ledger accounts created through the service, not raw inserts.
+- 3 customers, 5 recipients (Hardhat accounts #2–#6), 4 invoices (DRAFT, SENT, OVERDUE, PAID), 2 payment links. Only public Hardhat addresses are used; no private key or mnemonic is stored.
+- Ledger accounts created through the service (`ensureOrgAccounts`), not raw inserts. The PAID invoice is settled through the real state machine with a synthetic on-chain event, so its payment, `PaymentEvent` history and cash-basis ledger postings are genuine.
+- Idempotent: running `pnpm db:seed` twice does nothing the second time. `packages/core/src/system/seed/seed.test.ts` runs the same seed against the TEST database.

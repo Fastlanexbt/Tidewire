@@ -107,9 +107,13 @@ feat(mx): …
 ```bash
 pnpm i                       # install
 pnpm dev                     # web (3000) + worker
-pnpm db:migrate              # prisma migrate against DATABASE_URL (hosted Neon dev DB)
-pnpm db:seed                 # dev seed (refuses in production)
-pnpm test                    # all vitest suites
+pnpm db:generate             # generate the Prisma client (no database connection needed; `pnpm test` runs it first)
+pnpm db:migrate              # prisma migrate deploy against DATABASE_URL (hosted Neon dev DB)
+pnpm db:migrate:status       # which migrations are applied to DATABASE_URL
+pnpm db:migrate:test         # migrate TEST_DATABASE_URL (the test setup also does this itself)
+pnpm db:test:reset           # wipe and re-migrate the TEST database only (refuses if it equals DATABASE_URL or NODE_ENV=production)
+pnpm db:seed                 # dev seed into DATABASE_URL (refuses in production; second run is a no-op)
+pnpm test                    # all vitest suites (integration tests run ONLY on TEST_DATABASE_URL, ~3 min on Neon)
 pnpm test:e2e                # playwright (M14)
 pnpm chain:node              # hardhat node on :8545, mining every ~1 s so CONFIRMATIONS=3 works
 pnpm contracts:test          # hardhat tests (77)

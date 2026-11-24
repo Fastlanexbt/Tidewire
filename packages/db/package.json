@@ -3,11 +3,26 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Prisma schema, client, migrations and seed (arrives in M2).",
+  "description": "Prisma schema, migrations, client, tenant isolation (forOrg) and Decimal/bigint helpers.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./system": "./src/system.ts",
+    "./testing": "./src/testing.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "generate": "node scripts/with-root-env.cjs pnpm exec prisma generate",
+    "typecheck": "node scripts/with-root-env.cjs pnpm exec prisma generate && tsc --noEmit",
+    "migrate:deploy": "node scripts/with-root-env.cjs pnpm exec prisma migrate deploy",
+    "migrate:dev": "node scripts/with-root-env.cjs pnpm exec prisma migrate dev",
+    "migrate:status": "node scripts/with-root-env.cjs pnpm exec prisma migrate status",
+    "migrate:test": "node scripts/with-root-env.cjs --test-db pnpm exec prisma migrate deploy",
+    "test:reset": "node scripts/with-root-env.cjs --test-db pnpm exec prisma migrate reset --force --skip-generate --skip-seed"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.3",
+    "@tidewire/config": "workspace:*"
+  },
+  "devDependencies": {
+    "prisma": "^6.19.3"
   }
 }

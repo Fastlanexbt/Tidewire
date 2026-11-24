@@ -87,6 +87,49 @@ describe('packages/core import boundaries', () => {
   });
 });
 
+describe("the raw Prisma client ('@tidewire/db/system')", () => {
+  const code = "import { getPrisma } from '@tidewire/db/system'; export const a = getPrisma;";
+
+  it.each([
+    'packages/core/src/payments/example.ts',
+    'packages/core/src/example.ts',
+    'apps/web/lib/example.ts',
+  ])('is forbidden in %s', async (file) => {
+    expect(await ruleIds(code, file)).toContain('no-restricted-imports');
+  });
+
+  it('is allowed in core system/ entry points (seed, jobs), in tests and in the test helpers', async () => {
+    for (const file of [
+      'packages/core/src/system/seed/run.ts',
+      'packages/core/src/payments/example.test.ts',
+      'packages/core/src/testing.ts',
+    ]) {
+      expect(await ruleIds(code, file), file).not.toContain('no-restricted-imports');
+    }
+  });
+
+  it('is allowed in the db package itself and in the worker', async () => {
+    for (const file of ['packages/db/src/example.ts', 'apps/worker/src/example.ts']) {
+      expect(await ruleIds(code, file), file).not.toContain('no-restricted-imports');
+    }
+  });
+
+  it('keeps the react/next boundary for core files that also get this rule', async () => {
+    const react = "import { useState } from 'react'; export const a = useState;";
+    expect(await ruleIds(react, 'packages/core/src/payments/example.ts')).toContain(
+      'no-restricted-imports',
+    );
+    expect(await ruleIds(react, 'packages/core/src/system/example.ts')).toContain(
+      'no-restricted-imports',
+    );
+  });
+
+  it('does not restrict react in the web app (only the raw client)', async () => {
+    const react = "import { useState } from 'react'; export const a = useState;";
+    expect(await ruleIds(react, 'apps/web/lib/example.ts')).not.toContain('no-restricted-imports');
+  });
+});
+
 describe('general rules', () => {
   it('forbids any and @ts-ignore', async () => {
     expect(await ruleIds('export const a: any = 1;', 'packages/core/src/example.ts')).toContain(

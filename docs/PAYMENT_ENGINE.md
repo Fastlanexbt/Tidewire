@@ -78,14 +78,17 @@ Any state with a mismatched chain event ──► UNDER_REVIEW (admin resolves) 
 | PENDING_APPROVAL | AWAITING_FUNDING | `approve` | USER | approver ≠ requester, role ∈ {OWNER, ADMIN} |
 | PENDING_APPROVAL | CANCELLED | `reject` | USER | same as above |
 | AWAITING_FUNDING | SETTLING | `reportTx(hash)` | USER/PUBLIC | hash format valid; not already set |
-| AWAITING_FUNDING | EXPIRED | `expire` | SYSTEM | `now > expiresAt` |
+| AWAITING_FUNDING | EXPIRED | `expire` | SYSTEM | `now > expiresAt` **and no `mismatch_seen` event was recorded** |
+| AWAITING_FUNDING | UNDER_REVIEW | `expire` | SYSTEM | `now > expiresAt` **and** a `mismatch_seen` event was recorded (money that did not match arrived and nothing matching did). `failureCode='settlement_mismatch'`, reason `expired_with_mismatches` |
 | AWAITING_FUNDING, SETTLING | SETTLED_ON_CHAIN | `chainSettled(event)` | INDEXER | event matches (see 3.3) |
-| SETTLING | FAILED | `txFailed` | RECONCILER | receipt status = reverted, or not found after 30 min |
+| SETTLING | FAILED | `txFailed` | RECONCILER | receipt status = reverted, or not found after 30 min, **and no `mismatch_seen` event was recorded** |
+| SETTLING | UNDER_REVIEW | `txFailed` | RECONCILER | same, **but** a `mismatch_seen` event was recorded: review instead of fail. `failureCode='settlement_mismatch'`, reason `tx_failed_with_mismatches` |
 | SETTLED_ON_CHAIN | COMPLETED | `complete` | SYSTEM | `payoutMethod ∈ {null, WALLET}` → immediate, same DB tx |
 | SETTLED_ON_CHAIN | PAYOUT_PROCESSING | `providerInitiated` | PROVIDER | H2 only |
 | PAYOUT_PROCESSING | COMPLETED / FAILED | webhook | PROVIDER | signature verified, H2 only |
 | DRAFT, PENDING_APPROVAL, AWAITING_FUNDING | CANCELLED | `cancel` | USER | |
-| * | UNDER_REVIEW | `mismatch` | INDEXER | event ref matches but amount/token/beneficiary differs (a smaller **or** larger amount counts as a mismatch) |
+| AWAITING_FUNDING, SETTLING | *(same status)* | `mismatchSeen(event, diffs)` | INDEXER | event ref matches but amount/token/beneficiary/sender differs (a smaller **or** larger amount counts as a mismatch). **The event is RECORDED and the status does NOT change**, so a stray transfer cannot freeze the payment (dust griefing, §3.3). A `PaymentEvent` with `reason='mismatch_seen'` (from = to) is written, once per chain event |
+| AWAITING_FUNDING, SETTLING | UNDER_REVIEW | `settlementBlocked(event, failureCode)` | INDEXER | a **matching** event that cannot be settled: an `INTERNAL_TRANSFER` with no single receiving organization (`failureCode='internal_receiver_not_found'`). The money has moved, so a human decides; never thrown, never retried |
 | EXPIRED, FAILED, CANCELLED | UNDER_REVIEW | `lateSettlement(event)` | INDEXER | a matching event arrives for a payment that was already EXPIRED, FAILED or CANCELLED. The money moved, so it must be recorded. `failureCode='late_settlement'`; **no ledger posting until an admin resolves it** |
 | UNDER_REVIEW | SETTLED_ON_CHAIN | `adminAccept` (`accept_as_settled`) | ADMIN | **reason required**; a stored `ChainEvent` for this payment's `ref` must exist; posts the ledger from the on-chain values (§3.3 steps 3–4); then `SETTLED_ON_CHAIN → COMPLETED` for wallet delivery in the same DB transaction; audited |
 | UNDER_REVIEW | FAILED | `adminMarkFailed` (`mark_failed`) | ADMIN | **reason required**; audited; the on-chain movement stays recorded in `ChainEvent` |
@@ -94,6 +97,17 @@ Every transition: (1) runs in a DB transaction with `SELECT … FOR UPDATE` on t
 
 A transition that doesn't match the table throws `InvalidTransitionError`, **except** `chainSettled` on a payment already `SETTLED_ON_CHAIN`/`COMPLETED` with the same `txHash`+`logIndex`, which is a **no-op** (idempotent replay).
 
+**Implementation notes (M2, `packages/core/src/payments/`)** — details the table above leaves open, and what the code does:
+- **Mismatched events never change a payable payment** (founder decision, 24 Nov 2026, after M2). `mismatchSeen` is limited to `AWAITING_FUNDING` and `SETTLING`; a finished payment (`SETTLED_ON_CHAIN`, `COMPLETED`, …) or one under review is final, and a *later* event carrying the same `ref` is **recorded as a `ChainEvent` and ignored**. `DRAFT`/`PENDING_APPROVAL` refs have never been shown to a payer, so an event there is just recorded. `matching.ts` returns `ignore` for these cases.
+- **`applyChainEvent(ctx, event)` (`payments/apply-event.ts`) is the only entry point for a router event** (the indexer, M6, calls it): it stores the `ChainEvent` (idempotent), finds the payment by `ref`, evaluates it (`matching.ts`), applies the right transition as the `indexer` actor, and marks the `ChainEvent` processed. It returns what happened (`settled`, `mismatch_seen`, `held_for_review`, `late_settlement`, `ignored`, `already_applied`, `unknown_ref`) and **never throws or needs a retry for something an event can legitimately mean**. If the payment moves between reading and applying (for example it just expired) it looks again.
+- **Only the `indexer` actor** can trigger `chainSettled`, `mismatchSeen`, `settlementBlocked` and `lateSettlement`; users, admins, the public checkout, the system and the reconciler get `InvalidTransitionError`. Only `admin` can trigger `adminAccept` / `adminMarkFailed`.
+- **UnmatchedIncoming.** When a mismatched (or ignored-after-settlement / under-review) event delivered money to the **merchant's own receiving wallet** of an **IN** payment, an `UnmatchedIncoming` row is written (one per chain event, tenant-scoped, with the diffs) so the merchant can see and reconcile it. A transfer to some *other* wallet, or on an OUT payment, is recorded on the payment (`mismatch_seen`) but is not the merchant's incoming money, so no row.
+- **`submit` needs approval** when direction is OUT, the org has a threshold, `amount >= threshold`, **and the org has more than one member** (a single-member org has nobody who could approve; this avoids a payment that can never proceed). The requester can never approve or reject their own payout, even as OWNER.
+- **`reportTx` from a public checkout must present the payment `ref`** (the bearer secret); the server still trusts only the indexer/reconciler for what actually happened.
+- **`expire`** is refused (`not_expired`) before `expiresAt`; `txFailed` accepts only the reasons `reverted` and `tx_not_found`.
+- **INTERNAL_TRANSFER `chainSettled`** is refused by the engine (`internal_receiver_not_found`) unless exactly one *other* organization has a verified wallet at the beneficiary address (zero or several). `applyChainEvent` turns that refusal into `settlementBlocked` → `UNDER_REVIEW` instead of failing, so the indexer never retries it. `adminAccept` applies the same rule: while there is still no single receiving org the admin can only `mark_failed`; once the receiver verifies its wallet, accept works and creates the mirror. A plain `TRANSFER` to an outside wallet simply settles with no mirror payment.
+- `INTERNAL_TRANSFER` and `TRANSFER` settlement also create the receiver-side **mirror** `Payment` (already `COMPLETED`, `mirrorOfId` set, `ref = keccak256(abi.encode(ref, "mirror"))`) and post the receiver ledger entries, all in the sender's transaction.
+
 ### 3.2 The completion rule
 - **Wallet delivery** (all of H0): the recipient's wallet holding the tokens *is* final delivery, so `SETTLED_ON_CHAIN → COMPLETED` happens immediately.
 - **Fiat delivery** (H2): `COMPLETED` **only** after a verified provider webhook confirms the bank or mobile-money payout. A chain confirmation alone never completes a fiat payout. A unit test asserts this.
@@ -101,16 +115,19 @@ A transition that doesn't match the table throws `InvalidTransitionError`, **exc
 ### 3.3 Matching a chain event to a payment
 For `PaymentSettled(ref, payer, merchant, token, amount, fee)`:
 1. Find the payment by `ref`. Not found → store the `ChainEvent` with `error='unknown_ref'` (someone used the router directly; harmless).
-2. Assert `chainId`, `token == payment.tokenAddress`, `merchant == payment.beneficiaryAddress`, `amount == payment.amountUnits`. Any mismatch → `UNDER_REVIEW` with `failureCode='settlement_mismatch'` and a details diff. H0 has no partial payments and the intent fixes the amount, so **any different amount, smaller or larger, means the intent was bypassed and goes to UNDER_REVIEW**. If the payment is already `EXPIRED`, `FAILED` or `CANCELLED` and the event matches, it goes to `UNDER_REVIEW` with `failureCode='late_settlement'` (see §3.1).
+2. Assert `chainId`, `token == payment.tokenAddress`, `merchant == payment.beneficiaryAddress`, `amount == payment.quotedAmountUnits`. Any mismatch → **record it, do not change the status** (`mismatchSeen`, `failureCode='settlement_mismatch'`, with a details diff). H0 has no partial payments and the intent fixes the amount, so **any different amount, smaller or larger, is a mismatch**, but it is only *recorded*: the `ref` becomes known the moment a payer sees the intent, and the router (by design) lets anyone send a different amount with it. If a mismatch froze the payment, a 1-unit transfer would be enough to block any invoice ("dust griefing"). Instead:
+   - the payment stays `AWAITING_FUNDING`/`SETTLING`, so **the real payment that follows settles normally**; the stray transfer is logged as an `UnmatchedIncoming` row for the merchant;
+   - only if the payment **ends** with mismatches seen and no match (it expires, or the reconciler finalises a failed `SETTLING` payment) does it go to `UNDER_REVIEW` (§3.1), and an admin resolves it (§3.5);
+   - if the payment is already `EXPIRED`, `FAILED` or `CANCELLED` and an event arrives (matching or not), it goes to `UNDER_REVIEW` with `failureCode='late_settlement'` (see §3.1).
 3. Set `payerAddress`, `txHash`, `blockNumber`, `logIndex`, `settledAt = blockTime`, `feeUnits = event.fee` (the on-chain fee is the truth), `netUnits = amount − fee`.
 4. Post the ledger transaction (§5), update the parent invoice/link, then complete.
 
-For `PayoutSettled(ref, sender, recipient, token, amount, fee, batchRef)` the same applies with `recipient == beneficiaryAddress`, plus `sender` must be one of the org's verified wallets. If not → `UNDER_REVIEW` (`unexpected_sender`).
+For `PayoutSettled(ref, sender, recipient, token, amount, fee, batchRef)` the same applies with `recipient == beneficiaryAddress`, plus `sender` must be one of the org's verified wallets. If not → recorded as a mismatch (`failureCode='unexpected_sender'`), status unchanged, same rules as above.
 
 For `BatchSettled` → mark the batch `COMPLETED` once every line payment is `COMPLETED`; if the counts differ → batch `FAILED` + alert.
 
 ### 3.4 Parent updates
-- **Invoice:** `paidUnits += amount`; if `paidUnits >= totalUnits` → `PAID` (`paidAt`). **H0 has no partial payments** (the payer always pays the full outstanding amount), so `PARTIALLY_PAID` is **never set in H0**; it stays in the enum for H1. A different on-chain amount never reaches this step (it goes to UNDER_REVIEW, §3.3). If an admin accepts an under-payment (§3.5), `paidUnits` grows by the on-chain amount, the invoice stays open (outstanding = `totalUnits − paidUnits`) and the next intent is for the new outstanding amount. An accepted over-payment marks the invoice `PAID` and is flagged for follow-up (there is no refund flow in H0).
+- **Invoice:** `paidUnits += amount`; if `paidUnits >= totalUnits` → `PAID` (`paidAt`). **H0 has no partial payments** (the payer always pays the full outstanding amount), so `PARTIALLY_PAID` is **never set in H0**; it stays in the enum for H1. A different on-chain amount never reaches this step on its own (it is recorded as a mismatch, §3.3); it only gets here when an admin accepts it (§3.5). If an admin accepts an under-payment (§3.5), `paidUnits` grows by the on-chain amount, the invoice stays open (outstanding = `totalUnits − paidUnits`) and the next intent is for the new outstanding amount. An accepted over-payment marks the invoice `PAID` and is flagged for follow-up (there is no refund flow in H0).
 - **Payment link:** `paymentsCount += 1`; if `singleUse` → `PAID`. If it's linked to an invoice, apply the invoice rule too.
 - **Batch:** see above.
 
@@ -119,6 +136,13 @@ For `BatchSettled` → mark the batch `COMPLETED` once every line payment is `CO
 - `accept_as_settled` → `adminAccept`: `UNDER_REVIEW → SETTLED_ON_CHAIN → COMPLETED` with the ledger posted from the **on-chain** token, amount, fee and addresses (never from the payment's quoted values), and the parent invoice/link/batch updated by §3.4. Requires a stored `ChainEvent` for the payment's `ref`; otherwise the call fails with `409`.
 - `mark_failed` → `adminMarkFailed`: `UNDER_REVIEW → FAILED`. The `ChainEvent` stays on record.
 Both write a `PaymentEvent` (source `ADMIN`) and an `AuditLog` containing the reason.
+
+**Limits on `accept_as_settled` (implemented in M2):**
+- Only an **amount** difference can be accepted (an under- or over-payment, or a late settlement). If the event's **chain, token or receiving wallet** differs from the payment, the ledger would claim money that did not arrive where it should, so the call fails (`event_chain_mismatch`, `event_token_mismatch`, `event_beneficiary_mismatch`) and the admin can only `mark_failed`.
+- The reason must be at least 3 non-blank characters (`reason_required`).
+- If several `ChainEvent`s exist for the ref (for example a dust front-run plus the real payment), the admin must say which with `chainEventId`; otherwise `chain_event_ambiguous`. No stored event at all: `chain_event_not_found`.
+- An accepted payment's `amountUnits`, `feeUnits` and `netUnits` are **overwritten with the on-chain values**, and `failureCode` / `failureMessage` are cleared. **`quotedAmountUnits` is never overwritten**: it is set when the payment is created, a database trigger forbids changing it, and it is what an event is matched against, so the original quote survives next to the amount that actually arrived.
+- For an `INTERNAL_TRANSFER` the receiver rule applies (see the implementation notes): without exactly one receiving org the admin can only `mark_failed`.
 
 ---
 
