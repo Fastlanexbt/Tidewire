@@ -10,3 +10,9 @@ cache/
 typechain-types/
 *.log
 .DS_Store
+.turbo/
+*.tsbuildinfo
+
+# Safety net: a secrets file saved without the leading dot must never be committed.
+# (The app reads ".env"; rename "env" to ".env".)
+/env

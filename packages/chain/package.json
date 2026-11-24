@@ -1,0 +1,13 @@
+{
+  "name": "@tidewire/chain",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "viem clients, chain definitions, ABIs and contract addresses (arrives in M1).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "@tidewire/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Hardhat project: TidewireRouter and MockUSDC (arrives in M1). Intentionally empty in M0."
+}

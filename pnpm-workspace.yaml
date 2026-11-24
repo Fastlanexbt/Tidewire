@@ -1,0 +1,8 @@
+# Only these folders are workspace packages.
+# tools/qie-probe, reference-contracts and reference-scripts stay at the repo root and are
+# intentionally NOT listed here (they are also excluded from lint, typecheck and format).
+packages:
+  - 'apps/*'
+  - 'packages/*'
+allowBuilds:
+  esbuild: false

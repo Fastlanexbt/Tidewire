@@ -1,0 +1,13 @@
+{
+  "name": "@tidewire/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Domain logic: money, payments, ledger, invoices. No React or Next imports (enforced by ESLint).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "@tidewire/email",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "React Email templates and the email transport (arrives in M3).",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

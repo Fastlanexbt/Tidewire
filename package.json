@@ -1,0 +1,35 @@
+{
+  "name": "tidewire",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Tidewire: borderless payments on QIE Mainnet",
+  "packageManager": "pnpm@12.23.0",
+  "engines": {
+    "node": ">=22 <25"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:e2e": "node scripts/not-available.mjs M14 test:e2e",
+    "db:migrate": "node scripts/not-available.mjs M2 db:migrate",
+    "db:seed": "node scripts/not-available.mjs M2 db:seed",
+    "chain:node": "node scripts/not-available.mjs M1 chain:node",
+    "contracts:test": "node scripts/not-available.mjs M1 contracts:test",
+    "contracts:deploy:local": "node scripts/not-available.mjs M1 contracts:deploy:local",
+    "contracts:export-abi": "node scripts/not-available.mjs M1 contracts:export-abi"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.1",
+    "turbo": "^2.11.13",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.1"
+  }
+}

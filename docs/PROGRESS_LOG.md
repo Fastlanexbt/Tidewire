@@ -51,3 +51,38 @@ Logged here because they change ADRs (SYSTEM_ARCHITECTURE.md says ADR changes mu
   - M0 includes the check of Neon's direct vs pooled connection string for Prisma migrate and pg-boss.
   - M10 stops and asks the founder if the QIE Oracle interface cannot be confirmed.
 - **M2 prerequisite is met.** No open founder decisions remain from the doc review.
+
+---
+
+## M0 Foundation — 24 Nov 2026
+
+Implemented by Claude Code; **not yet reviewed or committed by the founder** (nothing is committed or staged).
+
+**Done**
+- pnpm + Turborepo monorepo: `apps/web` (Next.js 15.5, React 19, Tailwind v4, TypeScript strict), `apps/worker` (tsx), `packages/{core,db,chain,email,config}`, `packages/contracts` (empty until M1). `tools/qie-probe`, `reference-contracts`, `reference-scripts` stay at the root and are outside the workspace, lint, typecheck and format.
+- `packages/config`: shared tsconfig base (`strict`, `noUncheckedIndexedAccess`), ESLint flat config, Prettier, and `src/env.ts` (zod) for every variable in CLAUDE.md: separate web-server, worker (adds the worker-only `GAS_DRIP_PRIVATE_KEY`, ADR-005) and client (`NEXT_PUBLIC_*`) schemas. Errors list variable names, never values. Enforced: `DEV_TEST_WALLET_ENABLED` refused in production or on chain 1990; `TEST_DATABASE_URL` must differ from `DATABASE_URL`; `INDEXER_MAX_RANGE` ≤ 10,000; chains limited to 31337 and 1990; mainnet RPC default order rpc5, rpc1, rpc2, rpc3, rpc4; `assertSafeTestDatabase()` ready for M2.
+- ESLint: `packages/core` cannot import next, react, `@tidewire/web|worker` or `apps/*`; `parseFloat`, `Number()`, `Math.*`, `toFixed` banned in `packages/core/src/{money,payments,ledger,invoices}`; `any` and `@ts-ignore` banned. These rules are covered by automated tests.
+- `apps/web`: placeholder page "Tidewire: coming soon" at `/`, `/api/health` → `{ ok, version, commit }`, env validated at server start (`instrumentation.ts`).
+- `apps/worker`: validates its env, logs `worker.started`, heartbeat; indexer and jobs come in M6.
+- Root scripts per CLAUDE.md; later-milestone scripts print "not available until Mx" and exit 1. CI (`.github/workflows/ci.yml`) on Node 22 and 24 with a Postgres service container. `.env.example` has every variable.
+- No Docker anywhere; `EMAIL_TRANSPORT=console`; `engines ">=22 <25"`.
+
+**Verified locally (Node 24.22.3, pnpm 12.23.0):** typecheck 7/7 packages OK; lint 0 errors / 0 warnings; Prettier clean; **55 tests passed in 11 files**; `next build` OK; `pnpm dev` serves `/` and `/api/health` (200) and the worker starts; a **clean copy** of the repo passes frozen-lockfile install + typecheck + lint + format + test + build.
+
+**Not verified:** Node 22 (not installed here; CI covers it once a GitHub remote exists); the GitHub Actions workflow has never run; `pnpm dev` was run with throwaway placeholder env vars set in the shell, not with the founder's real `.env` (no database is touched in M0).
+
+**Decisions made (for founder review)**
+- TypeScript pinned to **5.9.x**, not the 7.0 that pnpm resolved by default (typescript-eslint, Next's TS plugin and Prisma target 5.x; earlier notes already warn about TS 7).
+- pnpm 12 blocks dependency build scripts by default; `esbuild`'s install script is **denied** (`allowBuilds: { esbuild: false }` in `pnpm-workspace.yaml`); tsx works without it.
+- Vitest 5 with a root `projects` config; the root `package.json` is `"type": "module"`.
+- ESLint pinned to 9.x (a 10.x exists; plugin peer ranges target 9). Next's built-in build-time lint is skipped (`eslint.ignoreDuringBuilds`) because lint runs from the root.
+- `.gitignore` now also ignores a dotless `/env` file (the founder's secrets file was saved as `env`, not `.env`), `.turbo/` and `*.tsbuildinfo`; `.gitattributes` forces LF.
+- Neon: the founder's connection strings are **direct** (no `-pooler` host), so no extra direct-URL variable is needed for Prisma migrate or pg-boss. Recheck if a pooled URL is ever used at runtime.
+
+**Known issues / TODO(founder)**
+- The secrets file is named `env`; the app only reads **`.env`**. Rename it.
+- Add `BETTER_AUTH_SECRET` and `DATA_ENCRYPTION_KEY` to `.env` (generation command is in `.env.example`); the app refuses to boot without them.
+- `next dev` prints the env error and stops but its CLI exits with code 0 (Next's dev launcher); `next start` and the worker exit with code 1.
+- `pnpm audit` was not run in M0 (planned for M14).
+
+**Suggested commit message:** `feat(m0): monorepo foundation (pnpm, turborepo, strict TS, env validation, CI)`

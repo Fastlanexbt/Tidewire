@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+
+    # A Postgres service container for the database tests that arrive in M2. It is a GitHub-run
+    # container, not the founder's Neon test database, so the two matrix jobs never share a database.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: tidewire
+          POSTGRES_PASSWORD: tidewire
+          POSTGRES_DB: tidewire_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tidewire"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # M0 has no database tests yet. These two exist so M2 can use them: two DIFFERENT
+      # databases (tests refuse to run if they are equal). The dev database is created by M2.
+      DATABASE_URL: postgresql://tidewire:tidewire@localhost:5432/tidewire_dev
+      TEST_DATABASE_URL: postgresql://tidewire:tidewire@localhost:5432/tidewire_test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # The pnpm version comes from "packageManager" in package.json.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm test
+      - run: pnpm build
