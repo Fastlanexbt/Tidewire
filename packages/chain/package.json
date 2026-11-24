@@ -9,5 +9,9 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tidewire/config": "workspace:*",
+    "viem": "^2.58.4"
   }
 }

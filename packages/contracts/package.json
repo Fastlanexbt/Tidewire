@@ -2,5 +2,35 @@
   "name": "@tidewire/contracts",
   "version": "0.0.0",
   "private": true,
-  "description": "Hardhat project: TidewireRouter and MockUSDC (arrives in M1). Intentionally empty in M0."
+  "description": "Hardhat 2 project: TidewireRouter and MockUSDC (local development only), tests, deploy and verify scripts.",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "coverage": "node scripts/run-coverage.cjs",
+    "typecheck": "hardhat compile --quiet && tsc --noEmit",
+    "chain:node": "node scripts/chain-node.cjs",
+    "deploy:local": "hardhat run scripts/deploy.ts --network localhost",
+    "deploy:mainnet": "hardhat run scripts/deploy.ts --network qieMainnet",
+    "verify:router": "hardhat run scripts/verify-router.ts --network qieMainnet",
+    "verify-token": "hardhat verify-token",
+    "export-abi": "hardhat compile --quiet && ts-node --transpile-only scripts/export-abi.ts",
+    "export-abi:check": "hardhat compile --quiet && ts-node --transpile-only scripts/export-abi.ts --check",
+    "feasibility:local": "hardhat run scripts/feasibility.ts",
+    "feasibility:mainnet": "hardhat run scripts/feasibility.ts --network qieMainnet"
+  },
+  "dependencies": {
+    "@nomicfoundation/hardhat-network-helpers": "^1.1.2",
+    "@nomicfoundation/hardhat-verify": "^2.1.4",
+    "@nomicfoundation/hardhat-viem": "^2.1.5",
+    "@openzeppelin/contracts": "5.1.0",
+    "hardhat": "^2.29.2",
+    "viem": "^2.58.4"
+  },
+  "devDependencies": {
+    "@types/chai": "^4.3.20",
+    "@types/mocha": "^10.0.10",
+    "chai": "^4.5.0",
+    "solidity-coverage": "^0.8.17",
+    "ts-node": "^10.9.2"
+  }
 }

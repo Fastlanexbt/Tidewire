@@ -19,10 +19,11 @@
     "test:e2e": "node scripts/not-available.mjs M14 test:e2e",
     "db:migrate": "node scripts/not-available.mjs M2 db:migrate",
     "db:seed": "node scripts/not-available.mjs M2 db:seed",
-    "chain:node": "node scripts/not-available.mjs M1 chain:node",
-    "contracts:test": "node scripts/not-available.mjs M1 contracts:test",
-    "contracts:deploy:local": "node scripts/not-available.mjs M1 contracts:deploy:local",
-    "contracts:export-abi": "node scripts/not-available.mjs M1 contracts:export-abi"
+    "chain:node": "pnpm --filter @tidewire/contracts run chain:node",
+    "contracts:test": "pnpm --filter @tidewire/contracts run test",
+    "contracts:coverage": "pnpm --filter @tidewire/contracts run coverage",
+    "contracts:deploy:local": "pnpm --filter @tidewire/contracts run deploy:local",
+    "contracts:export-abi": "pnpm --filter @tidewire/contracts run export-abi"
   },
   "devDependencies": {
     "@types/node": "^22.20.5",

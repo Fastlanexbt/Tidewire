@@ -112,9 +112,13 @@ pnpm db:seed                 # dev seed (refuses in production)
 pnpm test                    # all vitest suites
 pnpm test:e2e                # playwright (M14)
 pnpm chain:node              # hardhat node on :8545, mining every ~1 s so CONFIRMATIONS=3 works
-pnpm contracts:test          # hardhat tests
-pnpm contracts:deploy:local  # deploy MockUSDC + router to localhost, write addresses
-pnpm contracts:export-abi    # artifacts → packages/chain/src/abi.ts
+pnpm contracts:test          # hardhat tests (77)
+pnpm contracts:coverage      # solidity-coverage; fails unless TidewireRouter.sol is 100% lines + branches
+pnpm contracts:deploy:local  # deploy MockUSDC + router to the running local node, write addresses.ts
+pnpm contracts:export-abi    # artifacts → packages/chain/src/abi.ts (CI checks it is up to date)
+# Mainnet (the founder runs these in their own shell; never Claude Code):
+#   pnpm --filter @tidewire/contracts run deploy:mainnet | verify:router | feasibility:mainnet
+#   pnpm --filter @tidewire/contracts exec hardhat verify-token <address> --network qieMainnet   (read-only)
 pnpm typecheck && pnpm lint
 ```
 

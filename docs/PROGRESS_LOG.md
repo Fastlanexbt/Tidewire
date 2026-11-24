@@ -86,3 +86,56 @@ Implemented by Claude Code; **not yet reviewed or committed by the founder** (no
 - `pnpm audit` was not run in M0 (planned for M14).
 
 **Suggested commit message:** `feat(m0): monorepo foundation (pnpm, turborepo, strict TS, env validation, CI)`
+
+*(M0 was approved and committed by the founder: `b3953b2`.)*
+
+---
+
+## M1 Smart contracts — 24 Nov 2026
+
+Implemented by Claude Code; **not yet reviewed or committed by the founder**. **No transaction was sent to QIE Mainnet and no private key was used**; the only mainnet calls were read-only.
+
+**Done**
+- `packages/contracts`: Hardhat 2.29.2 + hardhat-viem, OpenZeppelin 5.1.0, Solidity 0.8.24, optimizer 200, `evmVersion: paris`. `TidewireRouter.sol`, `contracts/test/MockUSDC.sol` and `scripts/feasibility.ts` are **byte-identical** to `reference-contracts/` and `reference-scripts/` (SHA-256 checked; the reference contracts also match the code blocks in BLOCKCHAIN_ARCHITECTURE.md §4.1–4.2). **The contract logic was not changed.**
+- Tests: **77 passing** (admin 16, pay 14, payout + batch 14, randomized + gas 2, MockUSDC 2, reentrancy 10, deploy/plan/verify-token 19). Includes the seeded 200-iteration randomized test (quotes equal `floor(a*bps/10000)`; payer Δ = merchant Δ + treasury Δ for pay and payout) and the front-run-resistance test.
+- **Coverage gate: `TidewireRouter.sol` 100%**: lines 63/63, statements 53/53, functions 17/17, branches 64/64 (`pnpm contracts:coverage` fails below 100%).
+- `scripts/deploy.ts` (+ `lib/deploy-plan.ts`, `lib/deploy-router.ts`): local deploys MockUSDC when `SETTLEMENT_TOKEN` is unset; mainnet is strict (canonical QUSDC only, explicit owner and fee recipient, owner ≠ deployer, one router per chain, 0.05 QIE minimum, 10 s countdown, MockUSDC never deployed). Writes `deployments/{chainId}.json` and generates `packages/chain/src/addresses.ts`.
+- `scripts/verify-router.ts` (hardhat-verify with the Blockscout `customChains` entry for `qieMainnet`, `chainId 1990`, `apiURL https://mainnet.qie.digital/api`), `scripts/verify-token.ts` (a `hardhat verify-token <address>` task), `scripts/export-abi.ts` (+ `--check` for CI).
+- `packages/chain`: `chains.ts` (qieMainnet 1990, hardhatLocal 31337, nothing else), `clients.ts` (`publicClient()` with `fallback(http(...))`, retries 2, timeout 10 s, tested against real local HTTP servers including a failing first RPC), `explorer.ts`, `deployments.ts`, generated `abi.ts` and `addresses.ts`. Tests: 20.
+- Root scripts: `chain:node` (Hardhat node mining every ~1 s: block 0 → 4 in 4 s with no transactions), `contracts:test`, `contracts:coverage`, `contracts:deploy:local`, `contracts:export-abi`. CI now also runs the contract tests, the coverage gate and the ABI check.
+
+**Commands run (real results, Node 24.22.3)**
+- `pnpm typecheck` → 8/8 packages · `pnpm lint` → 0 problems · `pnpm format:check` → clean · `pnpm test` → **74 passed in 16 files** · `pnpm contracts:test` → **77 passing** · `pnpm contracts:coverage` → 100% gate OK · `pnpm --filter @tidewire/contracts run export-abi:check` → up to date · `pnpm build` → OK.
+- `FEASIBILITY_WRITE=1 hardhat run scripts/feasibility.ts` (in-process) → **FEASIBLE, 0 fail**.
+- Read-only mainnet from this package: `feasibility.ts --network qieMainnet` → FEASIBLE WITH WARNINGS (same 2 expected warnings as before: TLOAD unsupported, QUSDC liquidity ≈ $8.9k); `verify-token` on QUSDC `0x3F43…5DA5` → OK; on WUSDC → correctly flagged as not the canonical QUSDC; on an address with no code → flagged.
+- Local deploy against the running node: MockUSDC `0x5FbDB2315678afecb367f032d93F642f64180aa3`, router `0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512` (the standard fresh-Hardhat addresses).
+
+**Gas (local Hardhat, optimizer 200, paris; QIE block gas limit 4,294,967,295)**
+
+| Call | Fresh recipients and treasury (contract test) | Warm balances (feasibility self-test) |
+|---|---|---|
+| `pay()` | 123,256 | 101,128 |
+| `payout()` | 96,905 | 96,677 |
+| `batchPayout(10)` | 616,870 | 582,538 |
+| `batchPayout(50)` | 2,803,965 | 2,632,377 |
+| `batchPayout(200)` | 11,017,705 (0.25% of a block) | 10,157,941 (0.24% of a block) |
+
+The difference is first-time storage writes (zero → non-zero balances) for new recipients and a treasury that holds no tokens yet; both are real cases. `batchPayout(200)` fits comfortably under QIE's block gas limit either way.
+
+**Decisions made (for founder review)**
+- **Hardhat 2.29.2 instead of 2.22.17**: the current hardhat-viem / hardhat-verify / network-helpers 2.x releases require Hardhat ≥ 2.26 (peer dependencies are now clean). The monorepo's TypeScript 5.9 is used (not a separate 5.6 pin); ts-node works with it.
+- `keccak` and `secp256k1` install scripts are denied in `pnpm-workspace.yaml` (optional native speedups; pure-JS fallbacks work).
+- **Added `contracts/test/ReentrantToken.sol`** (test-only malicious ERC-20) and 10 reentrancy tests. Reason: solidity-coverage scores each modifier invocation as a branch, and the `nonReentrant` revert arm of `pay`, `payout` and `batchPayout` can only be hit by a real re-entry attempt; the tests prove the guard blocks all 9 re-entry combinations. This does not touch `TidewireRouter.sol`.
+- The deploy script constructs the router with the **deployer as initial owner**, then allowlists the token and starts the two-step ownership transfer (the spec's step 3 said `TidewireRouter(owner, …)`, but then the deployer could not call `setTokenAllowed`). The recorded `constructorArgs` are the exact verification arguments.
+- Local deployments: `deployments/31337.json` is gitignored; `addresses.ts` writes `deployBlock: 0` for the local chain (it is ephemeral, so a stale start block would silently skip events). `deployments/1990.json` will be committed after the mainnet deploy.
+- `verify-token` is a Hardhat task (`hardhat verify-token <address> --network …`) because `hardhat run` cannot take a positional address.
+- `scripts/feasibility.ts` stays byte-identical and is therefore excluded from `tsc`, ESLint and Prettier (it runs under ts-node transpile-only and passes its self-test).
+- Tests are split into several `TidewireRouter.*.test.ts` files instead of one, to keep each under ~300 lines.
+- Bug found and fixed while testing the deploy script: Hardhat returns the deployer address in lowercase, which would have defeated the mainnet "owner must not be the deployer" check; addresses are now compared in checksum form (unit-tested).
+
+**Known issues / TODO(founder)**
+- Mainnet steps are yours (commands given in the M1 report): the write feasibility test, deploying the router, verifying its source, and the owner's `acceptOwnership()`. Record the results here afterwards (router address, tx hashes, whether `hardhat-verify` worked or the manual fallback was needed, confirmation times).
+- Reorg/finality behaviour (`CONFIRMATIONS`) is still unmeasured; the write test will record confirmation times.
+- `solidity-coverage` measures the instrumented build (higher gas than the figures above, which come from the normal build).
+
+**Suggested commit message:** `feat(m1): TidewireRouter contracts, tests (100% coverage), deploy/verify scripts, chain package`

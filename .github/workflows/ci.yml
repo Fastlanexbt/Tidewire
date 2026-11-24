@@ -52,9 +52,20 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: pnpm
 
+      # Hardhat downloads the Solidity 0.8.24 compiler; cache it between runs.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/hardhat-nodejs
+          key: hardhat-solc-${{ runner.os }}-0.8.24
+
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm test
+      # Smart contracts: the Hardhat suite, the 100% line+branch gate on TidewireRouter.sol,
+      # and a check that packages/chain/src/abi.ts matches the compiled contracts.
+      - run: pnpm contracts:test
+      - run: pnpm contracts:coverage
+      - run: pnpm --filter @tidewire/contracts run export-abi:check
       - run: pnpm build

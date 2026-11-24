@@ -17,7 +17,7 @@
 | Explorer | `https://mainnet.qie.digital/` | n/a |
 | Settlement token | real QUSDC | `MockUSDC` |
 
-Hardhat config uses `rpc1mainnet` by default and reads an override from `QIE_MAINNET_RPC`. The app uses viem `fallback()` over all RPCs and must not depend on rpc1 alone.
+Hardhat config uses `rpc5mainnet` by default (the fastest in the 24 Nov 2026 probe) and reads an override from `QIE_MAINNET_RPC`. The app uses viem `fallback()` over all RPCs and must not depend on rpc1 alone.
 
 ---
 
@@ -331,13 +331,18 @@ contract MockUSDC is ERC20 {
 ```ts
 solidity: { version: "0.8.24", settings: { optimizer: { enabled: true, runs: 200 }, evmVersion: "paris" } },
 networks: {
-  hardhat:    { chainId: 31337 },   // local development; no testnet is used
-  qieMainnet: { url: process.env.QIE_MAINNET_RPC ?? "https://rpc1mainnet.qie.digital/", chainId: 1990, accounts: key ? [key] : [] },
-}
+  hardhat:    { chainId: 31337, mining: { auto: true, interval: <TIDEWIRE_MINING_INTERVAL_MS, 0 in tests, 1000 for `pnpm chain:node`> } },   // local development; no testnet is used
+  localhost:  { url: "http://127.0.0.1:8545", chainId: 31337 },
+  qieMainnet: { url: process.env.QIE_MAINNET_RPC ?? "https://rpc5mainnet.qie.digital/", chainId: 1990, accounts: key ? [key] : [] },
+},
+etherscan: { apiKey: { qieMainnet: "<placeholder>" }, customChains: [ /* qieMainnet → https://mainnet.qie.digital/api (Blockscout) */ ] },
 ```
-Notes from building the reference:
-- Pin **TypeScript 5.6.x** in the contracts package; ts-node (used by Hardhat 2) breaks on TypeScript 7.
-- Install with `--legacy-peer-deps` if npm reports peer conflicts with the hardhat-viem toolbox.
+Notes from building the reference and M1:
+- **Hardhat 2.29.x** (not 2.22): the current `hardhat-viem`, `hardhat-verify` and `hardhat-network-helpers` 2.x releases require Hardhat ≥ 2.26. The package is **CommonJS** (Hardhat 2 loads its config with ts-node), so `packages/contracts/tsconfig.json` uses `module: commonjs` instead of the shared Bundler settings.
+- TypeScript: the monorepo pins **5.9.x** (approved in M0); ts-node works with it. The older note "pin 5.6.x" was about avoiding TypeScript 7.
+- pnpm 12 blocks dependency build scripts by default; `keccak` and `secp256k1` (optional native speedups with pure-JS fallbacks) are denied in `pnpm-workspace.yaml`.
+- `solidity-coverage` needs `SOLIDITY_COVERAGE=true` when used with hardhat-viem; `pnpm contracts:coverage` sets it and enforces 100% on `TidewireRouter.sol`.
+- `scripts/feasibility.ts` in the package is a byte-identical copy of `reference-scripts/feasibility.ts`; it is excluded from `tsc`, ESLint and Prettier because it is never edited (it runs under ts-node transpile-only).
 - If the compiler download from binaries.soliditylang.org is blocked on your network, add the `solc@0.8.24` npm package and override `TASK_COMPILE_SOLIDITY_GET_SOLC_BUILD` to point at `node_modules/solc/soljson.js`.
 - An earlier version of `batchPayout` hit "Stack too deep"; the per-line logic is now in `_batchLine()`. Don't inline it back.
 
@@ -365,14 +370,16 @@ Coverage target: 100% lines and branches on `TidewireRouter.sol` (`npx hardhat c
 `packages/contracts/scripts/deploy.ts` (hardhat-viem):
 1. Read `ROUTER_OWNER`, `FEE_RECIPIENT`, `COLLECTION_FEE_BPS` (default 50), `PAYOUT_FEE_BPS` (default 0), `SETTLEMENT_TOKEN`.
 2. On the local chain (31337), if `SETTLEMENT_TOKEN` is unset → deploy MockUSDC. On mainnet, if `SETTLEMENT_TOKEN` is unset → **abort**, and MockUSDC is never deployed to mainnet.
-3. Deploy `TidewireRouter(owner, feeRecipient, collectionBps, payoutBps)`.
-4. `setTokenAllowed(token, true)`; if the deployer ≠ owner → `transferOwnership(owner)` (the owner must call `acceptOwnership`).
-5. Write `deployments/{chainId}.json` `{ router, token, deployBlock, txHash, deployer, owner, feeRecipient, commit }` and regenerate `packages/chain/src/addresses.ts`.
+3. Deploy `TidewireRouter(deployer, feeRecipient, collectionBps, payoutBps)`: **the deployer is the constructor's initial owner**, because only the owner can call `setTokenAllowed` in the next step. (These are the exact constructor arguments needed to verify the source.)
+4. `setTokenAllowed(token, true)`; if the final owner ≠ deployer → `transferOwnership(owner)` (the owner must then call `acceptOwnership`; until it does, the deployer remains owner and `ownershipPending` is true). The script re-reads the on-chain state and fails if anything differs from the plan.
+5. Write `deployments/{chainId}.json` `{ chainId, network, router, token{address,symbol,decimals,isMock}, deployBlock, txHash, deployer, owner, ownershipPending, feeRecipient, collectionFeeBps, payoutFeeBps, constructorArgs, commit, dirty }` and regenerate `packages/chain/src/addresses.ts`. On mainnet the record includes the source `commit` (and warns when `contracts/` has uncommitted changes); on the local chain `commit` is null and the generated `deployBlock` is 0 (the local chain is ephemeral, so the indexer scans it from genesis). `deployments/1990.json` is committed; the local `31337.json` is gitignored.
 6. Print explorer links.
+
+**Mainnet safety rules enforced by the script** (all unit-tested): `SETTLEMENT_TOKEN` must be set **and equal the canonical QUSDC**, and the token must pass an on-chain check (code, symbol `QUSDC`, 6 decimals); `ROUTER_OWNER` and `FEE_RECIPIENT` must be named explicitly (nothing defaults to the deployer); the owner must not be the deployer unless `ALLOW_DEPLOYER_AS_OWNER=1`; a second router is refused when `deployments/1990.json` exists unless `DEPLOY_FORCE_NEW=1`; the deployer needs at least 0.05 QIE; a 10-second countdown lets you press Ctrl+C before the first transaction; MockUSDC is never deployed.
 
 **Key handling:** the deployer key comes from `DEPLOYER_PRIVATE_KEY` in the **shell environment only** (never `.env` committed, never in the web/worker env; the separate, QIE-only gas-drip key is the one documented exception, see SYSTEM_ARCHITECTURE.md ADR-005). For mainnet, the router **owner** should be a separate wallet (ideally hardware). The fee recipient is a plain treasury wallet. Store the deployer key in a password manager and drain it after deployment.
 
-**Verification:** the QIE explorer is **Blockscout**, so use `@nomicfoundation/hardhat-verify` with `etherscan.customChains`: `{ network: 'qieMainnet', chainId: 1990, urls: { apiURL: 'https://mainnet.qie.digital/api', browserURL: 'https://mainnet.qie.digital' } }` (an apiKey is usually not required by Blockscout, so any placeholder string works). Then `npx hardhat verify --network qieMainnet <addr> <args>`. If unsupported, use the explorer's manual verification with `npx hardhat flatten contracts/TidewireRouter.sol`, compiler 0.8.24, optimizer 200, EVM `paris`. Record what worked.
+**Verification:** the QIE explorer is **Blockscout**, so use `@nomicfoundation/hardhat-verify` with `etherscan.customChains`: `{ network: 'qieMainnet', chainId: 1990, urls: { apiURL: 'https://mainnet.qie.digital/api', browserURL: 'https://mainnet.qie.digital' } }` (an apiKey is usually not required by Blockscout, so any placeholder string works). Run it with `pnpm --filter @tidewire/contracts verify:router` (reads `deployments/1990.json` for the exact constructor arguments; no key needed) or by hand with `npx hardhat verify --network qieMainnet <addr> <args>`. If unsupported, use the explorer's manual verification with `npx hardhat flatten contracts/TidewireRouter.sol`, compiler 0.8.24, optimizer 200, EVM `paris`. Record what worked.
 
 ---
 

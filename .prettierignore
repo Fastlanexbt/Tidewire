@@ -17,3 +17,11 @@ docs
 tools
 reference-contracts
 reference-scripts
+# byte-identical copy of reference-scripts/feasibility.ts
+packages/contracts/scripts/feasibility.ts
+# generated files
+packages/chain/src/abi.ts
+packages/chain/src/addresses.ts
+packages/contracts/deployments
+coverage.json
+.coverage_*

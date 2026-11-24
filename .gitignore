@@ -13,6 +13,14 @@ typechain-types/
 .turbo/
 *.tsbuildinfo
 
+# Smart-contract tooling output (packages/contracts)
+coverage.json
+.coverage_*
+# The local chain is ephemeral: its deployment record is not committed (mainnet's 1990.json IS).
+packages/contracts/deployments/31337.json
+# Local feasibility self-test reports (the mainnet ones are moved into docs/feasibility/)
+packages/contracts/feasibility-report-*
+
 # Safety net: a secrets file saved without the leading dot must never be committed.
 # (The app reads ".env"; rename "env" to ".env".)
 /env

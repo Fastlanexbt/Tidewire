@@ -1,0 +1,14 @@
+{
+  "extends": "../config/tsconfig/node.json",
+  "compilerOptions": {
+    // Hardhat 2 loads its config with ts-node as CommonJS, so this package opts out of the
+    // shared Bundler settings.
+    "module": "commonjs",
+    "moduleResolution": "node10",
+    "types": ["node", "mocha"]
+  },
+  "include": ["hardhat.config.ts", "scripts/**/*.ts", "test/**/*.ts", "artifacts/**/*.d.ts"],
+  // scripts/feasibility.ts is a byte-identical copy of reference-scripts/feasibility.ts. It runs under
+  // ts-node transpile-only (proven by the self-test) and is deliberately not edited to satisfy tsc.
+  "exclude": ["node_modules", "scripts/feasibility.ts"]
+}
