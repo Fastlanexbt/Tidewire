@@ -22,11 +22,13 @@ Moving money across borders is still slow, expensive and confusing:
 
 | Account | For | What you can do |
 |---|---|---|
-| **Individual** | Freelancers, remote workers, anyone | Hold digital dollars, send to a name (`@sarah` today; `sarah.qie` once QIE's resolver is available) or QR, receive with a link or QR, swap QIE ↔ USD |
-| **Business** | Agencies, studios, small companies | Invoices with PDF, payment links, single and batch payouts (up to 200 people in one transaction), team roles and approvals, receipts, reports |
-| **Global** | Companies operating in several countries | One group with country entities, consolidated dashboard, internal transfers between entities |
+| **Individual** | Freelancers, remote workers, anyone | Sign up with an @handle, connect your wallet, send and receive digital dollars, swap QIE ↔ USD (the Individual app is being finished after the Business basics) |
+| **Business** | Agencies, studios, small companies | Invoices, payment links, single and batch payouts (up to 200 people in one transaction), recipients, receipts, a dashboard of balances and recent payments |
+| **Global** | Companies operating in several countries | **Coming soon** |
 
-Everyone gets a **built-in wallet** at signup (no seed phrase needed) or can **connect QIE Wallet** instead.
+**Wallets:** you sign up with your email and **connect the wallet you already own**: **QIE Wallet** first, or MetaMask. You can also use **Continue with QIE Wallet** to sign in. If you do not have one yet, the app links you to **Get QIE Wallet**. A **built-in wallet** (no seed phrase) is **coming soon**; it is not part of this release. Tidewire never holds your keys or your money.
+
+Team roles and approvals, two-factor sign-in, reports and cards are also **coming soon**.
 
 ## Built on the QIE ecosystem
 
@@ -48,14 +50,14 @@ Everyone gets a **built-in wallet** at signup (no seed phrase needed) or can **c
 2. **Pay a name, not an address.** Send to `@sarah` instead of a 42-character address, which removes the most common way people lose money. QIE ID names (`sarah.qie`) will work as soon as QIE publishes a resolver; until then the app never shows a QIE ID or QIE Pass badge it cannot verify.
 3. **Verified counterparties.** QIE Pass badges show who has been verified before you pay or accept an invoice, helping stop impersonation and invoice fraud.
 4. **Receipts anyone can verify.** Every payment links to its QIE transaction, and the receipt shows the exact fee taken on-chain.
-5. **From one freelancer to a multi-country group in one app**, with an upgrade path that keeps all history.
+5. **One app for individuals and businesses** (multi-country Global groups are coming soon).
 6. **Non-custodial with zero crypto jargon.** Users never see "gas", "nonce" or "wei". Tidewire never holds user funds; the contract moves money directly between wallets.
 
 ## How a payment works
 
 ```
 1. Business creates an invoice  ─►  2. Client opens the link on their phone
-3. Client pays with QIE Wallet or the built-in wallet (QUSDC, or QIE swapped via QIEDEX)
+3. Client pays with QIE Wallet or MetaMask (QUSDC, or QIE swapped via QIEDEX)
 4. TidewireRouter moves the funds wallet-to-wallet and takes a transparent fee
 5. Tidewire's indexer confirms the event on QIE  ─►  invoice marked Paid, receipts emailed
 ```
@@ -70,12 +72,12 @@ The app never marks a payment complete because the browser says so; only a confi
 | Real-world usefulness | Real invoices, payouts and payroll for people and businesses working across borders |
 | Product quality & UX | Mobile-first, no crypto jargon, fees shown before every payment, full loading/empty/error states |
 | QIE ecosystem integration | QIE Mainnet, QIE Wallet, QUSDC, QIEDEX, QIE ID/Pass, QIE Oracle, QIE Bridge |
-| User adoption potential | Built-in wallets, shareable links and QR codes, batch payouts that onboard many new wallets at once |
+| User adoption potential | One-click QIE Wallet sign-in, shareable links and QR codes, batch payouts that bring many new wallets onto QIE at once |
 
 ## Architecture
 
 ```
-Browser (Next.js) ── QIE Wallet / built-in wallet signs transactions
+Browser (Next.js) ── QIE Wallet / MetaMask signs transactions
       │
       ▼
 Next.js API ── PostgreSQL (double-entry ledger, audit log)
@@ -103,7 +105,7 @@ _Real users, transactions and volume will be listed here with explorer links._
 
 ## Run locally
 
-Requirements: Node 22 or 24, pnpm, and two hosted Neon Postgres databases (one for dev, one for tests). No Docker. Put both connection strings in `.env` (`DATABASE_URL`, `TEST_DATABASE_URL`) and set `EMAIL_TRANSPORT=console` (emails are printed to the terminal).
+Requirements: Node 22 or 24, pnpm, and two hosted Neon Postgres databases (one for dev, one for tests). No Docker. Put both connection strings in `.env` (`DATABASE_URL`, `TEST_DATABASE_URL`) and set `EMAIL_TRANSPORT=console` (emails are printed to the terminal). Set `APP_URL` to where the app is served (for example `http://localhost:3000`); every link, email and error URL is built from it, and the production domain is not decided yet.
 
 ```bash
 pnpm i
@@ -119,7 +121,7 @@ Tidewire runs only on **QIE Mainnet**, with real QUSDC; there is no testnet and 
 
 ## Honest limits
 
-Tidewire is non-custodial software, not a bank. Bank transfers, local-currency payouts, bill payments and cards are shown as **Coming soon**; they will only go live through licensed partners. Nothing in the app is simulated.
+Tidewire is non-custodial software, not a bank. The built-in wallet, Global accounts, bank transfers, local-currency payouts, bill payments and cards are shown as **Coming soon**; they will only go live through licensed partners. Nothing in the app is simulated.
 
 ## Documentation
 

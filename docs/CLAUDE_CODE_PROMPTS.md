@@ -1,6 +1,8 @@
 # Tidewire: Claude Code Prompt Sequence
 
-> Paste these into Claude Code in VS Code **one at a time**, in order. Wait for each milestone report, review it, run the app yourself, commit, then paste the next one.
+> **Hackathon scope (25 Nov 2026): [`HACKATHON_SCOPE.md`](./HACKATHON_SCOPE.md) wins over every prompt below.** Build only its 15 CORE pages (then STRETCH, in order). Order: M4 → M5 → M6 → M7 → M8 → M8b → M9 → M10 → M14-lite → M15, then STRETCH M5b. Prompts 12, 13, 13b and 14 (M11, M12, M12b, M13) are **after hackathon**. Embedded wallet, gas drip and the dev test wallet are **after hackathon**. Every absolute URL comes from `APP_URL` (the production domain is undecided). Claude Code never runs `git push`, never adds a remote and never commits unless you explicitly ask (CLAUDE.md rule 21).
+>
+> Paste these into Claude Code in VS Code **one at a time**, in order. Wait for each milestone report, review it, run the app yourself, tell Claude Code to commit if you are happy, then paste the next one.
 > Each prompt is self-contained and points Claude Code at the right spec sections, so you never need to re-explain the project.
 
 ---
@@ -12,7 +14,7 @@
 3. The repo folder already exists and is a git repository (no GitHub remote yet; add it later). Open it in VS Code. Create **two hosted Neon Postgres databases**, one for dev and one for tests, and put both connection strings in a local `.env` (`DATABASE_URL`, `TEST_DATABASE_URL`). The `.env` is never committed.
 4. `docs/`, the root `CLAUDE.md` (the single source of truth; `docs/CLAUDE_CODE_INSTRUCTIONS.md` is only a pointer to it), `reference-contracts/`, `reference-scripts/` and `tools/qie-probe/` are already in the repo root. Keep them there.
 5. Create separate wallets: a *deployer* (holds a little real QIE for network fees plus about 1 QUSDC for the feasibility write test), a *recipient* (your own second wallet, used as FEASIBILITY_RECIPIENT) and a *treasury* (fee recipient). Never paste a private key into Claude Code chat; you'll set it in your own terminal when deploying.
-6. Create a GitHub repo and push the docs commit: `docs: add Tidewire specification`.
+6. Create a GitHub repo and push when **you** decide to, from your own terminal (Claude Code never pushes or adds remotes).
 
 > Tip: start each Claude Code session with "Read CLAUDE.md." If a session gets long and confused, start a fresh one. The docs carry all the context.
 
@@ -110,6 +112,8 @@ Then stop and report with real test output.
 
 ## Prompt 4: M3 Auth, organizations, onboarding, wallets
 
+> **Status (25 Nov 2026): M3 was built to the hackathon trims (Individual and Business only, no 2FA, no team invites, no Global) and is awaiting founder review. Decided by the founder: the embedded (built-in) wallet, `POST /api/v1/wallets/embedded`, "create the wallet after email verification", the gas drip and the dev-only test wallet are AFTER HACKATHON** (`docs/EMBEDDED_WALLET_RESEARCH.md` is kept for then). For the hackathon the onboarding step is "Connect your wallet": QIE Wallet first, MetaMask second, a "Get QIE Wallet" link if none is installed. The embedded-wallet bullets and the built-in-wallet wording in step 8 and the Acceptance paragraph below are superseded. Everything else below is done; see `docs/HACKATHON_SCOPE.md`, `docs/ACCOUNT_TYPES.md` §7b and the M3 entry in `docs/PROGRESS_LOG.md`.
+
 ```
 Implement Milestone M3 following docs/ACCOUNT_TYPES.md (§1, §2, §4, §6, §7 — this doc wins on conflicts), docs/API_SPECIFICATION.md §2–3, docs/SECURITY_AND_COMPLIANCE.md §4, docs/QIE_ECOSYSTEM.md §2 and §5, docs/DESIGN_SYSTEM.md (auth + onboarding pages) and CLAUDE.md.
 
@@ -141,6 +145,7 @@ Acceptance: I can register, read the verification email in the terminal where th
 
 ```
 Implement Milestone M4 following docs/DESIGN_SYSTEM.md §1–3 and the marketing rows of §5.
+SCOPE: docs/HACKATHON_SCOPE.md wins over this prompt. Build the shell and components needed by its 15 CORE pages only. Landing is the only marketing page (pricing, about, contact and legal are after hackathon, so skip items in point 4 other than landing and the footer). In point 3 create placeholders only for the CORE /app routes (dashboard, payments, payments/new, batches, recipients, invoices, invoices/new, links) and keep the sidebar to those; do not add Team, Treasury, Reports, Customers, Notifications or Settings entries. No screen may promise a built-in wallet. Absolute URLs come from APP_URL.
 
 1. apps/web/app/tokens.css exactly as in §2, mapped into Tailwind v4 theme variables. Fonts via next/font (geist package for Geist + Geist Mono; Instrument Serif for marketing display only). tabular-nums on all amounts.
 2. Install shadcn/ui primitives and restyle them to the tokens. Build every component listed in §3 "Primitives" and these app components: AppShell (sidebar with all /app routes from §4, collapsible below 1024px into a Sheet), OrgSwitcher, NotificationsBell (static for now), UserMenu, StatusBadge (single source of the status table), AmountDisplay, MoneyInput, FeeBreakdown, TxLink, PaymentTimeline, EmptyState, ErrorState, page skeletons, CommandMenu (⌘K navigation only).
@@ -158,6 +163,7 @@ Acceptance: Lighthouse ≥ 90 on landing (paste the scores), keyboard-only navig
 
 ```
 Implement Milestone M5 following docs/API_SPECIFICATION.md §4 and §7, docs/PAYMENT_ENGINE.md §4.2–4.3, docs/BLOCKCHAIN_ARCHITECTURE.md §7 (checkout tx flow), and the Recipients / Send payment / Payment details rows of DESIGN_SYSTEM.md §5.
+SCOPE: docs/HACKATHON_SCOPE.md wins. Pages: /app/recipients (list + add/edit/archive in dialogs, no recipient details page), /app/payments/new, and the payment detail DRAWER on /app/payments (no /app/payments/[id] page). Skip point 2 (recipient verification and /v/[token]) and the recipient details/edit pages: they are after hackathon.
 
 1. Recipients: services + endpoints + pages (list with search/filters, add dialog, details, edit, archive). Changing a wallet address resets verification, writes an audit log, and creates a security notification record (email delivery comes in M11).
 2. Recipient verification: request endpoint, public /v/[token] page where the recipient connects their wallet and signs an ownership message, POST verifies and sets verifiedAt.
@@ -173,8 +179,11 @@ Acceptance: on the local Hardhat node with the seed data, I can create a recipie
 
 ## Prompt 6b: M5b Individual account experience
 
+> **STRETCH (HACKATHON_SCOPE.md §3): start only after M15 in the hackathon order is done.** Order inside it: `/home` (send/receive), then `/home/swap` (QIEDEX), then the individual activity page. The gas drip (point 7) and the built-in wallet are **after hackathon**: ignore them and the "built-in" wording below; individuals sign with their connected QIE Wallet or MetaMask. Bills, Cards, Add cash, Services and Profile pages are after hackathon (at most a Coming-soon entry).
+
 ```
 Implement Milestone M5b following docs/ACCOUNT_TYPES.md §3 (layout + behaviour table), §4.3 (gas drip option A), §7 (handles, transfers, home endpoints) and CLAUDE.md.
+SCOPE: docs/HACKATHON_SCOPE.md wins. Skip point 7 (gas drip) and sign with the connected wallet only. Build /home (Send, Receive), then /home/swap, then the activity page; Bills/Cards/Services/Profile/Add cash are after hackathon.
 
 1. /home for INDIVIDUAL accounts: top bar (@handle, single "Digital dollars" segment, notifications bell), dark balance card (Total balance with hide/show eye, USD ▸ sheet, Assets ▸ sheet, Scan), four round action tiles (Send, Bills, Add cash, Receive), Recent activity with View all, bottom nav (Home, Services, Cards, Profile). Mobile-first; centered 480px on desktop. Use OUR design tokens, not the reference app's branding.
 2. Send: to @handle (live lookup showing name + verified badge), wallet address, or scanned QR → amount (MoneyInput) → review (FeeBreakdown + network fee) → sign with the built-in or connected wallet (reuse lib/wallet/tx.ts with router.payout) → live status. Creates a TRANSFER payment.
@@ -195,6 +204,7 @@ Acceptance: the M5b criteria in IMPLEMENTATION_ROADMAP.md. Screenshot /home at 3
 
 ```
 Implement Milestone M6 following docs/SYSTEM_ARCHITECTURE.md §6, docs/PAYMENT_ENGINE.md §3 and §7, and docs/BLOCKCHAIN_ARCHITECTURE.md §8.
+SCOPE: docs/HACKATHON_SCOPE.md applies (no UI in this milestone; the gas-drip job is after hackathon).
 
 1. apps/worker: pg-boss setup; the indexer loop with ChainCursor, CONFIRMATIONS, range halving on RPC errors, exponential backoff, RPC rotation; event decoding for PaymentSettled, PayoutSettled and BatchSettled; ChainEvent upsert; call core.payments.applyChainEvent inside the same DB transaction as the cursor advance.
 2. applyChainEvent: matching (§3.3), the state transition to SETTLED_ON_CHAIN then COMPLETED for wallet delivery, ledger posting, parent updates (§3.4), outbox notification jobs. Unknown refs are stored with error='unknown_ref', not thrown.
@@ -212,6 +222,7 @@ Acceptance: all five E2E scenarios pass (paste the output). Manually, my M5 payo
 
 ```
 Implement Milestone M7 following docs/API_SPECIFICATION.md §5 and §10, docs/PAYMENT_ENGINE.md §1.2, §3.4 and §4.1, and the Invoices / Create invoice / Invoice details / Public invoice rows of DESIGN_SYSTEM.md §5.
+SCOPE: docs/HACKATHON_SCOPE.md wins. Pages: /app/invoices, /app/invoices/new and public /i/[publicId]. Customers are created INLINE in the invoice form (no Customers page). The invoice details and edit pages are after hackathon: show the public link, status and payments in a drawer or panel on the list instead.
 
 1. Customers service + endpoints + inline creation inside the invoice editor.
 2. Invoices: create/edit (DRAFT only)/send/cancel/duplicate, per-org numbering (INV-0001, using an atomic increment on Organization.nextInvoiceNumber), server-side totals, ledger posting on send and cancel.
@@ -230,6 +241,7 @@ Stop and report with real output.
 
 ```
 Implement Milestone M8 following docs/API_SPECIFICATION.md §6 and §10 and the Payment links / Public link / Receipt rows of DESIGN_SYSTEM.md §5.
+SCOPE: docs/HACKATHON_SCOPE.md wins. Pages: /app/links (list AND create on the same page, no /app/links/new or /app/links/[id] pages), public /p/[slug] and /r/[paymentId].
 
 1. Links: create (single card form with live checkout preview), list, details, update (amount immutable after the first payment), disable, QR (SVG), "create link from invoice".
 2. Public /p/[slug] checkout reusing CheckoutCard; single-use vs reusable behaviour; expiry enforced at intent creation and by the expire-links job.
@@ -245,7 +257,8 @@ Stop and report.
 
 ```
 Implement Milestone M8b following docs/QIE_ECOSYSTEM.md §4 and §5 and CLAUDE.md.
-1. Reuse the QIEDEX client built in M5b (packages/core/src/dex/qiedex.ts); extend it if needed. If /openapi.json differs from QIE_ECOSYSTEM.md, show me.
+SCOPE: docs/HACKATHON_SCOPE.md wins (Pay with QIE at checkout and the QIE ID adapter with @handle fallback are IN scope). M5b is a STRETCH milestone and is not built yet, so build packages/core/src/dex/qiedex.ts here (the client description is in Prompt 6b point 7b) instead of reusing it.
+1. Build (or, if M5b already exists, reuse) the QIEDEX client (packages/core/src/dex/qiedex.ts); extend it if needed. If /openapi.json differs from QIE_ECOSYSTEM.md, show me.
 2. Checkout: when the payer's QUSDC is insufficient but QIE is sufficient, offer "Pay with QIE": show the swap quote, price impact and minimum received; block above 3% impact and say clearly that Pay with QIE works only up to about $130–140 right now because QIE liquidity is limited, suggesting payment in QUSDC for larger amounts (the real limit is what /quote reports at 3% impact); step 1 = sign the unsigned approval (if any) + swap tx from /swap; step 2 = the normal pay() flow. The merchant must receive exactly the invoice amount in QUSDC.
 3. Verified-token guard: refuse any token not on /tokens/verified or not matching the QUSDC address.
 4. QIE ID / QIE Pass adapter from §5: if I have provided real API details in PROGRESS_LOG, implement them; otherwise implement the adapter returning null/'unknown', and the UI must show NO badges.
@@ -259,6 +272,7 @@ Stop and report.
 
 ```
 Implement Milestone M9 following docs/API_SPECIFICATION.md §8, docs/PAYMENT_ENGINE.md §3.3 (BatchSettled) and the Batches row of DESIGN_SYSTEM.md §5.
+SCOPE: docs/HACKATHON_SCOPE.md wins. ONE flow on /app/batches (upload, validate, review, sign, per-line status) and nothing else: no /app/batches/new, no batch details page. The approval state in point 2 is after hackathon (approvals UI).
 
 1. CSV template download; validate endpoint (no persistence; ≤1 MB, ≤200 rows; the row error codes from the API spec; matches existing recipients by wallet); create endpoint (re-validates server-side, creates Batch + BATCH_PAYOUT line payments, auto-creates unknown recipients flagged createdFromBatch).
 2. UI: dropzone → validation table with an error banner and "show only errors" toggle → summary with FeeBreakdown → approval state if over threshold → sign flow (approve exact total+fee → batchPayout) → live per-line status table.
@@ -271,10 +285,11 @@ Stop and report.
 
 ---
 
-## Prompt 11: M10 Dashboard, transactions, treasury, reports
+## Prompt 11: M10 Dashboard and payments (hackathon: Treasury and Reports are after hackathon)
 
 ```
 Implement Milestone M10 following docs/API_SPECIFICATION.md §7 and §9 and the Overview / Payments / Treasury / Reports rows of DESIGN_SYSTEM.md §5.
+SCOPE: docs/HACKATHON_SCOPE.md wins. Build /app (balances + recent payments) and /app/payments (tabs, filters, search, detail drawer, CSV export), plus the QIE Oracle network-fee estimate (point 5). Skip point 3 (Treasury page) and point 4 (Reports page): after hackathon. Show wallet balances on the dashboard instead.
 
 1. /dashboard/summary with range support; Overview page per the layout spec, including the new-org checklist state.
 2. Unified /app/payments with tabs, filters, search (name, ref, tx hash), a detail Sheet, and streamed CSV export.
@@ -289,6 +304,8 @@ Stop and report.
 ---
 
 ## Prompt 12: M11 Notifications
+
+> **AFTER HACKATHON (HACKATHON_SCOPE.md §5): do not build for the hackathon.** The spec is kept as is. Transactional emails the CORE flows need (verify email, reset password, invoice sent, receipt) are built inside the milestone that needs them.
 
 ```
 Implement Milestone M11 following PRODUCT_REQUIREMENTS.md §7 (module 10) and PAYMENT_ENGINE.md §7.
@@ -305,6 +322,8 @@ Stop and report.
 ---
 
 ## Prompt 13: M12 Team, approvals, 2FA, security settings
+
+> **AFTER HACKATHON (HACKATHON_SCOPE.md §5): do not build for the hackathon.** Spec kept as is (Team/roles/approvals UI, 2FA, Settings).
 
 ```
 Implement Milestone M12 following docs/SECURITY_AND_COMPLIANCE.md §3–4, docs/API_SPECIFICATION.md §3 (team/invitations) and §7–8 (approve/reject), and the Team / Settings / Security rows of DESIGN_SYSTEM.md §5.
@@ -323,6 +342,8 @@ Stop and report.
 
 ## Prompt 13b: M12b Global accounts
 
+> **AFTER HACKATHON (HACKATHON_SCOPE.md §5): do not build for the hackathon.** Spec kept as is. The UI shows Global as "coming soon" only.
+
 ```
 Implement Milestone M12b following docs/ACCOUNT_TYPES.md §5–7 and CLAUDE.md.
 
@@ -340,6 +361,8 @@ Acceptance: the M12b criteria in IMPLEMENTATION_ROADMAP.md. Stop and report.
 
 ## Prompt 14: M13 Admin console
 
+> **AFTER HACKATHON (HACKATHON_SCOPE.md §5): do not build for the hackathon.** Spec kept as is. (Until then the founder resolves UNDER_REVIEW payments through a documented script or SQL, recorded in the audit log.)
+
 ```
 Implement Milestone M13 following docs/API_SPECIFICATION.md §11 and the Admin rows of DESIGN_SYSTEM.md §4–5.
 
@@ -353,10 +376,11 @@ Stop and report.
 
 ---
 
-## Prompt 15: M14 Hardening
+## Prompt 15: M14 Hardening (hackathon: M14-lite)
 
 ```
 Implement Milestone M14: hardening. Use docs/SECURITY_AND_COMPLIANCE.md §6 as a checklist and report each item with evidence.
+SCOPE: docs/HACKATHON_SCOPE.md wins. Do M14-LITE: Playwright demo journeys for the CORE pages (register → connect wallet → invoice → pay → receipt; single payout; payment link; batch), axe on the CORE pages, and the security checklist items that apply to what is built. Skip checklist items about features that are after hackathon (2FA, admin, team); list them as "not applicable, after hackathon".
 
 1. Playwright E2E suite (against the local Hardhat node, with a test wallet injected via a mock EIP-1193 provider that signs with Hardhat account keys, used ONLY in test builds) covering journeys J1–J4 from PRODUCT_REQUIREMENTS.md §8, plus signup/onboarding. Run in CI.
 2. axe accessibility checks on landing, login, dashboard, send payment, public invoice, public link. Fix serious/critical issues.
@@ -375,6 +399,7 @@ Stop and report. Mark any unmet item clearly.
 
 ```
 Prepare Milestone M15: mainnet launch. Do NOT deploy or move funds yourself; produce scripts and checklists, and I will run them.
+SCOPE: docs/HACKATHON_SCOPE.md applies. The production domain is undecided: document APP_URL as a required production variable and use no hard-coded domain. The README states only what is built (Business and Individual basics); built-in wallet and Global accounts are "coming soon".
 
 1. Run scripts/verify-token.ts against the QUSDC address in docs/BLOCKCHAIN_ARCHITECTURE.md §2 on mainnet (read-only) and show me the output. If anything doesn't match (symbol, 6 decimals, supply), STOP and tell me.
 2. Write docs/LAUNCH_CHECKLIST.md: owner wallet setup (separate, ideally hardware), deployer key handling, deploy command for qieMainnet with SETTLEMENT_TOKEN set, acceptOwnership step, verification steps (both methods), addresses.ts regeneration, production env vars on Vercel (web) and the worker host, DB migration, CONFIRMATIONS choice, a smoke-test plan (one invoice, one link, one payout, one 3-line batch with small real amounts), rollback/pause procedure.

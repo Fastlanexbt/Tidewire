@@ -1,0 +1,64 @@
+{
+  "name": "QIE Network official tokens",
+  "timestamp": "2026-11-14T00:00:00.000Z",
+  "version": { "major": 1, "minor": 0, "patch": 0 },
+  "keywords": ["qie", "qiedex", "verified"],
+  "source": "https://qiedex.qie.digital/official-token-contract-addresses-qie-network",
+  "tokens": [
+    {
+      "chainId": 1990,
+      "address": "0x0087904d95bee9e5f24dc8852804b547981a9139",
+      "symbol": "WQIE",
+      "name": "Wrapped QIE",
+      "decimals": 18,
+      "tags": ["verified"]
+    },
+    {
+      "chainId": 1990,
+      "address": "0x3f43da82ec9a4f5285f10faf1f26eca7319e5da5",
+      "symbol": "QUSDC",
+      "name": "QUSDC",
+      "decimals": 6,
+      "tags": ["verified"]
+    },
+    {
+      "chainId": 1990,
+      "address": "0x0e93facc0a2cfd418403f3ad3eefb5c8b2dfaec7",
+      "symbol": "wUSDC.eth",
+      "name": "Wrapped USDC (from Ethereum)",
+      "decimals": 6,
+      "tags": ["verified"]
+    },
+    {
+      "chainId": 1990,
+      "address": "0xcb7bbc584475dce754a918ccd92ff6e0211f3cee",
+      "symbol": "wUSDT.eth",
+      "name": "Wrapped USDT (from Ethereum)",
+      "decimals": 6,
+      "tags": ["verified"]
+    },
+    {
+      "chainId": 1990,
+      "address": "0xac8d365ecc9074a679f75b3e6b2bbf303e466728",
+      "symbol": "WETH",
+      "name": "Wrapped ETH on QIE Network",
+      "decimals": 18,
+      "tags": ["verified"]
+    },
+    {
+      "chainId": 1990,
+      "address": "0x9e02ba5de6d26d5ca5688ed3999c6bcf4f3e966e",
+      "symbol": "WBNB",
+      "name": "Wrapped BNB on QIE Network",
+      "decimals": 18,
+      "tags": ["verified"]
+    }
+  ],
+  "native": {
+    "symbol": "QIE",
+    "name": "QIE",
+    "decimals": 18,
+    "address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "wrapped": "0x0087904d95bee9e5f24dc8852804b547981a9139"
+  }
+}

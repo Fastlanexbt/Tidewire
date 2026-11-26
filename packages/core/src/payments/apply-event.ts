@@ -3,11 +3,12 @@ import { decimalToBigInt } from '@tidewire/db';
 import type { Ctx } from '../context';
 import { InvalidTransitionError } from '../errors';
 import { recordChainEvent } from './chain-event';
+import { applyBatchSettled } from './parents';
 import { evaluateSettlement } from './matching';
 import type { MatchOutcome } from './matching';
 import { transition } from './state-machine';
 import type { TransitionResult } from './state-machine';
-import type { Diff, SettlementEvent } from './types';
+import type { Diff, RouterEvent, SettlementEvent } from './types';
 
 /**
  * THE ENTRY POINT FOR A ROUTER EVENT (the indexer, M6, calls this and nothing else). It records the
@@ -31,6 +32,8 @@ import type { Diff, SettlementEvent } from './types';
 
 export type ApplyEventResult =
   | { kind: 'unknown_ref' }
+  /** A BatchSettled event: stored; known says whether a Batch with that batchRef exists, outcome what it became. */
+  | { kind: 'batch_recorded'; known: boolean; outcome?: 'completed' | 'failed' | 'waiting' }
   | { kind: 'already_applied' }
   | { kind: 'settled'; transition: TransitionResult }
   | { kind: 'held_for_review'; transition: TransitionResult; failureCode: string }
@@ -103,16 +106,37 @@ async function logUnmatchedIncoming(
   return row?.id ?? null;
 }
 
-export async function applyChainEvent(ctx: Ctx, event: SettlementEvent): Promise<ApplyEventResult> {
+export async function applyChainEvent(
+  ctx: Ctx,
+  routerEvent: RouterEvent,
+): Promise<ApplyEventResult> {
   const db = ctx.db;
   const indexerCtx: Ctx = { ...ctx, actor: { kind: 'indexer' }, orgId: undefined };
-  const { row: chainEvent } = await recordChainEvent(db, event);
+  const { row: chainEvent } = await recordChainEvent(db, routerEvent);
   const finish = async (error: string | null): Promise<void> => {
     await db.chainEvent.update({
       where: { id: chainEvent.id },
       data: { processedAt: ctx.clock.now(), error },
     });
   };
+
+  if (routerEvent.eventName === 'BatchSettled') {
+    // The whole batch, not one payment: its lines settle through their own PayoutSettled events (which the indexer
+    // applies, in log order, before this one, in the same database transaction). The batch is COMPLETED when every
+    // line is; a count that differs from the event FAILS it (PAYMENT_ENGINE.md §3.3).
+    const update = await applyBatchSettled(
+      db,
+      routerEvent.ref,
+      BigInt(routerEvent.count),
+      routerEvent.blockTime,
+      routerEvent.txHash,
+    );
+    await finish(update.outcome === 'not_found' ? 'unknown_batch' : null);
+    return update.outcome === 'not_found'
+      ? { kind: 'batch_recorded', known: false }
+      : { kind: 'batch_recorded', known: true, outcome: update.outcome };
+  }
+  const event: SettlementEvent = routerEvent;
 
   for (let attempt = 1; ; attempt++) {
     const payment = await db.payment.findUnique({ where: { ref: lower(event.ref) } });

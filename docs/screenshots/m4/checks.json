@@ -1,0 +1,98 @@
+{
+  "axe": [
+    {
+      "page": "/ (1280px)",
+      "total": 0,
+      "serious": 0,
+      "violations": []
+    },
+    {
+      "page": "/ (390px)",
+      "total": 0,
+      "serious": 0,
+      "violations": []
+    },
+    {
+      "page": "/app/_design (1280px)",
+      "total": 0,
+      "serious": 0,
+      "violations": []
+    },
+    {
+      "page": "/login (1280px)",
+      "total": 0,
+      "serious": 0,
+      "violations": []
+    },
+    {
+      "page": "/register (1280px)",
+      "total": 0,
+      "serious": 0,
+      "violations": []
+    }
+  ],
+  "keyboard": [
+    {
+      "step": "Tab order through the shell",
+      "trace": [
+        {
+          "label": "a: Skip to content",
+          "ring": true
+        },
+        {
+          "label": "a: Tidewire overview",
+          "ring": true
+        },
+        {
+          "label": "a: Overview",
+          "ring": true
+        },
+        {
+          "label": "a: Payments",
+          "ring": true
+        },
+        {
+          "label": "a: Batch payouts",
+          "ring": true
+        },
+        {
+          "label": "a: Recipients",
+          "ring": true
+        },
+        {
+          "label": "a: Invoices",
+          "ring": true
+        },
+        {
+          "label": "a: Payment links",
+          "ring": true
+        },
+        {
+          "label": "button: SSample Studio, switch organization",
+          "ring": true
+        },
+        {
+          "label": "a: Send payment",
+          "ring": true
+        },
+        {
+          "label": "button: SPSample Person, account menu",
+          "ring": true
+        },
+        {
+          "label": "button: Small",
+          "ring": true
+        },
+        {
+          "label": "button: Medium",
+          "ring": true
+        },
+        {
+          "label": "button: Large",
+          "ring": true
+        }
+      ]
+    }
+  ],
+  "failures": []
+}

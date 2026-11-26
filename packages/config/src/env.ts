@@ -85,6 +85,20 @@ const sharedShape = {
   DATA_ENCRYPTION_KEY: base32Bytes,
   CHAIN_ID: chainIdSchema,
   QIE_RPC_URLS: rpcUrlList.optional(),
+  /** Which chain's gas price and price feed the network-fee ESTIMATE reads. Default: CHAIN_ID. Set 1990 on a local machine to preview what mainnet shows (the local chain has no price feed). */
+  FEE_ESTIMATE_CHAIN_ID: z.optional(
+    z.coerce
+      .number()
+      .refine(isSupportedChainId, 'must be 31337 (local Hardhat) or 1990 (QIE Mainnet)')
+      .transform((v) => v as ChainId),
+  ),
+  /** The QIEDEX API (default https://api.dex.qie.digital). A local setup points it at the mock QIEDEX (`node scripts/mock-qiedex.mjs`). */
+  QIEDEX_API_URL: z.url().optional(),
+  /** The QIEDEX router a swap must go through. Mainnet's is built in; this names a local mock and is ignored on chain 1990. */
+  QIEDEX_ROUTER: z
+    .string()
+    .regex(/^0x[0-9a-fA-F]{40}$/, 'must be an 0x address')
+    .optional(),
   CONFIRMATIONS: positiveInt('CONFIRMATIONS', 3, 1),
   INDEXER_POLL_MS: positiveInt('INDEXER_POLL_MS', 3000, 250),
   INDEXER_MAX_RANGE: positiveInt('INDEXER_MAX_RANGE', 2000, 1, MAX_GETLOGS_RANGE),

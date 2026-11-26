@@ -6,6 +6,7 @@ import { InvalidTransitionError, NotFoundError } from '../errors';
 import { runEffect } from './effects';
 import { MISMATCH_SEEN, candidatesFor } from './transitions';
 import type { GuardInput, OrgFacts, TransitionDef } from './transitions';
+import { isBytes32 } from './ref';
 import { eventSourceFor, runInTransaction } from './tx';
 import { toJsonSafe } from './types';
 import type { SettlementEvent, Trigger, TransitionPayload } from './types';
@@ -252,4 +253,202 @@ async function applyTransition(
     };
   }
   return { payment: updated, from: payment.status, to: chosen.to, path: [chosen.to], noop: false };
+}
+
+// ── the lines of a batch, in bulk ───────────────────────────────────────────────────────────────────
+
+export interface BulkMoveResult {
+  /** How many lines moved. */
+  moved: number;
+  /** Lines that were not AWAITING_FUNDING and so were left alone. */
+  skipped: number;
+}
+
+/**
+ * The same two transitions as `reportTx` and `cancel` for EVERY line of one batch, as a few set-based statements in
+ * one transaction (rows locked FOR UPDATE), instead of one transaction per line. The rules are the single-payment
+ * ones: only AWAITING_FUNDING lines move, each gets a PaymentEvent, and a line that already moved is left alone, so a
+ * repeated call is harmless. It lives in this file because only this file may update a Payment.
+ */
+async function moveBatchLines(
+  ctx: Ctx,
+  batchId: string,
+  to: 'SETTLING' | 'CANCELLED',
+  patch: Prisma.PaymentUncheckedUpdateManyInput,
+  event: { trigger: Trigger; reason?: string; extra?: Record<string, unknown> },
+): Promise<BulkMoveResult> {
+  return runInTransaction(ctx.db, async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "Payment" WHERE "batchId" = ${batchId} FOR UPDATE`;
+    const lines = await tx.payment.findMany({
+      where: { batchId, ...(ctx.orgId ? { organizationId: ctx.orgId } : {}) },
+      select: { id: true, status: true },
+    });
+    if (lines.length === 0) throw new NotFoundError('Batch not found');
+    const movable = lines.filter((l) => l.status === 'AWAITING_FUNDING').map((l) => l.id);
+    if (movable.length > 0) {
+      await tx.payment.updateMany({
+        where: { id: { in: movable }, status: 'AWAITING_FUNDING' },
+        data: { status: to, ...patch },
+      });
+      await tx.paymentEvent.createMany({
+        data: movable.map((paymentId) => ({
+          paymentId,
+          fromStatus: 'AWAITING_FUNDING' as const,
+          toStatus: to,
+          reason: event.reason ?? null,
+          source: eventSourceFor(ctx.actor),
+          data: toJsonSafe({
+            trigger: event.trigger,
+            batchId,
+            bulk: true,
+            ...event.extra,
+          }) as Prisma.InputJsonValue,
+        })),
+      });
+    }
+    return { moved: movable.length, skipped: lines.length - movable.length };
+  });
+}
+
+/** `reportTx` for every AWAITING_FUNDING line of a batch: the one transaction that paid them all (→ SETTLING). */
+export function reportBatchLines(
+  ctx: Ctx,
+  batchId: string,
+  txHash: string,
+): Promise<BulkMoveResult> {
+  if (!isBytes32(txHash)) {
+    throw new InvalidTransitionError('"reportTx" was refused: bad_tx_hash', {
+      trigger: 'reportTx',
+      code: 'bad_tx_hash',
+    });
+  }
+  if (ctx.actor.kind !== 'user') {
+    throw new InvalidTransitionError(`The ${ctx.actor.kind} actor cannot trigger "reportTx"`, {
+      trigger: 'reportTx',
+      actor: ctx.actor.kind,
+    });
+  }
+  // The reconcile sweep (every minute) finds these SETTLING lines by their reported time, so no per-line job is queued.
+  return moveBatchLines(
+    ctx,
+    batchId,
+    'SETTLING',
+    { txHash, submittedAt: ctx.clock.now() },
+    { trigger: 'reportTx', extra: { txHash } },
+  );
+}
+
+/** `cancel` for every AWAITING_FUNDING line of a batch (nothing was signed yet). */
+export function cancelBatchLines(
+  ctx: Ctx,
+  batchId: string,
+  reason: string,
+): Promise<BulkMoveResult> {
+  if (ctx.actor.kind !== 'user') {
+    throw new InvalidTransitionError(`The ${ctx.actor.kind} actor cannot trigger "cancel"`, {
+      trigger: 'cancel',
+      actor: ctx.actor.kind,
+    });
+  }
+  return moveBatchLines(ctx, batchId, 'CANCELLED', {}, { trigger: 'cancel', reason });
+}
+
+// ── settling the lines of a batch, in bulk ──────────────────────────────────────────────────────────
+
+export interface BulkSettleLine {
+  payment: Payment;
+  event: SettlementEvent;
+  ledgerTransactionId: string;
+}
+
+/**
+ * `chainSettled` and the `complete` that follows it (wallet delivery), for MANY already-matched batch lines at once:
+ * the same two transitions, the same values written and the same two PaymentEvents per line, as a few set-based
+ * statements in the caller's transaction instead of about a dozen queries per line. The caller (apply-block.ts) has
+ * already established that every line is a clean exact match; this function re-checks the part that must never be
+ * wrong: it only moves lines that are still AWAITING_FUNDING or SETTLING (rows locked FOR UPDATE) and throws if any
+ * line was moved by someone else in between, which rolls the whole block back and retries it.
+ */
+export async function bulkSettleBatchLines(
+  tx: Prisma.TransactionClient,
+  ctx: Ctx,
+  lines: readonly BulkSettleLine[],
+): Promise<void> {
+  if (lines.length === 0) return;
+  if (ctx.actor.kind !== 'indexer') {
+    throw new InvalidTransitionError(`The ${ctx.actor.kind} actor cannot trigger "chainSettled"`, {
+      trigger: 'chainSettled',
+      actor: ctx.actor.kind,
+    });
+  }
+  const ids = lines.map((l) => l.payment.id);
+  await tx.$queryRaw`SELECT id FROM "Payment" WHERE id = ANY(${ids}::text[]) FOR UPDATE`;
+  const now = ctx.clock.now();
+
+  // The on-chain values are the truth: fee and net replace the quoted ones (net = amount + fee for an outgoing payment).
+  const fee = lines.map((l) => l.event.fee.toString());
+  const net = lines.map((l) => (l.event.amount + l.event.fee).toString());
+  const moved = await tx.$executeRaw`
+    UPDATE "Payment" AS p SET
+      status = 'COMPLETED',
+      "payerAddress" = v.payer,
+      "txHash" = v.tx,
+      "blockNumber" = v.block,
+      "logIndex" = v.li,
+      "settledAt" = v.settled,
+      "feeUnits" = v.fee,
+      "netUnits" = v.net,
+      "completedAt" = ${now},
+      "updatedAt" = ${now}
+    FROM (
+      SELECT unnest(${ids}::text[]) AS id,
+             unnest(${lines.map((l) => l.event.from)}::text[]) AS payer,
+             unnest(${lines.map((l) => l.event.txHash)}::text[]) AS tx,
+             unnest(${lines.map((l) => l.event.blockNumber.toString())}::bigint[]) AS block,
+             unnest(${lines.map((l) => l.event.logIndex)}::int[]) AS li,
+             unnest(${lines.map((l) => l.event.blockTime.toISOString())}::timestamp[]) AS settled,
+             unnest(${fee}::numeric[]) AS fee,
+             unnest(${net}::numeric[]) AS net
+    ) AS v
+    WHERE p.id = v.id AND p.status IN ('AWAITING_FUNDING', 'SETTLING')`;
+  if (moved !== lines.length) {
+    throw new InvalidTransitionError(
+      `A batch settlement moved ${moved} of ${lines.length} lines: another writer changed them`,
+      { trigger: 'chainSettled', code: 'bulk_conflict' },
+    );
+  }
+
+  // Timestamps are the database's (as in the one-at-a-time path); the two events of a line keep their order by id.
+  await tx.paymentEvent.createMany({
+    data: lines.flatMap((l) => [
+      {
+        paymentId: l.payment.id,
+        fromStatus: l.payment.status,
+        toStatus: 'SETTLED_ON_CHAIN' as const,
+        source: 'INDEXER' as const,
+        data: toJsonSafe({
+          trigger: 'chainSettled',
+          public: false,
+          bulk: true,
+          amountUnits: l.event.amount,
+          feeUnits: l.event.fee,
+          netUnits: l.event.amount + l.event.fee,
+          txHash: l.event.txHash,
+          logIndex: l.event.logIndex,
+          ledgerTransactionId: l.ledgerTransactionId,
+        }) as Prisma.InputJsonValue,
+      },
+      {
+        paymentId: l.payment.id,
+        fromStatus: 'SETTLED_ON_CHAIN' as const,
+        toStatus: 'COMPLETED' as const,
+        source: 'SYSTEM' as const,
+        data: toJsonSafe({
+          trigger: 'complete',
+          public: false,
+          bulk: true,
+        }) as Prisma.InputJsonValue,
+      },
+    ]),
+  });
 }

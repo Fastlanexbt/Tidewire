@@ -1,5 +1,7 @@
 # Tidewire: Account Types & Wallets
 
+> **Hackathon override (25 Nov 2026, see `HACKATHON_SCOPE.md`, which wins):** for the hackathon only **Individual and Business** are offered, and there is **no built-in (embedded) wallet, no gas drip and no dev test wallet**: people sign up with email and **connect QIE Wallet (first) or MetaMask**, or use "Continue with QIE Wallet". Global and the built-in wallet are **after hackathon**; every passage below about the built-in wallet, the gas drip (§4.3) or Global describes that later design.
+>
 > Founder decision (24 Nov 2026): signup offers **three account types, in this order: Individual → Business → Global**. Users get a **built-in (embedded) wallet by default** and can **also connect their own wallet** (QIE Wallet / MetaMask).
 > This document is the single source of truth for account types. Where it conflicts with older text in other docs, this document wins.
 
@@ -48,7 +50,7 @@ Because every payment, invoice, ledger entry and permission is already org-scope
 - A brand-new visitor who starts with a wallet still completes Steps 1–3 (account type, details, **email verification**). Email verification stays mandatory before creating payments or invoices (SECURITY §4), and the connected wallet becomes the user's first wallet.
 - Onboarding always follows Step 4 above: **the built-in wallet is the default and connecting your own wallet is the secondary option.**
 
-Individuals pick a unique **@handle** (3–20 chars, `a–z 0–9 _`, case-insensitive, reserved words blocked: admin, support, tidewire, qie, …). Business and Global accounts get an optional public handle for payment pages (`tidewire.app/@acme`).
+Individuals pick a unique **@handle** (3–20 chars, `a–z 0–9 _`, case-insensitive, reserved words blocked: admin, support, tidewire, qie, …). Business and Global accounts get an optional public handle for payment pages (`{APP_URL}/@acme`; the production domain is undecided).
 
 ---
 
@@ -203,6 +205,19 @@ Constraints: individual orgs have exactly one membership (service-enforced); a c
 | GET | `/api/v1/group/summary` | consolidated dashboard |
 | POST | `/api/v1/wallets/embedded` | registers the embedded wallet address after the provider creates it (server verifies a signature from it) |
 | POST | `/api/v1/gas-drip` | one-time, verified users with an embedded wallet; worker job sends QIE |
+
+---
+
+## 7b. As built in M3 (24 to 25 Nov 2026): hackathon trims and open items
+
+M3 was built to the hackathon trims the founder listed in the M3 request; the scope of record is now `docs/HACKATHON_SCOPE.md` (25 Nov 2026):
+
+- **Done:** register as **Individual or Business** (Global and its entities, `parentId`, `GROUP_ADMIN` are post-hackathon), onboarding merged into signup, @handle for Individuals, email + password with required verification, **"Continue with QIE Wallet"** as a real login method (for a wallet already linked to a verified account), connect-your-own-wallet linking by signature, our own Organization/Membership tables, the QIE ID adapter (returns `null`/`'unknown'`, no badge), the route toolkit, console emails in development.
+- **Wallet-first visitors:** a brand-new visitor who starts with an unlinked wallet gets "No Tidewire account is linked to this wallet. Create an account first, then link your wallet." and is pointed at registration; they link the wallet in onboarding after verifying their email. (The §2 text describes completing Steps 1 to 3 starting from the wallet; that shortcut is not built.)
+- **Built-in (embedded) wallet: DEFERRED, after hackathon (founder decision, 25 Nov 2026).** `docs/EMBEDDED_WALLET_RESEARCH.md` is kept for then (it compares Privy, Dynamic, thirdweb and Web3Auth and recommends thirdweb in-app wallets; nothing is approved). The onboarding step is **"Connect your wallet"** (QIE Wallet first, MetaMask second, a "Get QIE Wallet" link when none is installed) and no screen promises a built-in wallet. `POST /api/v1/wallets/embedded` and the gas drip are not built.
+- **Dev test wallet (§4.1): DEFERRED, after hackathon.** The boot guard that forbids `DEV_TEST_WALLET_ENABLED=true` in production or on chain 1990 already exists and is tested (`apps/web/test/boot.test.ts`), and a static scan plus the bundle check prove no test-wallet code is in the app. Locally, MetaMask or QIE Wallet with a Hardhat account works for linking a wallet.
+- **Routing after sign-in:** `/continue` sends an Individual to `/home` and a Business to `/app` (both are placeholders until M4 and M5b).
+- **Not in M3 (trimmed):** 2FA, team invitations and the invitation email sender (the template exists), Global accounts, upgrade, transfers by @handle, `GET /handles/{handle}` public profile, the home view model.
 
 ---
 

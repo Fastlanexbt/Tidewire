@@ -1,0 +1,102 @@
+{
+  "chainId": 1990,
+  "kind": "swap",
+  "tradeType": "exactOut",
+  "source": "qiedex",
+  "tokenIn": {
+    "address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "symbol": "QIE",
+    "name": "QIE",
+    "decimals": 18,
+    "status": "verified",
+    "statusSource": "native",
+    "isNative": true,
+    "priceUsd": 0.15884149502080386
+  },
+  "tokenOut": {
+    "address": "0x3f43da82ec9a4f5285f10faf1f26eca7319e5da5",
+    "symbol": "QUSDC",
+    "name": "QUSDC",
+    "decimals": 6,
+    "status": "verified",
+    "statusSource": "official-list",
+    "launchedAt": null,
+    "priceUsd": 1,
+    "firstPoolAt": 1769527001,
+    "flags": []
+  },
+  "amountIn": "31679576340117105358",
+  "amountInDecimal": "31.679576340117105358",
+  "amountOut": "5000000",
+  "amountOutDecimal": "5",
+  "minAmountOut": "5000000",
+  "minAmountOutDecimal": "5",
+  "maxAmountIn": "31996372103518276412",
+  "maxAmountInDecimal": "31.996372103518276412",
+  "slippageBps": 100,
+  "path": [
+    "0x0087904d95bee9e5f24dc8852804b547981a9139",
+    "0x3f43da82ec9a4f5285f10faf1f26eca7319e5da5"
+  ],
+  "pathSymbols": ["QIE", "QUSDC"],
+  "pools": [
+    {
+      "source": "qiedex",
+      "pair": "0x73a3ccf7da7e473ed2e9994ae764f0e30f4e4dfe",
+      "tokenIn": "0x0087904d95bee9e5f24dc8852804b547981a9139",
+      "tokenOut": "0x3f43da82ec9a4f5285f10faf1f26eca7319e5da5",
+      "reserveIn": "28733000132026516114645",
+      "reserveOut": "4553586477",
+      "feeBps": 30,
+      "liquidityUsd": 9117.579174404047,
+      "createdAt": 1769527001
+    }
+  ],
+  "priceImpactPct": 0.1098,
+  "totalCostPct": 0.4095,
+  "fee": {
+    "bps": 30,
+    "percentPerHop": 0.3,
+    "hops": 1,
+    "totalPercent": 0.3,
+    "note": "Paid to liquidity providers, included in amountOut."
+  },
+  "executionPrice": 0.1578303935102914,
+  "midPrice": 0.1584793253776677,
+  "amountInUsd": 5.032031267489887,
+  "amountOutUsd": 5,
+  "sizeGuidance": {
+    "maxAmountInFor1PctImpact": "291105233815986604517",
+    "maxAmountInFor3PctImpact": "891323280806831194913",
+    "maxAmountInFor10PctImpact": "3202162030375301102764",
+    "maxAmountInFor1PctImpactDecimal": "291.105233815986604517",
+    "maxAmountInFor3PctImpactDecimal": "891.323280806831194913",
+    "maxAmountInFor10PctImpactDecimal": "3202.162030375301102764",
+    "maxUsdFor3PctImpact": 141.57912247020485
+  },
+  "warnings": [
+    {
+      "code": "KEEP_GAS_RESERVE",
+      "severity": "info",
+      "message": "Leave native QIE for gas in addition to the swap value. balance.sufficient only checks the swap amount, not gas."
+    }
+  ],
+  "requiresConfirmation": false,
+  "spender": null,
+  "router": "0x08cd2e72e156d8563b4351eb4065c262a9f553ef",
+  "method": "swapETHForExactTokens",
+  "routerCheck": { "amounts": ["31679576340117105358", "5000000"], "matches": true },
+  "alternatives": [],
+  "quotedAt": 1795692000,
+  "recipient": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8",
+  "deadline": 1795693200,
+  "tx": {
+    "to": "0x08cd2e72e156d8563b4351eb4065c262a9f553ef",
+    "data": "0xfb3bdb4100000000000000000000000000000000000000000000000000000000004c4b40000000000000000000000000000000000000000000000000000000000000008000000000000000000000000070997970c51812dc3a010c7d01b50e0d17dc79c8000000000000000000000000000000000000000000000000000000006b081a9000000000000000000000000000000000000000000000000000000000000000020000000000000000000000000087904d95bee9e5f24dc8852804b547981a91390000000000000000000000003f43da82ec9a4f5285f10faf1f26eca7319e5da5",
+    "value": "0x1bc09f2e7736ccb3c",
+    "chainId": 1990,
+    "from": "0x70997970c51812dc3a010c7d01b50e0d17dc79c8"
+  },
+  "approval": null,
+  "balance": null
+}

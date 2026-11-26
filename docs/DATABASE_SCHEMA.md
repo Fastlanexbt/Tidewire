@@ -39,6 +39,14 @@ IdempotencyKey (per org or per public scope)  Session / Verification / TwoFactor
 >
 > 5. **`Payment.quotedAmountUnits Decimal(78,0)`**: the amount the intent asked for. Set at creation and **never changed** (a trigger `payment_quoted_amount_immutable` forbids it; `CHECK > 0`). `amountUnits` is replaced by the on-chain amount when an admin accepts an under/over-payment, so the original quote would otherwise be lost. Events are matched against the quote.
 > 6. **`UnmatchedIncoming`** (tenant-scoped, one row per `ChainEvent`): a transfer that reached a merchant's receiving wallet carrying a payment's `ref` but not matching it (different amount or token, or the payment was already settled or under review). It never changes the payment; it is logged so the merchant can reconcile the money. Relations are `Restrict` (it is a record of money movement). See PAYMENT_ENGINE.md §3.3.
+>
+> Added in M3 (migration `20261124140000_auth_accounts_wallets`), trimmed to the hackathon scope (no Global entities, no group admins, no gas drip yet):
+>
+> 7. **`AccountType { INDIVIDUAL BUSINESS GLOBAL }`** and `Organization.accountType` (default `BUSINESS`), `Organization.handle` (unique, optional). `GLOBAL` exists in the enum so the column type never has to change, but nothing creates it and signup does not offer it. `parentId` and `GROUP_ADMIN` are not added until Global accounts exist.
+> 8. **`User.handle`** (unique, lowercase) and **`User.country`**. The database enforces `^[a-z0-9_]{3,20}$` on both `User.handle` and `Organization.handle` (`user_handle_format`, `org_handle_format`), so two spellings of one handle can never exist. A handle is one namespace across people and organizations (the service checks both tables).
+> 9. **`WalletKind { EMBEDDED EXTERNAL }`**, `Wallet.kind` (default `EXTERNAL`), `Wallet.provider`, `Wallet.isDefaultPaying`, and **`Wallet.linkedByUserId`** (the user who signed the ownership message; wallet login only accepts a wallet linked by exactly one user). `GasDrip` is not added yet (M5b).
+> 10. **`WalletChallenge`**: the single-use, 10-minute nonce behind wallet login and wallet linking (`purpose` = `wallet_login` | `wallet_link`, address lowercase, chain, optional user and organization, `usedAt`). A nonce is consumed atomically (`updateMany ... WHERE usedAt IS NULL AND expiresAt > now`) **before** the signature is checked, so a replay is rejected whether or not the signature was valid.
+> 11. **`Account`** gains Better Auth's OAuth columns (`accessToken`, `refreshToken`, `idToken`, the two expiry timestamps, `scope`) so the table matches `getAuthTables()` of the installed Better Auth exactly. Everything else Better Auth needs (`user`, `session`, `verification`) already matched; our extras (`platformRole`, `Session.activeOrganizationId`, …) are harmless to it. Ids come from the database default (`generateId: false`).
 
 ```prisma
 generator client {

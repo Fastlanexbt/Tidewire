@@ -55,17 +55,21 @@ export function postInSettlement(db: DbClient, p: Base): Promise<PostingResult> 
  * the fee is charged on top, so the sender's wallet loses A+F.
  *   DR payouts_sent A · DR fees_paid F · CR wallet_clearing A+F · DR fee_clearing F · CR fee_revenue F
  */
+export const outSettlementEntries = (p: Base): PostingEntry[] => [
+  ...entry('org:payouts_sent', p.organizationId, 'DEBIT', p.amountUnits),
+  ...entry('org:wallet_clearing', p.organizationId, 'CREDIT', p.amountUnits + p.feeUnits),
+  ...feeLines(p.organizationId, p.feeUnits),
+];
+
+export const outSettlementKey = (paymentId: string): string => `payment:${paymentId}:settle`;
+
 export function postOutSettlement(db: DbClient, p: Base): Promise<PostingResult> {
   return post(db, {
-    idempotencyKey: `payment:${p.paymentId}:settle`,
+    idempotencyKey: outSettlementKey(p.paymentId),
     paymentId: p.paymentId,
     description: 'Payment sent',
     occurredAt: p.occurredAt,
-    entries: [
-      ...entry('org:payouts_sent', p.organizationId, 'DEBIT', p.amountUnits),
-      ...entry('org:wallet_clearing', p.organizationId, 'CREDIT', p.amountUnits + p.feeUnits),
-      ...feeLines(p.organizationId, p.feeUnits),
-    ],
+    entries: outSettlementEntries(p),
   });
 }
 

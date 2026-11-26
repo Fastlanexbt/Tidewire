@@ -65,9 +65,13 @@ jobs:
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm test
+      # M6 end-to-end: a real Hardhat node, the real indexer and the test database (run alone, so timings are honest).
+      - run: pnpm test:chain
       # Smart contracts: the Hardhat suite, the 100% line+branch gate on TidewireRouter.sol,
       # and a check that packages/chain/src/abi.ts matches the compiled contracts.
       - run: pnpm contracts:test
       - run: pnpm contracts:coverage
       - run: pnpm --filter @tidewire/contracts run export-abi:check
       - run: pnpm build
+      # SECURITY §6: no server secrets, connection strings or test-wallet code in the browser bundle.
+      - run: pnpm check:bundle

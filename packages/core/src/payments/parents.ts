@@ -87,9 +87,16 @@ export async function applyBatchSettled(
   batchRef: string,
   eventCount: bigint,
   at: Date,
+  txHash?: string,
 ): Promise<BatchUpdate> {
-  const batch = await db.batch.findUnique({ where: { ref: batchRef } });
+  const batch = await db.batch.findFirst({
+    where: { ref: { equals: batchRef, mode: 'insensitive' } },
+  });
   if (!batch) return { outcome: 'not_found', expected: 0, completedLines: 0 };
+  // The chain is the truth about which transaction paid the batch (the browser may not have reported it yet).
+  if (txHash && batch.txHash === null) {
+    await db.batch.update({ where: { id: batch.id }, data: { txHash } });
+  }
   const lines = await db.payment.findMany({
     where: { batchId: batch.id },
     select: { status: true },

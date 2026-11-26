@@ -3,16 +3,81 @@ import { decimalToBigInt } from '@tidewire/db';
 import { createTestDb, uid } from '@tidewire/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ORG_ACCOUNT_CODES, accountBalance } from '../../ledger';
-import { HARDHAT_ADDRESSES, assertSeedAllowed, seedDevData } from './seed';
+import { hashPassword, verifyPassword } from 'better-auth/crypto';
+import {
+  HARDHAT_ADDRESSES,
+  SEED_PASSWORD,
+  assertSeedAllowed,
+  ensureSeedCredentials,
+  ensureSeedIndividual,
+  seedDevData,
+} from './seed';
 import type { SeedSummary } from './seed';
 
 let db: PrismaClient;
 let seeded: SeedSummary;
+const tag = `-${uid('seed')}`;
 
 beforeAll(async () => {
   db = createTestDb(); // the TEST database, never DATABASE_URL
-  seeded = await seedDevData(db, { tag: `-${uid('seed')}` });
+  seeded = await seedDevData(db, { tag, hashPassword });
 }, 120_000);
+
+describe('seeded sign-in credentials (Better Auth hashes)', () => {
+  it('every seeded user has a credential account whose hash verifies the dev password', async () => {
+    const users = await db.user.findMany({
+      where: { email: { endsWith: `${tag}@tidewire.test` } },
+      include: { accounts: true },
+    });
+    expect(users.map((u) => u.email.split('@')[0]?.replace(tag, '')).sort()).toEqual([
+      'admin',
+      'finance',
+      'individual',
+      'owner',
+    ]);
+    for (const u of users) {
+      const credential = u.accounts.find((a) => a.providerId === 'credential');
+      expect(credential, u.email).toBeDefined();
+      expect(
+        await verifyPassword({ hash: credential?.password as string, password: SEED_PASSWORD }),
+      ).toBe(true);
+      expect(
+        await verifyPassword({ hash: credential?.password as string, password: 'wrong-password' }),
+      ).toBe(false);
+      expect(credential?.password).not.toContain(SEED_PASSWORD); // stored hashed, never plain
+    }
+  });
+
+  it('topping up is idempotent: a second call creates nothing', async () => {
+    expect(await ensureSeedCredentials(db, hashPassword, tag)).toBe(0);
+    const again = await ensureSeedIndividual(db, tag);
+    expect(again).toEqual(seeded.individual);
+  });
+
+  it('tops up a user seeded before credentials existed', async () => {
+    const owner = await db.user.findUniqueOrThrow({
+      where: { email: `owner${tag}@tidewire.test` },
+    });
+    await db.account.deleteMany({ where: { userId: owner.id } });
+    expect(await ensureSeedCredentials(db, hashPassword, tag)).toBe(1);
+    expect((await db.account.findFirstOrThrow({ where: { userId: owner.id } })).providerId).toBe(
+      'credential',
+    );
+  });
+
+  it('the Individual has a personal organization with one member, an @handle, and the owner linked the Hardhat wallet', async () => {
+    const org = await db.organization.findUniqueOrThrow({ where: { id: seeded.individual.orgId } });
+    expect(org.accountType).toBe('INDIVIDUAL');
+    expect(await db.membership.count({ where: { organizationId: org.id } })).toBe(1);
+    expect(
+      (await db.user.findUniqueOrThrow({ where: { id: seeded.individual.userId } })).handle,
+    ).toBe(seeded.individual.handle);
+    const wallet = await db.wallet.findFirstOrThrow({
+      where: { organizationId: seeded.organizationId },
+    });
+    expect(wallet.linkedByUserId).toBe(seeded.users.owner);
+  });
+});
 afterAll(async () => {
   await db.$disconnect();
 });

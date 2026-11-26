@@ -6,6 +6,11 @@
   "description": "Domain logic: money, payments, ledger, invoices. No React or Next imports (enforced by ESLint).",
   "exports": {
     ".": "./src/index.ts",
+    "./identity": "./src/identity/index.ts",
+    "./invoices": "./src/invoices/browser.ts",
+    "./money": "./src/money/index.ts",
+    "./oracle": "./src/oracle/index.ts",
+    "./system": "./src/system/index.ts",
     "./testing": "./src/testing.ts"
   },
   "scripts": {
@@ -15,9 +20,11 @@
   "dependencies": {
     "@tidewire/config": "workspace:*",
     "@tidewire/db": "workspace:*",
-    "viem": "^2.58.4"
+    "viem": "^2.58.4",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "better-auth": "^1.7.27",
     "tsx": "^4.23.15"
   }
 }

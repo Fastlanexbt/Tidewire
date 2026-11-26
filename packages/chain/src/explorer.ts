@@ -1,4 +1,4 @@
-import { QIE_MAINNET_CHAIN_ID } from '@tidewire/config';
+import { QIE_MAINNET_CHAIN_ID } from '@tidewire/config/chains';
 
 const EXPLORERS: Record<number, string> = {
   [QIE_MAINNET_CHAIN_ID]: 'https://mainnet.qie.digital',

@@ -17,6 +17,11 @@ model User {
   image            String?
   platformRole     PlatformRole @default(USER)
   twoFactorEnabled Boolean      @default(false)
+  // ACCOUNT_TYPES.md §6: lowercase @handle (required for Individuals, optional otherwise) and country.
+  handle           String?      @unique
+  country          String?
+  // Set when the person pressed Continue or Skip on the wallet step of onboarding (a linked wallet also counts).
+  onboardingCompletedAt DateTime?
   createdAt        DateTime     @default(now())
   updatedAt        DateTime     @updatedAt
 
@@ -25,6 +30,7 @@ model User {
   accounts      Account[]
   notifications Notification[]
   auditLogs     AuditLog[]     @relation("actor")
+  linkedWallets Wallet[]       @relation("walletLinker")
 }
 
 enum PlatformRole {
@@ -53,6 +59,14 @@ model Account {
   userId       String
   accountId    String
   providerId   String
+  // OAuth fields Better Auth defines on `account` (unused until a social login exists; kept so the table
+  // matches the library exactly, see `getAuthTables()`).
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
   password     String?  // hash managed by Better Auth
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -89,6 +103,10 @@ model Organization {
   nextInvoiceNumber     Int       @default(1)
   require2fa            Boolean   @default(false)
   approvalThresholdUnits Decimal? @db.Decimal(78, 0) // payouts >= this need approval; null = never
+  // ACCOUNT_TYPES.md §1: every account is an Organization. GLOBAL is reserved (post-hackathon): it exists in
+  // the enum so the column type never has to change, but nothing creates it and signup does not offer it.
+  accountType           AccountType @default(BUSINESS)
+  handle                String?   @unique // optional public handle for payment pages (lowercase)
   status                OrgStatus @default(ACTIVE)
   kybStatus             KybStatus @default(NOT_STARTED) // H1
   createdAt             DateTime  @default(now())
@@ -113,6 +131,11 @@ model Organization {
 enum OrgStatus {
   ACTIVE
   SUSPENDED
+}
+enum AccountType {
+  INDIVIDUAL
+  BUSINESS
+  GLOBAL
 }
 enum KybStatus {
   NOT_STARTED
@@ -165,10 +188,42 @@ model Wallet {
   isReceiving    Boolean  @default(false) // exactly one receiving wallet per org+chain (enforced in service + partial unique index)
   verifiedAt     DateTime?
   verificationSig String?
+  // ACCOUNT_TYPES.md §6. EMBEDDED = the built-in wallet (a provider created it; `provider` names it);
+  // EXTERNAL = the user's own wallet (QIE Wallet, MetaMask), proven by a signature.
+  kind           WalletKind @default(EXTERNAL)
+  provider       String?
+  isDefaultPaying Boolean  @default(false)
+  // The user who signed the ownership message. Wallet login ("Continue with QIE Wallet") only accepts a
+  // wallet whose linker is exactly one user.
+  linkedByUserId String?
   createdAt      DateTime @default(now())
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  linkedBy       User?    @relation("walletLinker", fields: [linkedByUserId], references: [id], onDelete: SetNull)
   @@unique([organizationId, chainId, address])
   @@index([chainId, address])
+  @@index([linkedByUserId])
+}
+
+enum WalletKind {
+  EMBEDDED
+  EXTERNAL
+}
+
+// Single-use nonce for a signed message: wallet LOGIN ("wallet_login", no org) or wallet LINKING
+// ("wallet_link", scoped to a user + org). A nonce is consumed atomically (usedAt) and expires after 10 minutes.
+model WalletChallenge {
+  id             String    @id @default(cuid())
+  nonce          String    @unique
+  purpose        String    // wallet_login | wallet_link
+  address        String    // lowercase
+  chainId        Int
+  userId         String?
+  organizationId String?
+  expiresAt      DateTime
+  usedAt         DateTime?
+  createdAt      DateTime  @default(now())
+  @@index([expiresAt])
+  @@index([address, purpose])
 }
 
 // ───────────────────────── Counterparties ─────────────────────────
@@ -185,6 +240,7 @@ model Recipient {
   verifiedAt     DateTime?      // recipient signed an ownership message
   notes          String?
   archivedAt     DateTime?
+  createdFromBatch Boolean      @default(false) // created automatically from an unknown wallet in a batch upload
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
   organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -579,6 +635,19 @@ model ChainCursor {
   contract  String
   lastBlock BigInt
   updatedAt DateTime @updatedAt
+}
+
+// What the worker's indexer reports about itself, one row per chain (written every tick; /api/health reads it).
+model IndexerHealth {
+  id          String    @id // "{chainId}"
+  chainId     Int
+  lastBlock   BigInt    // the last block fully processed (the cursor)
+  head        BigInt    // the chain head at the last tick
+  lag         BigInt    // head - lastBlock
+  lastTickAt  DateTime
+  lastError   String?
+  lastErrorAt DateTime?
+  updatedAt   DateTime  @updatedAt
 }
 
 model ChainEvent {

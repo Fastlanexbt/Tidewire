@@ -10,7 +10,7 @@ if (!loaded.loaded) {
 
 let worker: RunningWorker;
 try {
-  worker = startWorker(parseWorkerEnv(process.env));
+  worker = await startWorker(parseWorkerEnv(process.env));
 } catch (error) {
   if (error instanceof EnvValidationError) {
     console.error(error.message);
@@ -21,7 +21,6 @@ try {
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
-    worker.stop();
-    process.exit(0);
+    void worker.stop().finally(() => process.exit(0));
   });
 }

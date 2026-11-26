@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./chains": "./src/chains.ts",
     "./testing": "./src/testing.ts",
     "./eslint": "./eslint/index.mjs",
     "./prettier": "./prettier/index.mjs"

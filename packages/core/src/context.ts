@@ -8,7 +8,19 @@ export type Role = 'OWNER' | 'ADMIN' | 'FINANCE' | 'VIEWER' | 'GROUP_ADMIN';
  * cannot claim to be the indexer: the context is built by trusted code (route handler, worker, admin).
  */
 export type Actor =
-  | { kind: 'user'; userId: string; role: Role; ip?: string; userAgent?: string }
+  | {
+      kind: 'user';
+      userId: string;
+      role: Role;
+      /**
+       * Whether the user's email is verified. The route toolkit ALWAYS sets it from the session. Money-object
+       * creation refuses an explicit `false` (see requireVerifiedEmail); internal callers that omit it are
+       * trusted code, not a session.
+       */
+      emailVerified?: boolean;
+      ip?: string;
+      userAgent?: string;
+    }
   | { kind: 'admin'; userId: string; ip?: string; userAgent?: string }
   | { kind: 'public' }
   | { kind: 'system' }

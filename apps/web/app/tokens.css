@@ -1,0 +1,145 @@
+/*
+ * Tidewire design tokens (docs/DESIGN_SYSTEM.md §2), as Tailwind v4 theme variables so utilities such as
+ * `bg-brand-600`, `text-text-muted` and `border-border` exist and every component consumes tokens, never raw hex.
+ * A reskin updates THIS file only.
+ */
+@theme {
+  /* Brand */
+  --color-brand-50: #eef6f2;
+  --color-brand-100: #d6ebe1;
+  --color-brand-200: #aed6c3;
+  --color-brand-500: #1f7a5c;
+  --color-brand-600: #17664c; /* primary buttons, links */
+  --color-brand-700: #10523d; /* hover */
+  --color-brand-900: #0a2e23; /* sidebar bg (dark surface) */
+  --color-accent-400: #e8a04a; /* signal amber: brand mark, highlights (never text on white) */
+  --color-accent-50: #fdf5ea;
+
+  /* Neutrals (warm stone) */
+  --color-bg: #faf9f6;
+  --color-surface: #ffffff;
+  --color-surface-2: #f4f2ee;
+  --color-border: #e6e2da;
+  --color-border-strong: #d3cec4;
+  --color-text: #1c1a17;
+  --color-text-muted: #6b665e;
+  --color-text-subtle: #8f897f;
+  --color-text-inverse: #ffffff;
+
+  /* Semantic */
+  --color-success-600: #15803d;
+  --color-success-50: #ecfdf3;
+  --color-warning-600: #b45309;
+  --color-warning-50: #fff7e6;
+  --color-danger-600: #b42318;
+  --color-danger-50: #fef3f2;
+  --color-info-600: #1d4ed8;
+  --color-info-50: #eff4ff;
+  --color-focus: #1f7a5c;
+
+  /*
+   * Typography. next/font registers each face under a generated family name and exposes it through a CSS
+   * variable on <html> (see app/layout.tsx), so the stack starts from those variables; the named families after
+   * them are the spec's own fallbacks.
+   */
+  --font-sans: var(--font-geist-sans), 'Geist', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), 'Geist Mono', ui-monospace, monospace;
+  --font-display: var(--font-instrument-serif), 'Instrument Serif', Georgia, serif;
+
+  /* Radius, shadows */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-full: 9999px;
+  --shadow-xs: 0 1px 2px rgba(28, 26, 23, 0.05);
+  --shadow-sm: 0 1px 3px rgba(28, 26, 23, 0.08), 0 1px 2px rgba(28, 26, 23, 0.04);
+  --shadow-md: 0 6px 16px -4px rgba(28, 26, 23, 0.1), 0 2px 4px rgba(28, 26, 23, 0.04);
+  --shadow-lg: 0 18px 40px -12px rgba(28, 26, 23, 0.18);
+
+  /* Type scale (§2): size / line height; weight is set by the matching utility below */
+  --text-display: 56px;
+  --text-display--line-height: 60px;
+  --text-h1: 28px;
+  --text-h1--line-height: 36px;
+  --text-h2: 20px;
+  --text-h2--line-height: 28px;
+  --text-h3: 16px;
+  --text-h3--line-height: 24px;
+  --text-body: 14px;
+  --text-body--line-height: 22px;
+  --text-body-lg: 16px;
+  --text-body-lg--line-height: 26px;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-amount-xl: 36px;
+  --text-amount-xl--line-height: 40px;
+  --text-amount-lg: 24px;
+  --text-amount-lg--line-height: 32px;
+  --text-amount: 14px;
+  --text-amount--line-height: 22px;
+
+  /* Layout */
+  --spacing-sidebar: 248px;
+  --spacing-header: 64px;
+  --container-content: 1200px;
+}
+
+:root {
+  --control-h-sm: 32px;
+  --control-h-md: 40px;
+  --control-h-lg: 48px;
+}
+
+/* Every number is tabular (§2 "All numbers use font-variant-numeric: tabular-nums"). */
+html {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Amounts: Geist Mono, medium weight, right-aligned in tables (the table component aligns the cell). */
+.t-amount-xl {
+  font-family: var(--font-mono);
+  font-size: var(--text-amount-xl);
+  line-height: var(--text-amount-xl--line-height);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.t-amount-lg {
+  font-family: var(--font-mono);
+  font-size: var(--text-amount-lg);
+  line-height: var(--text-amount-lg--line-height);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.t-amount {
+  font-family: var(--font-mono);
+  font-size: var(--text-amount);
+  line-height: var(--text-amount--line-height);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Table headers and labels: 12/16, uppercase, +0.04em tracking. */
+.t-caption {
+  font-size: var(--text-caption);
+  line-height: var(--text-caption--line-height);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* The landing hero headline only: Instrument Serif 56/60 (mobile 40/44). */
+.t-display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 40px;
+  line-height: 44px;
+  letter-spacing: -0.01em;
+}
+@media (min-width: 768px) {
+  .t-display {
+    font-size: var(--text-display);
+    line-height: var(--text-display--line-height);
+  }
+}

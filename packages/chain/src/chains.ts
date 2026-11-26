@@ -3,8 +3,8 @@ import {
   QIE_MAINNET_CHAIN_ID,
   defaultRpcUrls,
   isSupportedChainId,
-} from '@tidewire/config';
-import type { ChainId } from '@tidewire/config';
+} from '@tidewire/config/chains';
+import type { ChainId } from '@tidewire/config/chains';
 import { defineChain } from 'viem';
 import type { Chain } from 'viem';
 

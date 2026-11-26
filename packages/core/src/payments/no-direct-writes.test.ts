@@ -68,9 +68,9 @@ describe('no direct Payment writes outside the state machine', () => {
     expect(offenders).toEqual(['core/src/payments/state-machine-writes.ts']);
   });
 
-  it('no raw SQL writes to the Payment table anywhere in product code (the migration SQL is not product code)', () => {
+  it('raw SQL writes to the Payment table only in the engine (state-machine.ts: the bulk settlement of a batch)', () => {
     const offenders = PRODUCT.filter((f) => SQL.test(readFileSync(f, 'utf8'))).map(rel);
-    expect(offenders).toEqual([]);
+    expect(offenders).toEqual(['core/src/payments/state-machine.ts']);
   });
 
   it('the patterns do catch the forms they are meant to catch', () => {

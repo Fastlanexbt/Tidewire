@@ -43,6 +43,33 @@ export interface SettlementEvent {
   batchRef?: string;
 }
 
+/**
+ * `BatchSettled(batchRef, sender, token, totalAmount, totalFee, count)`: the batch as a whole. Its lines arrive
+ * as `PayoutSettled` events (with the batchRef) and settle their own payments; this one lets the batch itself be
+ * completed (M9). It names no single payment.
+ */
+export interface BatchSettledEvent {
+  chainId: number;
+  contract: string;
+  eventName: 'BatchSettled';
+  txHash: string;
+  logIndex: number;
+  blockNumber: bigint;
+  blockTime: Date;
+  /** The batchRef. */
+  ref: string;
+  from: string;
+  token: string;
+  /** totalAmount. */
+  amount: bigint;
+  /** totalFee. */
+  fee: bigint;
+  count: number;
+}
+
+/** Every event the indexer reads from the router. */
+export type RouterEvent = SettlementEvent | BatchSettledEvent;
+
 export interface TransitionPayload {
   /** reportTx: the transaction hash the client says it submitted. */
   txHash?: string;

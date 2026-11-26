@@ -7,10 +7,16 @@
   "scripts": {
     "dev": "tsx watch src/main.ts",
     "start": "tsx src/main.ts",
+    "test:chain": "vitest run --config vitest.e2e.config.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@tidewire/config": "workspace:*"
+    "@tidewire/chain": "workspace:*",
+    "@tidewire/config": "workspace:*",
+    "@tidewire/core": "workspace:*",
+    "@tidewire/db": "workspace:*",
+    "pg-boss": "^12.39.0",
+    "viem": "^2.58.4"
   },
   "devDependencies": {
     "tsx": "^4.23.15"

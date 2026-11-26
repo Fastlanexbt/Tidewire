@@ -1,0 +1,91 @@
+{
+  "chainId": 1990,
+  "kind": "swap",
+  "tradeType": "exactOut",
+  "source": "qiedex",
+  "tokenIn": {
+    "address": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+    "symbol": "QIE",
+    "name": "QIE",
+    "decimals": 18,
+    "status": "verified",
+    "statusSource": "native",
+    "isNative": true,
+    "priceUsd": 0.15884149502080386
+  },
+  "tokenOut": {
+    "address": "0x3f43da82ec9a4f5285f10faf1f26eca7319e5da5",
+    "symbol": "QUSDC",
+    "name": "QUSDC",
+    "decimals": 6,
+    "status": "verified",
+    "statusSource": "official-list",
+    "launchedAt": null,
+    "priceUsd": 1,
+    "firstPoolAt": 1769527001,
+    "flags": []
+  },
+  "amountIn": "2032599454369750452270",
+  "amountInDecimal": "2032.59945436975045227",
+  "amountOut": "300000000",
+  "amountOutDecimal": "300",
+  "minAmountOut": "300000000",
+  "minAmountOutDecimal": "300",
+  "maxAmountIn": "2052925448913447956793",
+  "maxAmountInDecimal": "2052.925448913447956793",
+  "slippageBps": 100,
+  "path": [
+    "0x0087904d95bee9e5f24dc8852804b547981a9139",
+    "0x3f43da82ec9a4f5285f10faf1f26eca7319e5da5"
+  ],
+  "pathSymbols": ["QIE", "QUSDC"],
+  "pools": [
+    {
+      "source": "qiedex",
+      "pair": "0x73a3ccf7da7e473ed2e9994ae764f0e30f4e4dfe",
+      "tokenIn": "0x0087904d95bee9e5f24dc8852804b547981a9139",
+      "tokenOut": "0x3f43da82ec9a4f5285f10faf1f26eca7319e5da5",
+      "reserveIn": "28733000132026516114645",
+      "reserveOut": "4553586477",
+      "feeBps": 30,
+      "liquidityUsd": 9117.579174404047,
+      "createdAt": 1769527001
+    }
+  ],
+  "priceImpactPct": 6.5882,
+  "totalCostPct": 6.8684,
+  "fee": {
+    "bps": 30,
+    "percentPerHop": 0.3,
+    "hops": 1,
+    "totalPercent": 0.3,
+    "note": "Paid to liquidity providers, included in amountOut."
+  },
+  "executionPrice": 0.14759425392693576,
+  "midPrice": 0.1584793253776677,
+  "amountInUsd": 322.86113611056135,
+  "amountOutUsd": 300,
+  "sizeGuidance": {
+    "maxAmountInFor1PctImpact": "291105233815986604517",
+    "maxAmountInFor3PctImpact": "891323280806831194913",
+    "maxAmountInFor10PctImpact": "3202162030375301102764",
+    "maxAmountInFor1PctImpactDecimal": "291.105233815986604517",
+    "maxAmountInFor3PctImpactDecimal": "891.323280806831194913",
+    "maxAmountInFor10PctImpactDecimal": "3202.162030375301102764",
+    "maxUsdFor3PctImpact": 141.57912247020485
+  },
+  "warnings": [
+    {
+      "code": "PRICE_IMPACT_HIGH",
+      "severity": "warning",
+      "message": "Price impact is 6.59% (over 3%). Consider a smaller amount."
+    }
+  ],
+  "requiresConfirmation": false,
+  "spender": null,
+  "router": "0x08cd2e72e156d8563b4351eb4065c262a9f553ef",
+  "method": "swapETHForExactTokens",
+  "routerCheck": { "amounts": ["2032599454369750452270", "300000000"], "matches": true },
+  "alternatives": [],
+  "quotedAt": 1795692001
+}

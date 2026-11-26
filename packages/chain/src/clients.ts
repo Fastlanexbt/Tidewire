@@ -1,5 +1,5 @@
-import { defaultRpcUrls } from '@tidewire/config';
-import type { ChainId } from '@tidewire/config';
+import { defaultRpcUrls } from '@tidewire/config/chains';
+import type { ChainId } from '@tidewire/config/chains';
 import { createPublicClient, fallback, http } from 'viem';
 import { chainFor } from './chains';
 

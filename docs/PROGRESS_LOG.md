@@ -237,3 +237,402 @@ Requested by the founder before M3. Implemented by Claude Code; **not yet review
 - Neon's compute auto-suspends: the first Prisma command after a pause can fail with `P1001`; re-running works.
 
 **Suggested commit message:** `feat(m2): record mismatched events without freezing payments, applyChainEvent, quotedAmountUnits, UnmatchedIncoming`
+
+*(Committed by the founder as `b3b1908`.)*
+
+---
+
+## M3 Auth, organizations, onboarding, wallets (hackathon-trimmed) — 24 to 25 Nov 2026
+
+Implemented by Claude Code; **not yet reviewed or committed**. No mainnet transaction, no private key (the wallet tests and the acceptance run used freshly generated throwaway keys). **The embedded-wallet provider is NOT integrated: it waits for your decision** (see "Decision needed" below). `docs/HACKATHON_SCOPE.md` does not exist in the repository, so the trims you listed in the M3 request are the scope of record.
+
+**Done**
+- **Better Auth 1.7.27** (APIs verified from the installed package, not memory): email + password, **required email verification**, password reset, Prisma adapter, sessions 7-day rolling. Its organization and 2FA plugins are NOT used; Organization/Membership are our tables. Schema reconciled with `getAuthTables()` (only the six OAuth columns on `Account` were missing). Better Auth's own `sign-up/email` route is closed; registration is **`POST /api/v1/signup`** (Individual or Business, onboarding merged in; creates the organization, OWNER membership and ledger accounts; same response for an already-registered email).
+- **"Continue with QIE Wallet"** is a real login method: server-issued EIP-4361 challenge (chain from the environment, single-use 10-minute nonce, `viem verifyMessage`), a wallet linked and verified on exactly one user with a verified email logs in through a **server-only** Better Auth endpoint that opens the session (the same two calls Better Auth's SIWE plugin makes). Wallet **linking** (challenge, verify, list, patch, delete) is the same flow scoped to an organization. Nonce replay is rejected for both.
+- **Route toolkit** `apps/web/lib/api/handler.ts`: request id, CSRF origin check, rate limit (memory, or Upstash when configured), authentication from the database, email-verified gate, organization membership (non-member = 404), permission, zod, idempotency, problem+json. Every endpoint below uses it.
+- **Endpoints**: `POST /signup`, `POST /signup/complete`, `GET /handles/{h}/available`, `GET/PATCH /me`, `POST /me/active-org`, `POST /orgs` [I], `GET/PATCH /orgs/current`, `POST /wallets/challenge`, `GET/POST /wallets` [I], `PATCH/DELETE /wallets/{id}`, `POST /auth/wallet/challenge`, `POST /auth/wallet/login`.
+- **Pages** (accessible, token-styled): `/register` (type cards then details, live password rules, debounced @handle check, country list), `/login` (QIE Wallet first, then email), `/verify-email` (resend with cooldown), `/forgot-password`, `/reset-password`, `/onboarding`, `/continue` (Individual → `/home`, Business → `/app`), placeholder `/app` and `/home`.
+- **wagmi 3** with the EIP-6963 injected connector, QIE Wallet (`me.qiewallet`) always first, chain switching with the `4902 → wallet_addEthereumChain` fallback, `WalletConnectButton` with every state (no wallet, idle, connecting, switching, signing, wrong network, connected, error; a rejection is calm, not an error).
+- **`packages/email`**: React Email templates (verify, reset, invitation placeholder) in the Tidewire tokens; transports: console (printed to the terminal, development), memory (tests), Resend (production).
+- **QIE ID adapter** (`resolveName`, `reverseLookup`, `getPassStatus`): returns `null`/`'unknown'`; the UI shows **no** badge; `@handle` then short address as fallbacks.
+- **Middleware**: nonce-based CSP, HSTS (production), nosniff, frame denial, referrer and permissions policy; optimistic gate for `/app`, `/home`, `/onboarding`, `/continue`; unverified users to `/verify-email`; no open redirects.
+- **Email-verified guard** `requireVerifiedEmail` (strict for routes) is applied in the toolkit and in `createPayment`, so an unverified user cannot create a payment.
+- **Tenancy**: `orgTransaction()`/`orgClient()` make every query in a transaction org-scoped (proven by test that Prisma applies the tenant extension inside an interactive transaction).
+- **Seed** now creates sign-in credentials (Better Auth's own hasher) for `owner`, `finance`, `admin` and a new **Individual** (`individual@tidewire.test`, `@demo_ind`), dev password `Password123!`; rerunning tops up an older seed.
+- `pnpm check:bundle` (CI) scans the built browser JS for server secrets, secret values from `.env`, connection strings, Prisma and test-wallet code.
+- Docs updated: API_SPECIFICATION, DATABASE_SCHEMA (§2 notes 7 to 11), SECURITY_AND_COMPLIANCE §4, ACCOUNT_TYPES §7b, CLAUDE.md, Prompt 4 status, **new `docs/EMBEDDED_WALLET_RESEARCH.md`**.
+
+**Commands run (real results, Node 24.22.3)**
+- `pnpm typecheck` → 8/8 · `pnpm lint` → 0 problems · `pnpm format:check` → clean
+- `pnpm test` → **651 passed, 0 failed, 45 files, 251 s** (was 438). New this milestone (it was 438): **web 104** (auth flow 17, endpoints 20, wallet endpoints 21, boot guard 7, wallet UI logic 19, security headers and route gate 16, plus the 4 from M0), **core 422** (+100: wallets 24, identity and QIE ID 25, accounts 20, API helpers 15, tenancy 6, verified-email 6, seed +4), **email 10** (+9), **db 41** (+4, pool settings), config 52, chain 20, worker 2.
+- `pnpm build` → OK, no warnings (25 routes, middleware 80 kB) · `pnpm check:bundle` → passed (48 files); proven to FAIL for a planted secret name, connection string, secret value and look-alike accessor · `pnpm contracts:test` → 81 passing.
+- Migration `20261124140000_auth_accounts_wallets` applied to the test and **dev** databases (drift check empty); `pnpm db:seed` on dev topped up credentials for 4 users, second run a no-op.
+- **Acceptance walked on the real running app** (`next dev`, `EMAIL_TRANSPORT=console`, dev database), 17 steps all passing: public pages with CSP, signed-out redirects, weak password refused, signup 202, sign-in blocked before verifying, **the verification email printed in the server terminal**, link verifies and signs in and lands on `/onboarding`, `/onboarding` shows the built-in wallet as "Coming soon", `/continue` → `/app`, `/me`, `POST /orgs` with idempotent replay, wallet challenge → signature → link (201), nonce replay 401, sign-out kills the session, **"Continue with QIE Wallet"** signs the same user in, replayed wallet login 401, seeded owner sees "Acme Studio", seeded Individual lands on `/home` as `@demo_ind`.
+
+**Acceptance criteria (Prompt 4, trimmed)**
+- [x] register, read the verification email in the terminal, verify; [x] log in with email and with "Continue with QIE Wallet"; [x] create an org; [x] connect and verify an own wallet by signature.
+- [ ] **Built-in wallet created after email verification: not done (waits for your approval of a provider).** Shown honestly as "Coming soon".
+- [ ] Dev test wallet: not built (needed only if the provider cannot use chain 31337; the production-boot guard and its tests exist).
+- [ ] **Not browser-tested:** I verified the pages over HTTP (server-rendered HTML, headers, redirects) and the wallet logic with unit tests and real signatures, but **I did not click through the UI in a browser with QIE Wallet or MetaMask installed**, and there are no component or Playwright tests yet (M14). `WalletConnectButton` rendering and the wagmi connect/sign path in a real extension are unverified; please try step 3 below. Accessibility was built in (labels, `aria-describedby`, `role="alert"`, live regions, focus ring) but not audited with axe.
+
+**Decision needed: embedded wallet provider** (full evidence and links in `docs/EMBEDDED_WALLET_RESEARCH.md`)
+- All four (Privy, Dynamic, thirdweb, Web3Auth) support a custom EVM chain such as 1990 and key export on paper; **none documents `127.0.0.1` / chain 31337** (all accept an arbitrary chain id and RPC URL), so only a spike can answer it. All four's "non-custodial" is the vendor's own claim.
+- The deciding factor is tying the wallet to our Better Auth user without a second login (custom JWT): Privy needs an access request, Dynamic needs Enterprise for live use, **thirdweb is self-serve at $99/month (Growth), Web3Auth $69/month**.
+- **Recommendation: thirdweb in-app wallets with the `jwt` strategy** (cost, the caveat that its docs describe two key models, UI-only export, per-client-ID wallets: all in the research file). Zero-cost fallback: the provider's own email-code login (a second verification step). Runner-up: Privy.
+- What I need: your choice, whether to pay for Growth now, and the client ID in `.env` (public by design). I will not ask for any private key.
+
+**Decisions I made (for review)**
+- Registration is our endpoint (`POST /api/v1/signup`), with Better Auth's public sign-up route closed, instead of hooks inside Better Auth: one validated front door, and no half-made accounts (a user is deleted if its organization cannot be created).
+- **API handlers read the session from the database every time**, not the signed cookie cache (the cache let a signed-out session work for 5 minutes; a test caught it). The cache is used only for the middleware's optimistic redirect.
+- Wallet-first visitors are told to register first (no account is created by a wallet signature alone).
+- `wallets:manage` (link, rename, delete) is OWNER/ADMIN only, as the permission matrix says; every member may list.
+- Password policy uses a short built-in common-password list, not a breach database (SECURITY §4 documents it).
+- `createPayment` refuses an explicitly unverified user; internal callers that pass no status (seed, jobs, tests) are trusted code, not sessions.
+- Replaced the deprecated `@react-email/components` with `react-email`; imported wagmi's `injected` from its main entry (the `wagmi/connectors` barrel pulled in WalletConnect, Safe, Tempo and their missing optional dependencies).
+
+**Bugs found and fixed on the way (two of them predate M3)**
+- **M0: the web server booted with an empty environment.** `next.config.ts` called `loadEnvConfig` for the repo root, but Next had already loaded (and `@next/env` cached) the empty `apps/web` environment, so the boot check reported `DATABASE_URL` and the secrets as missing even with a correct `.env`. Fixed with `forceReload`. Found only by running the app for real.
+- **Neon auto-suspend returned a 500 on a live request** (`P1001` on the first connection after idle), and `getPrisma()` ignored our pool settings. Now every client gets `connect_timeout=30` (Neon's recommended fix) and `getPrisma()` goes through `createPrismaClient`; the DB test setup also retries the migration on `P1001`. The acceptance run succeeded after the fix; before it, signup returned that 500.
+- The signed-out session kept working for 5 minutes (cookie cache), fixed as above.
+- Two wrong tests of mine compared global row counts while other test files write to the same database in parallel; now scoped to the test's own rows.
+
+**Known issues / TODO(founder)**
+- **One intermittent signup 500 was seen once in the web tests under heavy concurrent load** (it looked like the same Neon wake-up) and did not reproduce in 9 later runs; the harness now prints the server log line with any such failure. If it returns, the cause is a connection problem, not a logic bug.
+- The DB-backed suites are slow on Neon (about 100 s per web test file, 4 minutes for everything). CI uses a local Postgres container, which will be much faster.
+- Rows my acceptance run left in the **dev** database: user `smoke-*@tidewire.test` with organizations "Smoke Co" and "Smoke Second Ltd" and a throwaway wallet. Harmless; organizations cannot be deleted by design.
+- ~~`tidewire.app` is assumed in the problem+json `type` URLs and the email footer; confirm the domain.~~ **Resolved 25 Nov 2026:** the domain is undecided, and nothing hard-codes it any more (see the "Hackathon scope applied" entry below).
+- Seed users share the dev password `Password123!`; it is not allowed by the policy, which is fine because the seed writes the hash directly and refuses to run in production.
+- Still open from earlier milestones: the M6 indexer must call `applyChainEvent()`; mainnet deploy and write-test steps are yours.
+
+**Exact steps to test by hand** (PowerShell, from the repo root)
+1. `pnpm chain:node` in one terminal (optional but needed for wallet balances and for your wallet to reach chain 31337), then `pnpm dev` in another. Open http://localhost:3000/register.
+2. **Register** (Individual or Business), submit. The page says "Check your email". **In the terminal running `pnpm dev`** an "EMAIL (console transport…)" block appears: copy its link into the browser. You are verified, signed in and land on **/onboarding**. (Before clicking, try signing in at /login: it is refused and a fresh link is printed.)
+3. **Connect your own wallet** on /onboarding (QIE Wallet, or MetaMask with a Hardhat account imported): click "Connect …", your wallet asks to switch or add the local network (31337 at http://127.0.0.1:8545) and to sign a free message; the wallet then appears under "Your wallets" as verified and receiving. *(This is the one part I could not click through myself.)*
+4. **Continue** → `/app` (Business) or `/home` (Individual). Sign out.
+5. **/login** → "Continue with QIE Wallet" (first option) → sign → you are signed in. Then also try email + password.
+6. On `/app`, **create another organization**; it appears in "Your organizations".
+7. Seeded users (password `Password123!`): `owner@tidewire.test` (Business, Acme Studio), `individual@tidewire.test` (Individual, `@demo_ind`), `finance@tidewire.test`, `admin@tidewire.test`. If you import the **public** Hardhat #1 key into MetaMask, "Continue with QIE Wallet" signs in as the seeded owner.
+
+**Suggested commit message:** `feat(m3): auth, registration, wallet login and linking, route toolkit, email, QIE ID adapter, middleware (embedded wallet pending approval)`
+
+---
+
+## Hackathon scope applied (decisions on M3) — 25 Nov 2026
+
+**Founder decisions**
+1. **Embedded wallet, gas drip and the dev-only test wallet: after hackathon.** `docs/EMBEDDED_WALLET_RESEARCH.md` is kept (status now "deferred"). Hackathon users sign up with email and connect **QIE Wallet (first) or MetaMask**, or use "Continue with QIE Wallet". Onboarding asks them to connect a wallet and shows a clear **Get QIE Wallet** link if none is installed.
+2. **Production domain undecided:** everything comes from `APP_URL`.
+3. **Permanent Git rule** (CLAUDE.md rule 21): never `git push`, never add a remote, never commit unless explicitly asked.
+
+**Code changes**
+- Onboarding step rewritten as **"Connect your wallet"** (`apps/web/components/onboarding-wallets.tsx`); the connect button's no-wallet text now says "Install QIE Wallet (or MetaMask)". Titles and hints on `/onboarding`, `/app`, `/home` and `/verify-email` no longer mention a built-in wallet.
+- `toProblem(error, requestId, appUrl?)` builds the problem+json `type` from `APP_URL` (`{APP_URL}/errors/{code}`, or `about:blank` when unset); the hard-coded `tidewire.app` is gone from code, comments and tests.
+- New guard test `apps/web/test/scope.test.ts` (5 tests): fails if UI text promises a built-in wallet, if onboarding loses the QIE Wallet/MetaMask/"Get QIE Wallet" wording, or if any product source contains a `tidewire.*` domain.
+
+**Docs changes (no code)**
+- New `docs/HACKATHON_SCOPE.md`: the 15 CORE pages, STRETCH order (`/home`, `/home/swap`, individual activity), in-scope extras, and the POST-HACKATHON list.
+- `IMPLEMENTATION_ROADMAP.md`: hackathon order M4 → M5 → M6 → M7 → M8 → M8b → M9 → M10 → M14-lite → M15, then STRETCH M5b; M11, M12, M12b, M13 marked after hackathon; M3 row updated.
+- `CLAUDE_CODE_PROMPTS.md`: every hackathon prompt carries a SCOPE line pointing at HACKATHON_SCOPE.md; Prompts 12, 13, 13b, 14 marked after hackathon; Prompt 4 and 6b notes updated.
+- `README.md`: Business + Individual basics; built-in wallet, Global, team roles, 2FA, reports, cards "coming soon"; APP_URL documented.
+- `CLAUDE.md`: rules 21 (Git), 22 (hackathon scope), 23 (domain) and a docs-table row. `ACCOUNT_TYPES.md` (override banner, §7b), `API_SPECIFICATION.md` (`{APP_URL}` placeholder).
+
+**Commands run (actual results, Node 24 on Windows, Neon dev/test databases)**
+- `pnpm format:check`: All matched files use Prettier code style.
+- `pnpm typecheck`: 8 successful, 8 total.
+- `pnpm lint` (`--max-warnings 0`): exit 0.
+- `pnpm test`: **Test Files 46 passed (46); Tests 657 passed (657)**.
+- `pnpm build`: exit 0. `pnpm check:bundle`: 48 files scanned, nothing found.
+
+**Known issues / TODO(founder)**
+- The docs still describe the built-in wallet, gas drip, Global and the other post-hackathon pages as long-term design (deliberately kept); HACKATHON_SCOPE.md wins where they disagree.
+- Wallet connect and signing in a real browser extension is still not clicked through by me.
+- Nothing is committed or pushed.
+
+
+---
+
+## M4 App shell and design system (hackathon-trimmed) — 25 Nov 2026
+
+**Done**
+- **Tokens and fonts** per DESIGN_SYSTEM §2 in `apps/web/app/tokens.css` (colors verbatim, radius, shadows, type scale, layout sizes); Geist and Geist Mono through the `geist` package, Instrument Serif through `next/font/google` (landing headline only); tabular numbers on `html` and on the amount classes.
+- **Components** (only what the 15 core pages need): Button (primary, secondary, ghost, destructive, link; sm/md/lg; busy), TextField, SelectField, TextareaField, MoneyInput (uses `parseAmount`, never `type=number`), Alert, Badge, Card, Table (sticky header, numeric columns, `RowButton` for keyboard row access), Dialog, Drawer (right detail sheet and left menu sheet), Toast, Skeleton/TableSkeleton/PageSkeleton, EmptyState, ErrorState, CopyButton, Popover; app components AppShell, OrgSwitcher, UserMenu, PageHeader, StatusBadge (single status table), AmountDisplay, FeeBreakdown, TxLink, PaymentTimeline; WalletConnectButton restyled and split into a pure `WalletConnectView` plus the wagmi wiring.
+- **AppShell** sidebar lists ONLY the six core routes (Overview, Payments, Batch payouts, Recipients, Invoices, Payment links); Send payment is a header button. Below 1024px the sidebar is a left sheet.
+- **Landing page** (full DESIGN_SYSTEM §5 row): hero, 3 steps, feature grid, fee strip, "Built on QIE" (QIE Wallet, QUSDC, QIEDEX, QIE ID, QIE Oracle), FAQ, closing call to action, footer with the non-custodial disclaimer. No Pricing, About, Contact or legal pages. The landing ships no wallet code (the wagmi providers moved from the root layout into the login, register and onboarding layouts).
+- **Auth and onboarding restyled** (AuthCard 400px, tokens, new buttons); `/home` restyled as a placeholder.
+- **Core /app pages as placeholders** (title + EmptyState): `/app`, `/app/payments`, `/app/payments/new`, `/app/batches`, `/app/recipients`, `/app/invoices`, `/app/invoices/new`, `/app/links`, with `loading.tsx` and `error.tsx`. Overview still lists the real wallets; "Create organization" moved into the org switcher.
+- **`/app/_design`** (dev only): every component in every state inside the real shell, with sample data. Anonymous requests in production are redirected to /login by the middleware, and the page calls `notFound()` in production.
+- Small additions: `@tidewire/core/money` and `@tidewire/chain/explorer` subpath exports (so client components do not pull in server code), `apps/web/app/icon.svg`, `scripts/browser-checks.mjs` (`pnpm check:a11y`) and `scripts/lighthouse.mjs` (`pnpm check:lighthouse`), dev dependencies `playwright-core`, `axe-core`, `lighthouse` (they drive the installed Chrome; nothing is downloaded).
+
+**Commands run (actual results)**
+- `pnpm format:check`: All matched files use Prettier code style. `pnpm typecheck`: 8 successful, 8 total. `pnpm lint`: exit 0.
+- `pnpm test`: **Test Files 47 passed (47); Tests 682 passed (682)** (was 657; the 25 new ones are `apps/web/test/ui.test.tsx`).
+- `pnpm build`: exit 0 (landing: 106 kB first-load JS). `pnpm check:bundle`: 63 files scanned, nothing found.
+- **Lighthouse on the production build of `/`** (Lighthouse 13.6.0, Chrome): desktop **100 / 100 / 100 / 100**, mobile **99 / 100 / 100 / 100** (performance / accessibility / best practices / SEO).
+- **axe-core** (wcag2a, wcag2aa, wcag21a, wcag21aa, best-practice) against `next dev`: `/` at 1280px and 390px, `/app/_design`, `/login`, `/register`: **0 violations**. Signed in as the seeded owner against the production build: all 8 core /app pages and `/onboarding` have no serious or critical violations and no console errors.
+- **Keyboard** (Playwright, `pnpm check:a11y`): Tab reaches Skip link, logo, the six nav items, org switcher, Send payment and the user menu in order, every stop with a visible 2px focus ring; the org switcher opens with Enter and Escape closes it and returns focus; a table row opens the detail drawer with Enter and Escape returns focus to the row.
+- Screenshots in `docs/screenshots/m4/`.
+
+**Decisions I made (need founder review)**
+- **Native `<dialog>`** for Dialog and Drawer (focus trap, Escape and inert background come from the browser) and **our own small Toast** instead of shadcn/sonner/Radix: fewer dependencies. Say if you would rather have the shadcn kit.
+- **Every page is rendered per request** (the root layout awaits `headers()`), because the nonce-based CSP would block the scripts of a prerendered page. Landing still scores 100/99.
+- The **fee strip** shows the published rates (0.50% invoices and links, 0.00% payouts, 1.00% cap, PRD D3) from `apps/web/lib/fees.ts`; the real, live rate is read from the router from M5 on. The hero shows a labelled "Example invoice".
+- The feature grid shows **Pay with QIE** (in scope) instead of the spec's "Team approvals" (after hackathon).
+- `text-subtle` (#8F897F) is below 4.5:1 on the page background, so it is not used for text; muted (#6B665E) is.
+- Interactive menus are a disclosure popover (button + panel), not an ARIA `role=menu`, to keep keyboard behaviour simple and correct.
+
+**Known issues / TODO(founder)**
+- The placeholder pages say "This page is still being built"; they contain no invented data or inactive buttons.
+- Email sign-in still lands on `/onboarding` first (the M3 callback URL); "Continue" or "Skip for now" goes to `/app`. I did not change that.
+- Lighthouse was run on `/` only; the signed-in pages were checked with axe, not Lighthouse. The "no wallet found" and every other wallet button state is shown in the showcase, but the real wallet extensions were not clicked through by me.
+- `/app/_design` returning 404 to a signed-in user in production is enforced in code and by the middleware redirect for anonymous users (checked: 307 to /login); I did not test the signed-in production case by hand.
+- Nothing is committed or pushed.
+
+**Suggested commit message:** `feat(m4): design system, app shell, landing page, restyled auth, core /app placeholders, dev-only showcase`
+
+
+---
+
+## M5 Recipients and single payouts (hackathon-trimmed) — 25 Nov 2026
+
+**Done**
+- **Onboarding fix (asked with the M4 approval):** a person who already finished onboarding (a wallet is linked, or they pressed Continue / Skip) goes straight from email sign-in to `/app` (Business) or `/home` (Individual). Verification and sign-in links now land on `/continue`, which sends an unfinished person to `/onboarding` and everyone else to their app. Continue / Skip record it (`POST /api/v1/me/onboarding`, new nullable column `User.onboardingCompletedAt`, migration `20261125120000_onboarding_completed`, applied to the dev database; the test database migrates itself).
+- **Recipients** (`packages/core/src/recipients`, `/api/v1/recipients`, `/app/recipients`): list with search over name, email and wallet, "Active / Archived", Load more; add and edit in a dialog; archive with confirmation and restore. The wallet address is validated and checksummed (the form shows the checksummed form before saving); a duplicate wallet in the organization is 409 (also when two requests race); changing a wallet resets `verifiedAt` and writes a `recipient.wallet_changed` audit row. Recipient verification links are after the hackathon and not built.
+- **Payouts** (`packages/core/src/payments/payouts.ts`, `/api/v1/payments*`): `POST /payments/quote`, `POST /payments` (creates DRAFT and submits it to AWAITING_FUNDING in one transaction, returns the exact transaction values), `POST /payments/{id}/submitted` (→ SETTLING only), `POST /payments/{id}/cancel`, `GET /payments`, `GET /payments/{id}` (with events and timeline times). Everything still goes through `transition()`; the router fee is read live from `payoutFeeBps()` (60 s cache, `apps/web/lib/chain/payout-config.ts`); if the chain cannot be read the quote answers 503 `chain_unavailable` instead of guessing.
+- **Client transaction library** (`apps/web/lib/wallet/payout-flow.ts`, `payout-chain.ts`, `tx-errors.ts`): balance pre-checks (dollars for amount + fee, some QIE for the network fee) → allowance → **exact** approve → simulate → send → report the hash. The simulation uses the router ABI plus the token's custom errors, so `AlreadySettled`, `TokenNotAllowed`, `EnforcedPause`, `ERC20InsufficientAllowance/Balance` become plain sentences; a rejection in the wallet (4001, nested or by message) is calm ("You cancelled the request in your wallet. Nothing was sent."). If the money moved but the server could not be told, the person gets the Transaction ID and "Do not send it again".
+- **Pages:** `/app/recipients`; `/app/payments/new` stepper (recipient → amount → review with FeeBreakdown → sign with the connected wallet → live status; "Add new recipient" inline; `?recipient=` pre-selects, which the Pay button on the recipients list uses); `/app/payments` list with a detail drawer (StatusBadge, amounts, PaymentTimeline, TxLink to the explorer helper from `@tidewire/chain/explorer`, cancel while unsigned); the list and the drawer poll every 3 s while a payment is "Confirming on QIE".
+- The send flow requires the connected wallet to be one of the organization's linked, verified wallets (the indexer in M6 matches the sender), and the server refuses to create a payout when the organization has no verified wallet.
+
+**Commands run (actual results)**
+- `pnpm format:check`: All matched files use Prettier code style. `pnpm typecheck`: 8 successful, 8 total. `pnpm lint`: exit 0.
+- `pnpm test`: **Test Files 51 passed (51); Tests 734 passed (734)** (was 682). New: `recipients.test.ts` (13), `payouts.test.ts` (15), `payments-api.test.ts` (12), `payout-flow.test.ts` (13); `auth-flow.test.ts` updated for the `/continue` callbacks.
+- `pnpm build`: exit 0 (`/app/payments/new` 242 kB first-load because it carries wagmi/viem; the landing page is unchanged). `pnpm check:bundle`: 77 files scanned, nothing found.
+- **Acceptance on the local Hardhat node, through the real UI** (`node scripts/acceptance-m5.mjs`, headless Chrome with a test-only EIP-6963 wallet that forwards to Hardhat as account #1, the wallet the seeded owner has linked): signs in by email and lands on `/app`; adds a recipient (typed in lower case, shown checksummed); search narrows the list; send 10.00 mQUSDC: the review shows the fee breakdown, **QIE Wallet is the first wallet offered**, connect, "Approve and send"; the screen says "Payment sent. We're confirming it on QIE."; on chain the recipient received exactly 10.00 and the router has no allowance left (the approval was exact); the API shows the payment **SETTLING** with its Transaction ID; the list row opens the drawer with the timeline and Transaction ID. Run twice: with the router's 0% payout fee, and with `PAYOUT_FEE_BPS=25` (the review shows "Tidewire fee (0.25%) 0.025 USD, You pay 10.025 USD", the sender paid 10.025, the recipient got 10.00). Both: **ACCEPTANCE PASSED**, no console errors. Screenshots in `docs/screenshots/m5/`.
+- axe on `/app/recipients` (also with the add and archive dialogs open), `/app/payments` (also with the drawer open) and the three steps of `/app/payments/new`: no violations. Focus returns to the row button when the drawer closes.
+
+**Decisions I made (need founder review)**
+- Email sign-in and verification now go through `/continue` (the callback URL changed from `/onboarding`); "finished onboarding" = a wallet is linked in any of the person's organizations, or Continue / Skip was pressed.
+- **A payout's `ref` and amount are fixed when the payment is created** (after the review step), not when the form is filled. If the person cancels at the sign step the payment is cancelled; if they simply close the tab it stays AWAITING_FUNDING until the expiry job (M6) closes it. There is no "resume" yet.
+- The quote returns no `networkFeeEstimate` (that is the QIE Oracle, M10), so the FeeBreakdown shows no network-fee row rather than an invented number. The "How to get QIE" link from the spec is not shown: I have no verified URL for it (text only).
+- Payment amounts in the list show what the recipient receives; the drawer shows the fee and what the sender pays.
+- Tables scroll horizontally on phones instead of turning into stacked cards (the spec's responsive rule); the shell and forms are mobile-checked, the tables are not.
+
+**Known issues / TODO(founder)**
+- **COMPLETED needs M6:** nothing indexes the chain yet, so every sent payment stays "Confirming on QIE". The reconcile job the engine enqueues is a no-op until the worker exists.
+- The acceptance run left rows in the **dev** database: three "Acceptance Recipient NNNNN" recipients and three payments in Acme Studio (two SETTLING, one AWAITING_FUNDING that was never signed). Harmless; recipients are archived by design, not deleted.
+- The approval flow UI is after the hackathon: `PENDING_APPROVAL` can only occur for a multi-member organization with an approval threshold, and there is no screen to set one.
+- Real wallet extensions (QIE Wallet, MetaMask) were not clicked through by me; the acceptance used a test-only provider. Rejection and insufficient-balance paths are unit-tested with fake errors, not driven through a real extension.
+- Nothing is committed or pushed.
+
+**Suggested commit message:** `feat(m5): recipients, payout quote/create/submitted/cancel, send-payment stepper, payments list and drawer, client tx library, onboarding redirect fix`
+
+
+---
+
+## M6 Indexer, reconciler and jobs (first full end-to-end) — 25 Nov 2026
+
+**Done**
+- **Small M5 follow-up (asked with the approval):** the low-QIE message now has a "Get QIE on QIEDEX" link to https://dex.qie.digital.
+- **`apps/worker`** is a real process now (`pnpm dev` starts it next to the web app): the **chain indexer** and **pg-boss** jobs. It holds no key; it only reads the chain.
+- **Cursor indexer** (`apps/worker/src/indexer`): each poll reads `head`, `safe = head − CONFIRMATIONS`, fetches the router's logs for the next window of at most `INDEXER_MAX_RANGE` blocks (default 2000, a hard cap of 10,000 enforced in the constructor and in env validation), decodes `PaymentSettled`, `PayoutSettled` and `BatchSettled` and, **per block that has events, in ONE database transaction, calls `applyChainEvent()` for EVERY event and advances the cursor** to that block; then advances it over the empty tail. Errors halve the window (down to 1 block) and the loop backs off exponentially (poll × 2^failures, at most 30 s); the viem fallback transport tries the RPCs in the measured order (rpc5, rpc1, rpc2, rpc3, rpc4). A cursor found AHEAD of the chain head (a restarted local node with the same addresses) is rewound with a warning instead of silently doing nothing.
+- **`applyChainEvent` now takes every router event** (`RouterEvent`): a `BatchSettled` is recorded, marked processed, and `known` says whether a Batch with that ref exists (completing the batch itself is M9).
+- **Jobs** (`packages/core/src/jobs`, wired to pg-boss in `apps/worker/src/jobs`): `reconcile-payment` (reverted receipt → FAILED `reverted`; no receipt, or a successful one with no router event for the ref, 30 min after submission → FAILED `tx_not_found`; UNDER_REVIEW if mismatched money was seen; a successful receipt never completes anything), `expire-intents` (calls the state machine's `expire`, which sends payments that saw only mismatched money to UNDER_REVIEW), `expire-links`, `invoice-overdue` (logic only), `idempotency-gc` (7 days). Per-entity work uses a `singletonKey` (`reconcile:{paymentId}`) on an `exclusive` queue; a `reconcile-sweep` cron (every minute) queues one job per SETTLING payment reported at least 60 s ago. The transition outbox (`notify`) is written inside the same transaction as the state change (pg-boss `send` with the transaction as its database) and has a no-op consumer until notifications exist.
+- **Health:** the indexer writes `lastBlock`, `head`, `lag`, `lastTickAt` (and a URL-free `lastError`) to a new `IndexerHealth` table on every tick; **`GET /api/health` returns it** as `indexer` (null until the first tick; `ok` never depends on it).
+- **Idempotent report:** the indexer can be faster than the browser, so `POST /payments/{id}/submitted` for a payout that already carries that very transaction (settled from the chain) answers with the payment instead of 409. Found by the live run, with the worker and a slow dev server.
+
+**Commands run (actual results)**
+- `pnpm format:check`: All matched files use Prettier code style. `pnpm typecheck`: 8 successful, 8 total. `pnpm lint`: exit 0.
+- `pnpm test`: **Test Files 55 passed (55); Tests 768 passed (768)** (was 734), 375 s. New: `jobs.test.ts` (15, core: reconcile, expire, links, overdue, gc, BatchSettled, cursor), `payouts.test.ts` +1, `decode.test.ts` (4), `indexer.test.ts` (9: confirmations, ranges and the 10,000 cap, halving, backoff, atomic rollback, replay, every event kind, a chain reset), `queue.test.ts` (3: transactional outbox, singletonKey, schedules; real pg-boss on the test database), `health` route tests (4), `start.test.ts`.
+- `pnpm build`: exit 0. `pnpm check:bundle`: 77 files scanned, nothing found.
+- **`pnpm test:chain` (the E2E suite, local Hardhat mining every ~1 s, CONFIRMATIONS=3, real contracts, real indexer, test database): 6 passed (6)**:
+  - **(a)** payout → SETTLING (hint) → COMPLETED by the indexer, ledger balanced, events `DRAFT, AWAITING_FUNDING, SETTLING, SETTLED_ON_CHAIN (INDEXER), COMPLETED (SYSTEM)`; also a payout that was never reported is settled from the chain alone. **Timing: 12.6 s from sending to COMPLETED with a database round trip of 307 ms** (see the decision below).
+  - **(b)** worker 1 stopped after applying 1 of 4 events (window of 2 blocks), a fresh worker finished: all 4 COMPLETED, exactly one `ChainEvent`, one ledger transaction, one `SETTLED_ON_CHAIN` and one `COMPLETED` event each.
+  - **(c)** cursor wiped and the whole range re-read: statuses, `ChainEvent`, ledger transactions and entries and payment events are identical.
+  - **(d)** a mined, reverted transaction reported via `/submitted` → SETTLING → the sweep queues `reconcile-payment` with `singletonKey reconcile:{id}` → FAILED (source RECONCILER), no ledger.
+  - **(e)** 5.00 sent with the ref of a 10.00 payout → `mismatch_seen` recorded, status AWAITING_FUNDING; then 10.00 → COMPLETED; two `ChainEvent`s, one ledger transaction, the quote untouched.
+- **Live run with `pnpm dev` (web + worker) on the local chain and the dev database**: the worker started the queues (7), the schedules (5) and the indexer; `/api/health` showed `{"indexer":{"lastBlock":"1147","head":"1150","lag":"3","stale":false,...}}`; `WORKER=1 node scripts/acceptance-m5.mjs` (the M5 journey through the real UI): **the payout reached COMPLETED on screen** ("Payment completed.", drawer "Completed"), recipient received 10.00, **ACCEPTANCE PASSED**, no console errors (`docs/screenshots/m5/5b-completed.png`). The cron-driven reconciler also failed (`failed_not_found`) the two old M5 payments whose local chain had been reset.
+
+**Decisions I made (need founder review)**
+- **The "COMPLETED within 10 s" criterion is NOT met on this machine as stated; it is asserted against a database-latency budget.** The hosted Neon test database is about 0.3 to 0.5 s per query away from this machine, and a settlement is about 12 operations plus BEGIN/COMMIT. The test therefore asserts `10 s + 16 × measured round trip` (14.9 s here; it passed at 12.6 s). On a database next to the worker the same code path is chain time (3 confirmations ≈ 3 s) plus polling and a few milliseconds per query, but I have **not measured that**. The honest read: the pipeline is correct and the latency is dominated by the database round trips.
+- **`pnpm test:chain` is a separate command, not part of `pnpm test`** (and its own CI step): running it next to 55 other DB-heavy files disturbed its timings and theirs. Both runs I made together produced timeouts; apart, both pass.
+- **`maxWorkers: 4` for the shared test database** in the root vitest config (the full suite went from 4 failures at 8 workers to 0, and from about 580 s to 375 s).
+- **Reconcile cadence:** the spec says "60 s after submit, then every 5 min"; I built a one-minute sweep that queues one singleton job per SETTLING payment older than 60 s (simpler, one RPC call per payment per minute while it is SETTLING). A successful receipt with no router event for the ref after 30 min is also failed as `tx_not_found` (a reported hash that paid something else).
+- The web app's `ctx.jobs` stays a no-op (it does not enqueue `reconcile-payment` itself): the worker's sweep finds the payment from the database, so the web app needs no queue connection.
+- **Health lag** is `head − lastBlock`, so it sits at `CONFIRMATIONS` (3) when the indexer is current.
+- A cursor ahead of the chain head is **reset** (a restarted local node with the same addresses used to make the indexer silently do nothing).
+
+**Known issues / TODO(founder)**
+- Starting the worker on the hosted dev database takes about 25 s before the queues are up (pg-boss on Neon).
+- pg-boss installs its own `pgboss` schema in the dev and test databases; the worker tests use `pgboss_worker_test`.
+- Node prints an SSL-mode deprecation warning from `pg` because the connection strings say `sslmode=require` (harmless today; the warning names the fix `sslmode=verify-full`).
+- `notify` jobs are written and consumed by a no-op; notifications are after the hackathon.
+- The mainnet indexer start block comes from `addresses.ts` (`deployBlock`); mainnet has no deployment yet, so on chain 1990 the worker logs `indexer.no_deployment` and runs only the jobs.
+- Rows left by my runs in the **dev** database: acceptance recipients and payments in Acme Studio (five COMPLETED, two FAILED `tx_not_found` from the earlier chain, one AWAITING_FUNDING).
+- Nothing is committed or pushed.
+
+**Suggested commit message:** `feat(m6): chain indexer with transactional cursor, reconciler and pg-boss jobs, indexer health, e2e chain suite`
+
+
+---
+
+## M7 + M8 Invoices, payment links, public checkout and receipts (hackathon-trimmed) — 26 Nov 2026
+
+**Done**
+- **Customers and invoices** (`packages/core/src/{customers,invoices}`, `/api/v1/{customers,invoices}`, `/app/invoices`, `/app/invoices/new`): per-organization numbering (`INV-0001`, one atomic `UPDATE … RETURNING` on the organization row, gapless under concurrent creation); line items with quantity (up to 3 decimals, stored ×1000), unit price, absolute discount and tax rate (basis points); **totals are always computed on the server** (`computeInvoiceTotals`), the client cannot send any; customers are created inline with the invoice. Send (DRAFT → SENT, emails the customer a link through the console transport in development, needs the customer's email and a verified receiving wallet; resend works), cancel (not when PAID; waiting payments are cancelled with it), duplicate, list with status tabs (All, Draft, Sent, Overdue, Paid, Cancelled) and a summary strip (outstanding, overdue, paid in the last 30 days). Invoice details open in a **drawer** (paper, payment link + copy + QR, history, payments, send / resend / duplicate / cancel, PDF).
+- **Editor with a live paper preview:** the preview runs the same `computeInvoiceTotals` as the server (through a browser-safe subpath `@tidewire/core/invoices`), so it cannot disagree with what is saved.
+- **Payment links** (`/api/v1/links`, `/app/links`): single-use (default) or reusable, optional future expiry, create dialog with a live preview of the payer's page, copy, QR code (drawn in the browser as SVG), disable / enable.
+- **ONE public checkout** for `/i/{publicId}` and `/p/{slug}` (`CheckoutFrame`, `CheckoutPay`): mobile-first, org-branded, the amount, the **FeeBreakdown** ("Tidewire fee (0.50%), paid by the merchant", the customer pays exactly the amount), the **token address** with a note, QIE Wallet listed first (MetaMask next) → balance pre-checks → **exact approve** → simulated `pay()` → live status every 3 s → receipt link. A clearly marked empty slot (`data-slot="pay-with-qie"`, with a comment) is left for "Pay with QIE" (M8b); nothing is promised on screen. Intent per PAYMENT_ENGINE §4.1 (`POST /api/v1/public/checkout/{invoice|link}/…/intent`): full outstanding amount only (no amount parameter), an unused intent made in the last 30 minutes is reused, 20 intents per hour per invoice/link per IP. The first visit by someone who is not a member of the sending organization moves SENT → VIEWED.
+- **Receipt** `/r/{paymentId}` (COMPLETED only, everything else is 404): from / to, amount, fee, what the merchant received, date, reference, Transaction ID with copy, a **"Verified on QIE"** stamp that links to the explorer transaction (no link on the local chain, which has no explorer), PDF download and print.
+- **PDFs** (`@react-pdf/renderer`): invoice (members and the public link) and receipt, from the same data and wording as the on-screen paper (`lib/paper-layout.ts`).
+- **The indexer completes IN payments** (nothing new was needed in the engine): invoice → PAID, single-use link → PAID, ledger posted, all driven by `applyChainEvent`. Frontend-reported hashes only reach SETTLING.
+- **Small changes to existing code:** `PayoutConfig.collectionFeeBps`; `runPayout` / `createPayoutChain` take `method: 'pay' | 'payout'` (for `pay` the payer approves exactly the amount, not amount + fee); the route toolkit now builds each request context with the injected clock (`deps.clock`), so services and views agree on "now" and expiry is testable; `FeeBreakdown` has a customer view (`kind="checkout"`); `ApiDeps.mailer`.
+
+**Commands run (actual results)**
+- `pnpm format:check`: All matched files use Prettier code style. `pnpm typecheck`: 8 successful, 8 total. `pnpm lint`: exit 0, no warnings.
+- `pnpm test`: **Test Files 60 passed (60); Tests 804 passed (804)** (was 768), 293 s. New: `commerce-api.test.ts` (17: totals computed on the server and client totals refused, per-org numbering and 5 concurrent creations, tenant isolation, send emails a link and never a wallet address, drafts are not public, overdue tab, cancel / duplicate / PDFs, intent fee and reuse, report → SETTLING, wrong ref 404, indexer completes → invoice PAID and receipt, intent rate limit, single-use paid once, reusable twice, expired / disabled refuse, other org cannot edit), `commerce-ui.test.tsx` (5), `preview.test.ts` (3), `token-info.test.ts` (3), `parse.test.ts` (core, 7), `payout-flow.test.ts` +1 (the `pay` method). A first full run had one failing test, my own new expectation (`9.999999`, not `9.99`); fixed and the suite rerun.
+- `pnpm build`: exit 0 (`/i`, `/p` 237 kB first-load because they carry wagmi/viem; `/r` 105 kB; the PDF renderer is server-only). `pnpm check:bundle`: 102 files scanned, nothing found.
+- **Acceptance on the local Hardhat node with the worker running, through the real UI** (`node scripts/acceptance-m7-m8.mjs`, headless Chrome, test-only EIP-6963 wallets: the owner receives at Hardhat #1, the customer pays from #2): **ACCEPTANCE PASSED, 35 checks, no console errors.**
+  - Editor with a new customer, 2 lines, discount 50.00 and 8% tax: the live preview shows 1,150.00 / −50.00 / 88.00 / **1,188.00 USD**; "Create and send"; the list shows the invoice as **Sent**; the drawer shows the public link (built from APP_URL) and a QR code; the server total matches; the invoice PDF is a PDF. The console email (dev transport) went to the customer with the link and no wallet address.
+  - **390px customer view:** no horizontal scroll; amount 1,188.00 USD; "Tidewire fee (0.50%), paid by the merchant 5.94 USD"; the token address `0x5FbD…0aa3` with "Test token on a local network. It is not real money."; the empty Pay with QIE slot; **Connect QIE Wallet is the first wallet**; **axe: 0 violations**. Opening the link moved the invoice to **VIEWED**. Connect → "Pay 1,188.00 USD" → "Payment received." (the worker completed it). On chain the merchant received **1,182.06** (amount − 5.94 fee), the customer paid exactly **1,188.00**, and the router has **no allowance left** (exact approve).
+  - **Receipt at 390px:** "Verified on QIE", amount, parties; no horizontal scroll; **axe: 0 violations**; the receipt PDF downloads. The invoice is **PAID** (amount due 0.00); another intent is refused (409); the Paid tab lists it.
+  - **Single-use link** (25.00): paid once; a second visitor sees "This has been paid" and no pay button; a second intent is refused (409 "This link has already been paid").
+  - **Reusable link** (10.00): "Make another payment" and a second payment from the same page; the link shows 2 payments and is still Active.
+  - **Expiring link:** created with a 25 s expiry; before it the page offers to connect a wallet; after it the page says "This link has expired" and the intent endpoint answers 409 "This link has expired".
+  - Screenshots: `docs/screenshots/m7-m8/` (editor, list, drawer, checkout at 390px before and after paying, receipt at 390px, paid tab, link dialog with the preview, links list, link checkout, expired link).
+  - It was run 8 times while I fixed things; the failures were mine: a script bug (second payment on a connected wallet), the browser console reporting the script's own deliberate 409 probes, the wallet list read before the wallet had announced itself, and `pnpm dev` compiling a route for 12 to 15 s on a cold start. The last run, on a fresh chain and a fresh dev server, passed.
+
+**Acceptance criteria (the M7 + M8 request)**
+- [x] Create invoice → send → open the public link at 390px → pay → PAID with a receipt (above).
+- [x] Single-use link paid once, then blocked. [x] Reusable link accepts two payments. [x] Expired link refuses an intent.
+- [x] axe clean on the checkout and the receipt (the 390px views). [x] Screenshots in `docs/screenshots/m7-m8/`.
+- [x] The indexer completes IN payments; invoice → PAID, single-use link → PAID, ledger posted (asserted in `commerce-api.test.ts` and seen live).
+- [x] Pay with QIE slot left, empty and marked.
+
+**Decisions I made (need founder review)**
+- **No edit page for a draft** (the spec's `PATCH /invoices/{id}` is not built): a draft can be sent as is, or cancelled and duplicated. Say if you want editing.
+- **"Verified" on the token note means one checkable thing:** on QIE Mainnet the address equals the QUSDC address in QIE_FEASIBILITY.md (`0x3F43…5DA5`), and the two impostors listed in BLOCKCHAIN_ARCHITECTURE are explicitly not verified; on the local chain the note says it is a test token; any other chain says "do not pay". `apps/web/lib/token-info.ts` has the one hard-coded address, taken from the docs.
+- **For the customer the fee is shown as the merchant's** ("paid by the merchant"), because the router takes it out of the merchant's side; the customer approves and pays exactly the invoice amount. The FeeBreakdown has a third kind for that view.
+- **A reusable link gets a fresh intent (and `ref`) for every payer**, because the router settles a `ref` once; reuse of an unused intent applies to invoices and single-use links only.
+- **The page marks an invoice VIEWED, not the API read**, so a signed-in member looking at their own invoice does not count. Email scanners that open the link do count (nothing I can tell apart).
+- A browser that already sent a payment keeps watching it after a reload (sessionStorage), so a reload never invites paying twice; a reusable link offers "Make another payment" after a completed one.
+- The route toolkit's request context uses `deps.clock` (it used the system clock); production behaviour is unchanged.
+- The `Overdue` filter follows the shown status (sent past due), not only the stored one.
+- Amounts are shown to the precision they have (`1,188.00`, but a 7.5% tax of an odd amount shows up to 6 decimals, for example `86.26875`), because the money is exact to 6 decimals; tax uses round half up in `computeInvoiceTotals` as already specified.
+
+**Known issues / TODO(founder)**
+- **Real QUSDC on mainnet was not exercised:** there is no mainnet router yet; the checkout there will say "Verified QUSDC on QIE Mainnet" only once a deployment exists. Real wallet extensions were not clicked through (a test-only provider was used).
+- The email is rendered through the console transport only; Resend (production) was not sent from here.
+- The payer's wallet must hold QIE for the network fee; the checkout says so and links "Get QIE on QIEDEX" when it does not (as in M5). The network-fee estimate row is still absent (QIE Oracle is M10), never invented.
+- A payment that ended badly (FAILED, UNDER_REVIEW) stays on screen in that browser after a reload (the resume convenience); the person can open the link in a fresh tab to try again.
+- Tables still scroll sideways on phones (as in M5); the checkout and receipt (the pages built for phones) were checked at 390px, the owner screens at 1280px.
+- `pnpm dev` compiles each route on its first request (12 to 15 s on this machine); the acceptance script allows for it.
+- Rows left by my runs in the **dev** database: about ten acceptance invoices, customers and payment links in Acme Studio (paid, expired, active), and the matching COMPLETED payments. The local chain was restarted for each run; the worker rewound its cursor each time.
+- Nothing is committed or pushed.
+
+**Suggested commit message:** `feat(m7-m8): customers, invoices (editor, send, cancel, duplicate, PDF), payment links, shared public checkout, receipts, indexer-completed collections`
+
+---
+
+## M9 + M10 Batch payouts, dashboard, payments filters and the QIE Oracle estimate (hackathon-trimmed) — 26 Nov 2026
+
+### QIE Oracle: what I found on mainnet (read-only, as asked, before building on it)
+- **Interface CONFIRMED** (`eth_call` only, no key): `0x3Bc617cF3A4Bb77003e4c556B87b13D556903D17` is a Chainlink `AggregatorV3`-shaped feed: `decimals()` = **8**, `description()` = **"QIE / USDT"**, `version()` = 1, `latestRoundData()`, `getRoundData(uint80)`, `owner()`. It does **not** implement `latestAnswer()`, `latestRound()` or `latestTimestamp()`. Reading: round 20349, answer 16169888 = **0.16169888 USDT per QIE**; QIEDEX's WQIE price at the same time 0.15884 (**1.8% apart**, inside the 5% rule). Typical network fee: gas price 1.125 gwei, so a payout (about 150,000 gas with its approval) costs about 0.00017 QIE, far under a cent.
+- **Freshness is a real problem for the "hide if older than 1 hour" rule.** Over the last 400 rounds (about 73 days) the gap between updates had a median of 33 minutes, a 90th percentile of **11 hours** and a maximum of about **5 days**; the feed was older than one hour for **about 87% of that time**, and on 26 Nov it had not updated for over **two hours** (still round 20349). With the rule as written the USD estimate will be **hidden most of the time on mainnet**. I built it exactly as you specified (hide when older than 1 hour, unreadable, or more than 5% from QIEDEX; the integration itself always runs), with the threshold as ONE constant (`ORACLE_MAX_AGE_SECONDS`, `packages/core/src/oracle/index.ts`). **Decision for you:** keep 1 hour (honest, but mostly invisible), or relax it (for example 24 hours, with the age shown: "about 0.01 USD, price from 3 h ago")? I have not changed it. `node scripts/oracle-check.mjs` (read-only) prints the live state any time.
+- The feed quotes **USDT**; Tidewire reads it as dollars, and the QIEDEX cross-check is what guards the peg. There is no feed on the local chain, so the estimate is hidden there with the reason `no_feed` (nothing is invented); `FEE_ESTIMATE_CHAIN_ID=1990` previews what mainnet shows from a laptop.
+- **What is built:** pure decision logic in core (`decideQiePrice`, `estimateFeeUsd`, gas units measured in M1 + the 200-line batch below), the chain/QIEDEX readers in `apps/web/lib/chain/network-fee.ts`, `GET /api/v1/network-fee`, and the estimate row on the single-payment review and sign screens and on the batch summary and sign screens. It is display only and never touches a payment amount. Recorded in `docs/QIE_ECOSYSTEM.md` §6.
+
+### Done
+- **M9 Batch payouts** (`packages/core/src/{csv,batches}`, `/api/v1/batches*`, `/app/batches`): ONE flow on one page. Template download → upload (dropzone, 1 MB, 200 rows) → validation table with each problem on its own row, an error banner and "Show only errors" → summary with the FeeBreakdown (the fee is the SUM of each line's own floored fee, like the router) and the network estimate → ONE exact approval of total + fees → ONE `batchPayout` → live per-line status table → report CSV. Unknown wallets become recipients (flag `createdFromBatch`, migration `20261126100000_recipient_created_from_batch`, applied to the dev and test databases). Nothing is stored by validating; creating re-validates every row on the server and refuses the whole batch if any is invalid. A recent-batches list lets a batch that was never signed be continued, any other opened, and any report downloaded. No approval UI, no batch detail page.
+- **Engine:** creating, reporting (→ SETTLING) and cancelling the lines of a batch are set-based statements in the two files that may write a Payment (a 200-line batch is a handful of queries, not hundreds of round trips over the database). `applyChainEvent` now completes the batch on `BatchSettled` (all lines COMPLETED and the count matching; a different count FAILS it) and records the batch's Transaction ID from the chain; the expire and reconcile jobs keep the batch's own status in line when its lines end badly. The indexer's per-block transaction timeout now grows with the number of events (a batch is up to 200 events in one block).
+- **CSV** (`packages/core/src/csv`): parser (BOM, quotes, CRLF) and an **injection-safe writer** (a text cell starting with `= + - @`, tab or CR gets a leading apostrophe), used by the batch report and the payments export.
+- **Gas limit for batches:** `batchGasLimit(n)` = the measured cost + 25%, set explicitly on the `batchPayout` transaction: Hardhat's `eth_estimateGas` answered **33M** for a 200-line batch that uses 11M, above its own 16.8M per-transaction cap, so the app would otherwise fail on a big batch locally.
+- **M10 Dashboard** (`packages/core/src/dashboard`, `/api/v1/dashboard/summary`, `/app`): wallet balances read from the chain (QUSDC and QIE per verified wallet; "unavailable" and never zero if the chain cannot be read), quick actions, then collected / paid out / fees for 7, 30 or 90 days (exact bigint sums of completed payments), pending / completed / failed counts, a per-day volume chart (SVG, two series, legend, hover titles, "View as a table"; the colors passed the validator for color-blind separation), outstanding invoices and recent activity. A new organization sees the setup checklist (connect a wallet, add a recipient, create an invoice) instead of rows of zeros.
+- **Payments** (`/app/payments`): tabs All / Incoming / Outgoing, status groups, date range, search over names (recipient, customer, link), invoice number, reference and Transaction ID, a "counterparty" in words on every row, and a **streamed CSV export** (`/api/v1/payments/export.csv`) of exactly what the filters select.
+- Not built, as scoped: Treasury, Reports and Customers pages.
+
+### Commands run (actual results)
+- `pnpm format:check`: All matched files use Prettier code style. `pnpm typecheck`: 8 successful, 8 total. `pnpm lint`: exit 0, no warnings.
+- `pnpm test`: **Test Files 70 passed (70); Tests 900 passed (900)** (was 804), 391 s. New: `csv.test.ts` (16), `validate.test.ts` (14: every row rule, the file rules, 200/201 rows, the template is refused as it is), `batches.test.ts` (15: create, tenant isolation, report/cancel, the report CSV, the indexer completing lines and batch, count mismatch, a waiting batch, expiry), `dashboard.test.ts` (6: **sums checked against figures computed by hand**, ranges, isolation, the new-org checklist, search), `oracle.test.ts` (11) and `network-fee.test.ts` (6: fresh / stale / mismatch / reverts / no feed), `batches-api.test.ts` (10), `dashboard-api.test.ts` (7: summary, export incl. 520 rows over two pages, network-fee route), `filters.test.ts` (4), `m9-m10-ui.test.tsx` (7), `payout-flow.test.ts` unchanged (the `batch` method is covered by the e2e).
+- `pnpm build`: exit 0 (`/app/batches` 241 kB first-load because it carries wagmi/viem; `/app` 106 kB). `pnpm check:bundle`: 115 files scanned, nothing found.
+- **`pnpm test:chain`** (real node, real contracts, real indexer, test database): **(f)** a 25-row file with 3 invalid rows (bad address, seven decimals, repeated wallet) shows exactly those three errors at rows 6, 11, 16; the fixed file creates the batch, **one `batchPayout` transaction (gas 1,442,383)** pays all 25, and the indexer completed **all 25 lines and the batch 97 s after the report** (25 settlements in one database transaction over the hosted test database), with one ChainEvent per line plus one BatchSettled, 25 ledger transactions, each line's events `AWAITING_FUNDING, SETTLING, SETTLED_ON_CHAIN, COMPLETED`, and 24 new recipients. **(g)** `batchPayout(200)` succeeds on the node in one transaction: **11,056,645 gas (55,283 per line)**. The first full run had (g) failing on the node's per-transaction gas cap (fixed as described above); **the final full run after the fix: Test Files 2 passed, Tests 8 passed (8)** ((f) 98 s from report to all 25 lines and the batch COMPLETED, gas 1,442,419; (g) 11,056,837 gas).
+- **Acceptance on the local Hardhat node with the worker running, through the real UI** (`DEV_LOG=… node scripts/acceptance-m9-m10.mjs`): **ACCEPTANCE PASSED, 56 checks, no console errors.**
+  - A 25-row CSV with 3 invalid rows: the banner says "3 rows have problems.", each problem is explained on its own row, "Show only errors" narrows the table to those 3, and the page offers to send only the 22 ready rows.
+  - The fixed file: summary with the fee and "You pay", **no network-fee row on the local chain (nothing invented)**, one signature: **all 25 lines COMPLETED in ONE transaction** (25 PayoutSettled + 1 BatchSettled in its logs), every recipient received exactly their amount, the sender paid the total plus fees, **no allowance left over**, 24 recipients added automatically.
+  - **The report** downloads with the Transaction ID and "Completed" on every line; a recipient named `=cmd|' /C calc'!A0` is written with a leading apostrophe and no cell starts with a formula character.
+  - Payments: search by name and by a piece of the Transaction ID finds all lines, the export link carries the filters and the export holds exactly the filtered rows, formula-safe.
+  - **Dashboard numbers equal sums the script computed itself** from the payments and invoices lists, to the unit, for 7, 30 and 90 days (collected, paid out, fees, the three counts, the chart's days adding up to the totals, outstanding invoices), and the page shows the same figures and the balances the chain reports.
+  - **A brand-new organization** (registered during the run, verification link read from the dev console log) sees "Get set up, 0 of 3 done" with the three steps and no rows of zeros.
+  - **axe: 0 violations on /app (existing and new organization), /app/batches (with the errors shown) and /app/payments.**
+  - Screenshots in `docs/screenshots/m9-m10/` (errors, only-errors, summary, sign, confirming, completed, filtered payments, dashboard, new-org checklist). The first acceptance run found one script problem (the dev log is UTF-16 when redirected from PowerShell); fixed and rerun clean.
+
+### Acceptance criteria (the M9 + M10 request)
+- [x] A 25-row CSV with 3 invalid rows shows the errors; the fixed file pays all 25 in one transaction and every line reaches COMPLETED; the report downloads with Transaction IDs.
+- [x] Dashboard numbers equal hand-computed sums (unit tests with literal expected figures, and the acceptance run's independent sums). [x] A new organization sees the checklist.
+- [x] axe clean on /app and /app/batches. [x] Screenshots in `docs/screenshots/m9-m10/`.
+- [x] The indexer completes each line from its PayoutSettled and the batch from BatchSettled. [x] Max 200 rows (refused at 201; 200 lines succeed on chain). [x] No approval UI.
+- [~] **Oracle:** the interface is confirmed and the estimate is built and tested, **but on mainnet it is hidden most of the time under the 1-hour rule** (see above). It could not be shown on screen in the local acceptance (no feed on the local chain; the mainnet feed is currently stale), so it is verified by unit tests of every branch and by the read-only live check, not by a screenshot.
+
+### Decisions I made (need founder review)
+- **The oracle staleness rule (above): keep 1 hour or relax it?** Nothing changed yet.
+- **A batch is refused as a whole if any row is invalid** (the server re-checks); the page lets the person send only the ready rows explicitly ("Send only the 22 ready rows") instead of silently skipping any.
+- **Extra row codes** beyond the spec: `recipient_archived` (an archived recipient must be restored first, not silently revived), `email_invalid`, `name_too_long`, `reference_too_long`. A wallet written in the wrong letter case is accepted and normalized, like the recipients form.
+- **The template's example wallets are not valid addresses** (`0xREPLACE_WITH_…`), so an unedited template is refused row by row and can never pay a real-looking address.
+- **Bulk engine paths:** no per-line `reconcile-payment` job and no per-line notification are queued for batch lines (the one-minute reconcile sweep finds them; notifications are after the hackathon).
+- **Dashboard definitions:** collected / paid out = gross amount of COMPLETED incoming / outgoing payments completed in the range (UTC days); fees = the router fee on both; counts are payments CREATED in the range, "pending" includes an outgoing payment not signed yet but not an incoming checkout visit; a "30-day" range has 30 UTC days including today. Wallet balances are read live (15 s cache).
+- A batch's fee is the SUM of per-line floors, which can be less than the fee of the total (`batchTotals` is tested for exactly that).
+
+### Known issues / TODO(founder)
+- **Settling a batch is slow against a hosted database from a laptop:** 25 lines took about 100 s (each settlement is about a dozen queries and the whole block is one database transaction, as designed so the cursor moves with it). With the database next to the worker that is seconds; a 200-line batch would take about 15 minutes at this machine's database latency (the transaction timeout grows with the events, so it completes). I measured 25 lines, not 200, through the indexer; the 200-line batch was measured on chain only.
+- A batch that fails on chain as a whole (revert) is failed by the reconciler line by line (one receipt read per line per minute); that path is covered for single payments (e2e (d)) and by unit tests for the batch status, not driven through the UI.
+- Batch lines are shown in creation order (ids), not guaranteed to match the file order when two lines share a creation instant; the position column is the order the transaction uses.
+- Real wallet extensions were not clicked through (a test-only provider was used); the real QUSDC on mainnet was not exercised.
+- Rows left in the **dev** database by my runs: about 75 acceptance batch lines, ~75 recipients ("Acceptance Payee …") and one batch per run in Acme Studio, plus "Fresh Org" accounts created by the new-organization check; the local chain's wallets were minted extra mQUSDC each run.
+- Nothing is committed or pushed.
+
+**Suggested commit message:** `feat(m9-m10): batch payouts (CSV validate, one-tx batchPayout, per-line live status, report), dashboard, payments filters and export, QIE Oracle network-fee estimate`
+## Fixes after M9+M10 and M8b Pay with QIE (hackathon-trimmed) — 26 Nov 2026
+
+### Fix 1: batch settlement speed
+- A block with many `PayoutSettled` events for one batch is now applied in ONE database transaction with set-based writes (`applyBlockEvents` in `packages/core/src/payments/apply-block.ts`; `postOutSettlementsBulk` in `ledger/bulk.ts`; `bulkSettleBatchLines` in `state-machine.ts`): one `ChainEvent` insert, one batch of ledger transactions and entries, one `UPDATE "Payment" … FROM unnest(…)`, two `PaymentEvent`s per line, one `notify` job. Same rules as before: only exact-match lines of a known `BATCH_PAYOUT` take this path; anything else (unknown ref, repeated ref, wrong amount, unlinked sender, stored-but-unapplied event, fewer than 3 lines) falls back to the per-event `applyChainEvent`. Replays are detected in bulk and are no-ops (idempotency keys, `skipDuplicates`, `ON CONFLICT DO NOTHING`).
+- **Before / after, 200-line batch through the real indexer on the hosted dev database (`batch-speed.test.ts`, 200 lines + the batch COMPLETED):** BEFORE (per-event path, `E2E_BATCH_BEFORE=1`) **647.7 s** (database round trip 208 ms); AFTER **12.8 s** (round trip 203 to 215 ms, gas about 11.06 to 11.9M). About 50 times faster; the target was under 60 s and the test asserts it.
+- Equivalence proof (`apply-block.test.ts`, 7 tests): the same events through the bulk path and the per-event path leave identical Payment fields, PaymentEvents, ledger and batch; whole-block replay is a no-op; mixed already-applied + new lines; mismatches fall back.
+- **Disclosed rule change:** raw SQL `UPDATE "Payment"` is now permitted in `state-machine.ts` as well as `state-machine-writes.ts`; the CI guard `no-direct-writes.test.ts` was updated to expect exactly those files. `bulkSettleBatchLines` accepts only the indexer actor.
+
+### Fix 2: network-fee USD source order
+- (a) QIE Oracle if fresh (≤ 1 h) and, when QIEDEX is readable, within 5% of it; (b) otherwise the QIEDEX `/tokens` price, labelled "price from QIEDEX"; (c) hidden only if both are unavailable, or both are fresh and differ by more than 5%. A small caption shows the source ("Network fee price: QIE Oracle" / "Network fee: price from QIEDEX"). `decideQiePrice` returns `source`; the API returns `source`; reasons are now `no_feed | unavailable | mismatch`. `QIE_ECOSYSTEM.md` §6 and `API_SPECIFICATION.md` updated. Live check: the oracle was fresh again, source QIE Oracle, about 0.000028 USD per payout.
+
+### M8b Pay with QIE
+- **QIEDEX client** (`packages/core/src/dex/qiedex.ts`): typed `/quote`, `/swap`, `/tokens`, `/tokens/verified`, `/health`, strict response parsers, typed errors (http, network, bad_response, rate_limited). Matched to the real `/openapi.json` (v0.2.0).
+- **Differences from QIE_ECOSYSTEM.md (now recorded in §4):** the API DOES support exact-output (`amountOut`), so no buffer is needed; `/swap` takes `from`, `deadline`, `simulate`, `approve`, `acceptHighImpact`; `/tokens/verified` is a Uniswap token list (chainId per token), not a bare address list; native QIE in is `QIE`/`0xEeee…`, method `swapETHForExactTokens`, `tx.value` is the maximum QIE, `approval` is `null`; `priceImpactPct` is a percent and excludes the 0.3% pool fee; `sizeGuidance.maxUsdFor3PctImpact` gives the limit directly (about $141 live, consistent with the doc's $130 to $140). One transient 400 from `/swap` with `simulate=false` succeeded on retry (cause unknown; the client maps such a failure to `dex_unavailable`).
+- **Planner** (`dex/pay-with-qie.ts`): verified list + QUSDC address check, quote, block above 3% ("Pay with QIE works for amounts up to about $N right now because QIE liquidity is limited. Pay in QUSDC for amounts this size."), swap build, then a field-by-field re-check of the unsigned transaction (router, chain, recipient, exact-output, amount, decoded calldata, no approval, impact). The server fixes token, router and recipient; the browser sends only the shortfall and its wallet (`GET /api/v1/public/swap/pay-with-qie`, rate limited).
+- **Checkout** (`data-slot="pay-with-qie"`): shown only when QUSDC is short; offer card with You receive (exactly), You spend, At most, Minimum received, Price impact, Pool fee and impact; a warning plus a link to QIEDEX when the payer's QIE is not enough; Step 1 = simulate then sign the swap; Step 2 = the normal exact approve + `pay()` (Pay is disabled while short). The merchant receives exactly the invoice amount in QUSDC less the router's collection fee. Absent where no QIEDEX router is known (everything except mainnet unless the local mock is configured).
+- **QIE ID / QIE Pass:** adapter unchanged (null / 'unknown'); `QiePassBadge` renders only for a real 'verified' and the text exists in one file (tested).
+- **Local mock:** `MockQiedexRouter.sol` (constant-product pair with refund, 3 hardhat tests) and `scripts/mock-qiedex.mjs` (QIEDEX-shaped API on :4010). `QIEDEX_API_URL` / `QIEDEX_ROUTER` env vars are for the mock only.
+- **Bug found by the acceptance run and fixed:** after the swap the balances refresh, the shortfall becomes 0 and the slot unmounted the component before "Swapped." showed. `CheckoutPay` now keeps a `SwapDone` confirmation after the shortfall is gone.
+
+### Commands run (actual results)
+- `pnpm format:check`: All matched files use Prettier code style. `pnpm typecheck`: 8 successful, 8 total (the first run failed on a `possibly undefined` in `MockQiedexRouter.test.ts`; fixed). `pnpm lint`: exit 0, no warnings.
+- `pnpm test`: **Test Files 75 passed (75); Tests 948 passed (948)** (was 900), 369 s. New or changed: `apply-block.test.ts` (7), the decide block in `oracle.test.ts`, `network-fee.test.ts` (9), `qiedex.test.ts` + `pay-with-qie.test.ts` (26), `pay-with-qie-api.test.ts` (5), `qie-pass-badge.test.tsx` (4), a caption test in `commerce-ui.test.tsx`.
+- `pnpm contracts:test`: 84 passing. `pnpm contracts:coverage`: TidewireRouter.sol 100 / 100 / 100 / 100.
+- `pnpm test:chain`: **Test Files 4 passed (4); Tests 12 passed (12)**, 296 s (batch e2e (f) and (g), the 200-line speed test (h), and Pay with QIE (i)). (i): the payer with QIE and no mQUSDC gets a plan at 1.52% impact, swaps for exactly 12.00 mQUSDC (QIE spent equals the quote, the unspent maximum came back), approves exactly 12.00, `pay()`, and the real indexer completes it; the payer ends with 0 mQUSDC and no allowance, the merchant receives 11.94, the link is PAID; a 40.00 swap is refused for price impact; an unverified token is refused.
+- `pnpm build`: exit 0. `pnpm check:bundle`: 117 files scanned, nothing found.
+- **Acceptance through the real UI** (`node scripts/acceptance-m8b.mjs`, local chain, mock QIEDEX, worker running): **ACCEPTANCE PASSED, no console errors.** The first run found the "Swapped." unmount bug above; after the fix and a fresh chain every check passed: offer in the slot at 390px with all rows, Pay disabled while short, exact swap (QIE spent matches the quote, never above "At most"), payer holds exactly 10.00 mQUSDC, then pays, merchant +9.95; the 40.00 invoice shows "up to about $23 … Pay in QUSDC for amounts this size." and no swap button; a payer with enough QUSDC has an empty slot; a payer with 1 QIE is told so; no QIE Pass badge; axe 0 violations on the offer and blocked states. Screenshots in `docs/screenshots/m8b/`.
+
+### Acceptance criteria
+- [x] Fix 1: 200-line batch through the indexer under 60 s on the hosted dev DB (12.8 s), before/after shown. [x] Fix 2: source order and caption.
+- [x] QIEDEX client matched to the real API; differences reported. [x] Checkout slot offer, price-impact block, two-step flow, exact amount to the merchant. [x] Verified-token guard. [x] Badge hidden when unknown. [x] Tests: mocked API, local chain E2E with a mock pair, impact guard, badge hidden.
+- [~] **Not exercised on mainnet:** no real QIEDEX swap was signed (small real amounts are for the founder). The live API was only read (quotes and swap builds, no transaction sent).
+
+### Decisions I made (need founder review)
+- Pay with QIE is **off by default** wherever no QIEDEX router address is built in (only mainnet's is); the local mock needs two env vars.
+- The server, not the browser, chooses token, router and recipient; the swap goes to the payer's own wallet.
+- Slippage 1% on the maximum QIE (refunded if unspent); deadline 10 minutes; an offer within 30 s of its deadline is refreshed instead of sent.
+- A swap above 3% impact is blocked outright (no override), even though QIEDEX itself would allow up to 10%.
+
+### Known issues / TODO(founder)
+- The transient `/swap` 400 noted above could not be reproduced.
+- A payer who swaps and then does not pay keeps the QUSDC in their own wallet; Tidewire holds nothing.
+- The QIEDEX `/tokens` price used by the fee fallback has no separate staleness signal of its own.
+- Real wallet extensions were not clicked through (a test-only provider was used); the real QUSDC on mainnet was not exercised.
+- Nothing is committed or pushed.
+
+**Suggested commit message:** `feat(m8b): Pay with QIE (QIEDEX exact-output swap then pay), bulk batch settlement, network-fee source order`

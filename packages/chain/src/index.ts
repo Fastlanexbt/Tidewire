@@ -5,4 +5,6 @@ export * from './chains';
 export * from './clients';
 export * from './deployments';
 export * from './explorer';
+export * from './oracle';
+export * from './qiedex';
 export { addresses } from './addresses';

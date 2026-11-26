@@ -9,6 +9,7 @@ export * from './tenant';
 export { Prisma } from '@prisma/client';
 export type { PrismaClient } from '@prisma/client';
 export {
+  AccountType,
   ApprovalDecision,
   BatchStatus,
   CounterpartyType,
@@ -25,6 +26,7 @@ export {
   PayoutMethod,
   PlatformRole,
   Side,
+  WalletKind,
 } from '@prisma/client';
 export type {
   Approval,
@@ -47,8 +49,11 @@ export type {
   PaymentEvent,
   PaymentLink,
   Recipient,
+  Session,
+  UnmatchedIncoming,
   User,
   Wallet,
+  WalletChallenge,
 } from '@prisma/client';
 
 import type { Prisma, PrismaClient } from '@prisma/client';

@@ -257,11 +257,11 @@ The DB trigger rejects unbalanced transactions. `ledger.post()` also checks bala
 | Job | Schedule | Action |
 |---|---|---|
 | `indexer.tick` | every 3s (loop) | see SYSTEM_ARCHITECTURE.md §6 |
-| `reconcile-payment` | 60s after submit, then every 5 min until terminal | fetch receipt; revert → FAILED; missing 30 min → FAILED `tx_not_found` |
+| `reconcile-payment` | 60s after submit, then every 5 min until terminal | fetch receipt; revert → FAILED; missing 30 min → FAILED `tx_not_found` (**as built in M6:** a `reconcile-sweep` cron runs every minute, finds SETTLING payments reported at least 60 s ago and queues one `reconcile-payment` job each with `singletonKey reconcile:{id}` on an `exclusive` queue; a successful receipt with no router event for the ref after 30 min is also `tx_not_found`) |
 | `expire-intents` | every 1 min | AWAITING_FUNDING past `expiresAt` → EXPIRED |
 | `expire-links` | every 5 min | ACTIVE links past `expiresAt` → EXPIRED |
 | `invoice-overdue` | hourly | SENT/VIEWED past `dueDate` → OVERDUE + notify (PARTIALLY_PAID too, from H1) |
-| `notify` | on event | write Notification, send email (Resend) |
+| `notify` | on event | write Notification, send email (Resend). **M6:** the outbox is written in the transition's transaction and the queue has a no-op consumer; notifications are after the hackathon |
 | `ledger-reconcile` | daily 02:00 UTC | §5 |
 | `idempotency-gc` | daily | delete keys older than 7 days |
 

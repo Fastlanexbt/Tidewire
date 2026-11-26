@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { Invoice, PrismaClient } from '@tidewire/db';
 import { bigIntToDecimal } from '@tidewire/db';
 import type { Ctx } from '../../context';
@@ -17,8 +18,81 @@ import type { SettlementEvent } from '../../payments';
  * money tables. The wallet addresses are the PUBLIC Hardhat development accounts #1 to #6 (no private keys,
  * no mnemonic is stored anywhere in this repository).
  *
- * Known gap: no passwords. Credentials are Better Auth's job (M3); until then these users cannot sign in.
+ * Credentials: when the caller passes `hashPassword` (Better Auth's own hasher, see run.ts) every seeded user gets
+ * a credential Account with the dev password below, so they can sign in. The seed writes the hash directly, so it
+ * is not subject to the password policy (the dev password is deliberately simple). Dev only.
  */
+
+/** Dev-only password of every seeded user. The seed refuses to run in production. */
+export const SEED_PASSWORD = 'Password123!';
+export const SEED_EMAILS = ['owner', 'finance', 'admin', 'individual'] as const;
+
+/**
+ * An Individual: a personal organization with exactly one member and an @handle (ACCOUNT_TYPES.md §1).
+ * Idempotent: an existing seeded Individual is returned as is.
+ */
+export async function ensureSeedIndividual(
+  db: PrismaClient,
+  tag = '',
+): Promise<{ userId: string; orgId: string; handle: string }> {
+  const email = `individual${tag}@tidewire.test`;
+  const existing = await db.user.findUnique({
+    where: { email },
+    include: { memberships: true },
+  });
+  if (existing?.memberships[0] && existing.handle) {
+    return {
+      userId: existing.id,
+      orgId: existing.memberships[0].organizationId,
+      handle: existing.handle,
+    };
+  }
+  // `demo_ind` for the real dev seed; a short hash of the tag when tests seed repeatedly (always unique, <= 20).
+  const handle = tag
+    ? `demo_${createHash('sha1').update(tag).digest('hex').slice(0, 12)}`
+    : 'demo_ind';
+  const user = await db.user.create({
+    data: { email, name: 'Ivy Individual', emailVerified: true, handle, country: 'NG' },
+  });
+  const org = await db.organization.create({
+    data: {
+      name: 'Ivy Individual',
+      slug: `ivy-individual${tag}`,
+      accountType: 'INDIVIDUAL',
+      country: 'NG',
+    },
+  });
+  await ensureOrgAccounts(db, org.id);
+  await db.membership.create({ data: { organizationId: org.id, userId: user.id, role: 'OWNER' } });
+  return { userId: user.id, orgId: org.id, handle };
+}
+
+/**
+ * Gives each seeded user a credential account if it does not have one. Idempotent, so running the seed again
+ * on a database seeded before credentials existed tops it up.
+ */
+export async function ensureSeedCredentials(
+  db: PrismaClient,
+  hashPassword: (password: string) => Promise<string>,
+  tag = '',
+): Promise<number> {
+  const users = await db.user.findMany({
+    where: { email: { in: SEED_EMAILS.map((l) => `${l}${tag}@tidewire.test`) } },
+    include: { accounts: { where: { providerId: 'credential' }, select: { id: true } } },
+  });
+  const missing = users.filter((u) => u.accounts.length === 0);
+  if (missing.length === 0) return 0;
+  const password = await hashPassword(SEED_PASSWORD);
+  await db.account.createMany({
+    data: missing.map((u) => ({
+      userId: u.id,
+      accountId: u.id,
+      providerId: 'credential',
+      password,
+    })),
+  });
+  return missing.length;
+}
 
 export const CHAIN_ID = 31337;
 /** MockUSDC and TidewireRouter as deployed first on a fresh local Hardhat chain by the deployer (account #0). */
@@ -54,11 +128,15 @@ export interface SeedOptions {
   tag?: string;
   /** "Today" for invoice dates (default: now). */
   now?: Date;
+  /** Better Auth's password hasher. Without it the users are created without credentials. */
+  hashPassword?: (password: string) => Promise<string>;
 }
 
 export interface SeedSummary {
   organizationId: string;
   users: { owner: string; finance: string; admin: string };
+  /** An Individual with a personal organization and an @handle (to try the Individual → /home route). */
+  individual: { userId: string; orgId: string; handle: string };
   customers: number;
   recipients: number;
   invoices: Record<'draft' | 'sent' | 'overdue' | 'paid', Invoice>;
@@ -123,6 +201,8 @@ export async function seedDevData(db: PrismaClient, opts: SeedOptions = {}): Pro
       { organizationId: org.id, userId: finance.id, role: 'FINANCE' },
     ],
   });
+  // Linked by the owner, so importing the PUBLIC Hardhat #1 dev key into MetaMask lets you try
+  // "Continue with QIE Wallet" locally as the owner. (Never a real key; the seed refuses production.)
   await db.wallet.create({
     data: {
       organizationId: org.id,
@@ -131,8 +211,12 @@ export async function seedDevData(db: PrismaClient, opts: SeedOptions = {}): Pro
       label: 'Receiving wallet (Hardhat #1)',
       isReceiving: true,
       verifiedAt: now,
+      linkedByUserId: owner.id,
     },
   });
+
+  const individualSeed = await ensureSeedIndividual(db, tag);
+  if (opts.hashPassword) await ensureSeedCredentials(db, opts.hashPassword, tag);
 
   // ── counterparties ────────────────────────────────────────────────────────────────────────────
   await db.customer.createMany({
@@ -334,6 +418,7 @@ export async function seedDevData(db: PrismaClient, opts: SeedOptions = {}): Pro
   return {
     organizationId: org.id,
     users: { owner: owner.id, finance: finance.id, admin: admin.id },
+    individual: individualSeed,
     customers: customers.length,
     recipients: recipientRows.length,
     invoices: { draft, sent, overdue, paid },

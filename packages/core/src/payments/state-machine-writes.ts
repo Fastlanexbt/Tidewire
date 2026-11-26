@@ -1,6 +1,7 @@
 import type { DbClient, Payment, PaymentKind, PayoutMethod, Prisma } from '@tidewire/db';
 import { bigIntToDecimal } from '@tidewire/db';
 import { writeAudit } from '../audit';
+import { requireVerifiedEmail } from '../authz';
 import type { Ctx } from '../context';
 import { NotFoundError, ValidationError } from '../errors';
 import { quoteFee } from './fees';
@@ -57,6 +58,7 @@ export async function createPayment(ctx: Ctx, input: CreatePaymentInput): Promis
   const allowed = input.direction === 'IN' ? IN_KINDS : OUT_KINDS;
   if (!allowed.includes(input.kind))
     throw new ValidationError(`A ${input.kind} payment cannot have direction ${input.direction}`);
+  requireVerifiedEmail(ctx); // SECURITY §4: no payment objects for an unverified user
   if (input.amountUnits <= 0n) throw new ValidationError('amount must be greater than 0');
   if (!input.beneficiaryAddress) throw new ValidationError('beneficiaryAddress is required');
   if (
@@ -184,4 +186,75 @@ export async function createMirrorPayment(tx: DbClient, input: MirrorInput): Pro
     },
   });
   return mirror;
+}
+
+/**
+ * Creates MANY payments of one organization at once (the lines of a batch), each already AWAITING_FUNDING with its
+ * first PaymentEvent, in the caller's transaction. A set of `createMany` calls instead of one transaction per line:
+ * a 200-line batch is a handful of queries, not hundreds of round trips. The same rules as `createPayment` apply
+ * to every input; one bad input refuses all of them.
+ */
+export async function createPaymentsBulk(
+  ctx: Ctx,
+  inputs: readonly CreatePaymentInput[],
+): Promise<Payment[]> {
+  if (inputs.length === 0) return [];
+  requireVerifiedEmail(ctx);
+  const organizationId = inputs[0]?.organizationId;
+  for (const input of inputs) {
+    if (input.direction !== 'OUT' || !OUT_KINDS.includes(input.kind))
+      throw new ValidationError('A bulk create is for outgoing payments only');
+    if (input.initialStatus !== 'AWAITING_FUNDING')
+      throw new ValidationError('Bulk-created payments start as AWAITING_FUNDING');
+    if (input.organizationId !== organizationId)
+      throw new ValidationError('A bulk create is for one organization');
+    if (input.amountUnits <= 0n) throw new ValidationError('amount must be greater than 0');
+    if (!input.beneficiaryAddress) throw new ValidationError('beneficiaryAddress is required');
+  }
+  if ((ctx.actor.kind === 'user' || ctx.actor.kind === 'public') && ctx.orgId !== organizationId) {
+    throw new NotFoundError('Organization not found');
+  }
+
+  const now = ctx.clock.now();
+  const expiresAt = new Date(now.getTime() + 24 * HOUR);
+  return runInTransaction(ctx.db, async (tx) => {
+    const created = await tx.payment.createManyAndReturn({
+      data: inputs.map((input) => {
+        const { feeUnits, netUnits } = quoteFee(input.direction, input.amountUnits, input.feeBps);
+        return {
+          organizationId: input.organizationId,
+          direction: input.direction,
+          kind: input.kind,
+          status: input.initialStatus,
+          recipientId: input.recipientId,
+          batchId: input.batchId,
+          ref: input.ref ?? newRef(),
+          chainId: input.chainId,
+          tokenAddress: input.tokenAddress,
+          tokenSymbol: input.tokenSymbol,
+          tokenDecimals: input.tokenDecimals,
+          quotedAmountUnits: bigIntToDecimal(input.amountUnits),
+          amountUnits: bigIntToDecimal(input.amountUnits),
+          feeUnits: bigIntToDecimal(feeUnits),
+          netUnits: bigIntToDecimal(netUnits),
+          feeBpsQuoted: input.feeBps,
+          payoutMethod: input.payoutMethod,
+          beneficiaryAddress: input.beneficiaryAddress,
+          description: input.description,
+          createdById: input.createdById ?? (ctx.actor.kind === 'user' ? ctx.actor.userId : null),
+          expiresAt: input.expiresAt ?? expiresAt,
+        };
+      }),
+    });
+    await tx.paymentEvent.createMany({
+      data: created.map((payment) => ({
+        paymentId: payment.id,
+        fromStatus: null,
+        toStatus: 'AWAITING_FUNDING' as const,
+        source: eventSourceFor(ctx.actor),
+        data: toJsonSafe({ created: true, bulk: true }) as Prisma.InputJsonValue,
+      })),
+    });
+    return created;
+  });
 }
