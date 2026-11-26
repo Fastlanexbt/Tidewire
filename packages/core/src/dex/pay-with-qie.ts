@@ -23,6 +23,14 @@ export const MAX_PRICE_IMPACT_BPS = 300;
 const DEFAULT_SLIPPAGE_BPS = 100;
 /** The most Pay with QIE will ever buy in one swap, whatever the quote says (sanity bound: 10,000.00 QUSDC). */
 export const MAX_SWAP_OUT_UNITS = 10_000_000_000n;
+/**
+ * QIE kept back for network fees on top of the swap's maximum: QIEDEX's own balance check covers only the swap value
+ * ("KEEP_GAS_RESERVE"), and the payer also pays for the swap, the approval and the payment. At about 1.1 gwei those
+ * three cost well under 0.001 QIE; this is several times that, so a fee spike does not strand the payer mid-way.
+ */
+export const QIE_GAS_RESERVE_WEI = 5_000_000_000_000_000n; // 0.005 QIE
+/** QIEDEX's warning code for "the sender's balance is below what the swap needs". */
+const INSUFFICIENT_BALANCE = 'INSUFFICIENT_BALANCE';
 
 const routerAbi = parseAbi([
   'function swapETHForExactTokens(uint256 amountOut, address[] path, address to, uint256 deadline) payable returns (uint256[] amounts)',
@@ -45,6 +53,8 @@ export type PayWithQiePlan =
       /** The expected QIE cost, and the most the transaction can spend (the unspent part is refunded). */
       amountInWei: string;
       maxAmountInWei: string;
+      /** The QIE the wallet must hold to do the swap: the maximum plus a reserve for network fees. */
+      qieNeededWei: string;
       priceImpactBps: number;
       /** The pool fee and impact together, in percent, as QIEDEX reports it. */
       totalCostPct: number;
@@ -179,7 +189,15 @@ function checkBuild(
   if (lower(swap.recipient) !== lower(input.payer))
     return wrong('the tokens would go to another wallet');
   if (swap.approval !== null && swap.approval.needed) return wrong('an approval is required');
-  if (swap.requiresConfirmation || swap.warnings.some((w) => w.severity === 'danger')) {
+  // QIEDEX raises INSUFFICIENT_BALANCE (severity danger, requiresConfirmation true) when the SENDER cannot afford the
+  // swap. That says nothing about the swap itself: the checkout compares the payer's own QIE balance with what the
+  // swap needs and says so in words (and offers no swap button), so it is not a reason to refuse the quote. Any
+  // other danger warning, or a confirmation request for any other reason, still refuses the whole offer.
+  const balanceOnly = swap.warnings.some((w) => w.code === INSUFFICIENT_BALANCE);
+  const otherDanger = swap.warnings.some(
+    (w) => w.severity === 'danger' && w.code !== INSUFFICIENT_BALANCE,
+  );
+  if (otherDanger || (swap.requiresConfirmation && !balanceOnly)) {
     return wrong('QIEDEX raised a danger warning');
   }
   if (priceImpactBps(swap.priceImpactPct) > MAX_PRICE_IMPACT_BPS) {
@@ -227,6 +245,7 @@ function checkBuild(
     amountOutUnits: swap.amountOut,
     amountInWei: expected.toString(),
     maxAmountInWei: max.toString(),
+    qieNeededWei: (max + QIE_GAS_RESERVE_WEI).toString(),
     priceImpactBps: priceImpactBps(swap.priceImpactPct),
     totalCostPct: swap.totalCostPct,
     deadline: Number(deadline),

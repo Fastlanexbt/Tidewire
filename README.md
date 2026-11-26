@@ -96,12 +96,19 @@ QIE Mainnet ◄── Worker (indexer confirms every payment from chain events)
 
 | Contract | Network | Address |
 |---|---|---|
-| TidewireRouter | QIE Mainnet | _to be added at launch_ |
+| TidewireRouter | QIE Mainnet (1990) | [`0x30043743De382d54f03eA36236305ca06240F52d`](https://mainnet.qie.digital/address/0x30043743De382d54f03eA36236305ca06240F52d#code) (source verified; deployed in block 12188993, [deploy tx](https://mainnet.qie.digital/tx/0xdf7a477ec345f77f90cbf41e136d2e29d8a303834659b2951d1232d1fa79e800); 50 bps collection fee, 0 bps payout fee; QUSDC allowlisted; ownership held by a separate wallet) |
 | QUSDC (settlement token) | QIE Mainnet | `0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5` |
 
 ## Traction
 
-_Real users, transactions and volume will be listed here with explorer links._
+Live on QIE Mainnet since 26 Nov 2026. So far these are the team's own test payments with real QUSDC, not customers; every one links to the explorer:
+
+| Payment | Amount | How it was paid | Transaction |
+|---|---|---|---|
+| Invoice INV-0001 | 0.10 USD (merchant received 0.0995 QUSDC, fee 0.0005) | the payer held QUSDC: approve exactly 0.10, then pay | [`0x84b8…53e9`](https://mainnet.qie.digital/tx/0x84b8be774c00c68116977fc808a7f26866d4c92c26ea336eb4da23e045bf53e9) |
+| Payment link (single use) | 0.05 USD (merchant received 0.04975 QUSDC, fee 0.00025) | **Pay with QIE**: [swap](https://mainnet.qie.digital/tx/0x7cc32d7092a0eb452722f40bf2f570cd4c5e444802f054d07d7280681fa28431) QIE for exactly the missing 0.04 QUSDC on QIEDEX, then pay | [`0xbb4f…ec5a`](https://mainnet.qie.digital/tx/0xbb4f45e96938b49431302ab8f5df7c2cd35ad9c240f62e26f2566c83b54eec5a) |
+
+Both reached COMPLETED through the indexer after 3 confirmations, and the on-chain balances matched the fee maths to the unit (full record: [docs/MAINNET_LIVE_TEST.md](docs/MAINNET_LIVE_TEST.md)). Total volume so far: 0.15 USD.
 
 ## Run locally
 

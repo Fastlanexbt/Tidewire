@@ -95,8 +95,10 @@ npx hardhat run scripts/feasibility.ts --network qieMainnet
 # 2b) RPC + explorer probe (read-only): every RPC, every method, log ranges, rate limits, Blockscout APIs
 npx ts-node scripts/rpc-probe.ts
 
-# 3) Mainnet WRITE test: real QUSDC, tiny amounts. Keys live in YOUR shell only (never in chat or files).
-#    Needs: deployer with >= 0.5 QIE and >= 1.00 QUSDC; FEASIBILITY_RECIPIENT = your own second wallet.
+# 3) Mainnet WRITE test: SKIPPED (founder budget decision, 26 Nov 2026; about 3 QIE in total). The live
+#    check is docs/MAINNET_LIVE_TEST.md instead (a $0.10 invoice and a $0.05 Pay with QIE link on the real router).
+#    If it is ever run: real QUSDC, tiny amounts. Keys live in YOUR shell only (never in chat or files).
+#    Needs: deployer with >= 0.05 QIE and >= 1.00 QUSDC; FEASIBILITY_RECIPIENT = your own second wallet.
 #    Spends at most 1.00 QUSDC (cap enforced in code) and waits 10 s before the first tx (Ctrl+C to cancel).
 #    Deploys a throwaway "feasibility test router" (NOT the production router); never deploys MockUSDC.
 $env:DEPLOYER_PRIVATE_KEY = "0x..."

@@ -6,7 +6,12 @@ import { CheckoutFrame } from '@/components/checkout/checkout-frame';
 import { CheckoutPay } from '@/components/checkout/checkout-pay';
 import { Unavailable } from '@/components/checkout/unavailable';
 import { formatDateTimeUtc } from '@/lib/format';
-import { checkoutConfig, orNotFound, publicPage } from '@/lib/server/public-checkout';
+import {
+  checkoutConfig,
+  merchantAddressFor,
+  orNotFound,
+  publicPage,
+} from '@/lib/server/public-checkout';
 
 export const metadata: Metadata = { title: 'Pay', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
@@ -19,6 +24,8 @@ export default async function PublicLinkPage({ params }: { params: Promise<{ slu
   const state = linkState(link, deps.clock.now());
   const amount = decimalToBigInt(link.amountUnits);
   const config = state === 'ACTIVE' ? await checkoutConfig(deps) : null;
+  const merchantAddress =
+    state === 'ACTIVE' ? await merchantAddressFor(deps, link.organizationId) : null;
 
   return (
     <CheckoutFrame organizationName={org.name} logoUrl={org.logoUrl}>
@@ -41,7 +48,7 @@ export default async function PublicLinkPage({ params }: { params: Promise<{ slu
         config ? (
           <CheckoutPay
             target={{ kind: 'link', slug }}
-            quote={{ ...config, amountUnits: amount.toString() }}
+            quote={{ ...config, amountUnits: amount.toString(), merchantAddress }}
             organizationName={org.name}
             reusable={!link.singleUse}
           />

@@ -8,6 +8,7 @@ import {
   MAX_PRICE_IMPACT_BPS,
   planPayWithQie,
   priceImpactBps,
+  QIE_GAS_RESERVE_WEI,
 } from './pay-with-qie';
 import type { PayWithQieInput } from './pay-with-qie';
 import { parseQuote, parseSwapBuild, QiedexError } from './qiedex';
@@ -368,6 +369,67 @@ describe('every field of the transaction QIEDEX builds is re-checked', () => {
         tweak((s) => {
           s.requiresConfirmation = true;
           s.warnings = [{ code: 'ROUTER_MISMATCH', severity: 'danger', message: 'x' }];
+        }),
+      ),
+    );
+  });
+
+  // What the live QIEDEX returned for a wallet holding less QIE than the swap needs (captured 26 Nov 2026 for 0.10 QUSDC).
+  const LIVE_INSUFFICIENT = {
+    code: 'INSUFFICIENT_BALANCE',
+    severity: 'danger',
+    message:
+      'Sender balance 49968173750000000 is below the required 639327677757851889 (raw units).',
+  };
+  const LIVE_GAS_INFO = {
+    code: 'KEEP_GAS_RESERVE',
+    severity: 'info',
+    message:
+      'Leave native QIE for gas in addition to the swap value. balance.sufficient only checks the swap amount, not gas.',
+  };
+
+  it('QIEDEX saying the SENDER has too little QIE (INSUFFICIENT_BALANCE) is not a bad swap: the quote is still offered, with what the wallet needs', async () => {
+    const swap = tweak((s) => {
+      s.requiresConfirmation = true;
+      s.warnings = [LIVE_GAS_INFO, LIVE_INSUFFICIENT];
+      s.balance = {
+        token: '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+        balance: '49968173750000000',
+        sufficient: false,
+      };
+    });
+    const plan = await planPayWithQie(dex({ swap }), input());
+    expect(plan.available).toBe(true);
+    if (!plan.available) return;
+    // the wallet must hold the maximum plus the fee reserve: the page compares this with the wallet's own balance
+    expect(BigInt(plan.qieNeededWei)).toBe(BigInt(plan.maxAmountInWei) + QIE_GAS_RESERVE_WEI);
+    expect(plan.tx.to).toBe(ROUTER.toLowerCase());
+  });
+
+  it('a normal answer needs the maximum plus the fee reserve', async () => {
+    const plan = await planPayWithQie(dex(), input());
+    expect(plan.available && plan.qieNeededWei).toBe(
+      (31_996_372_103_518_276_412n + QIE_GAS_RESERVE_WEI).toString(),
+    );
+  });
+
+  it('INSUFFICIENT_BALANCE does not excuse any OTHER danger warning, or a confirmation request with no stated reason', async () => {
+    await expectRefused(
+      refused(
+        tweak((s) => {
+          s.requiresConfirmation = true;
+          s.warnings = [
+            LIVE_INSUFFICIENT,
+            { code: 'ROUTER_MISMATCH', severity: 'danger', message: 'x' },
+          ];
+        }),
+      ),
+    );
+    await expectRefused(
+      refused(
+        tweak((s) => {
+          s.requiresConfirmation = true;
+          s.warnings = [LIVE_GAS_INFO];
         }),
       ),
     );

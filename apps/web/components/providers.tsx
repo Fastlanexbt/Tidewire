@@ -1,15 +1,19 @@
 'use client';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { WagmiProvider } from 'wagmi';
+import { bridgeWindowQie } from '@/lib/wallet/qie-provider-bridge';
+import type { BridgeWindow } from '@/lib/wallet/qie-provider-bridge';
 import { createWagmiConfig } from '@/lib/wallet/wagmi-config';
 
 /** Client-side providers: wagmi (wallet connection) and react-query (which wagmi uses for its state). */
 export function Providers({ children }: { children: ReactNode }) {
   const [config] = useState(createWagmiConfig);
   const [queryClient] = useState(() => new QueryClient());
+  // QIE Wallet exposes `window.qie`: make sure it is found (and listed first) even when it does not announce itself.
+  useEffect(() => bridgeWindowQie(window as unknown as BridgeWindow), []);
   return (
     <WagmiProvider config={config}>
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>

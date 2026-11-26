@@ -46,6 +46,15 @@ async function loadOrg(db: DbClient, organizationId: string) {
   return { org, wallet };
 }
 
+/** The address the merchant's payments go to (public: it is in every payment's transaction). Null when there is none. */
+export async function receivingWalletAddress(
+  db: DbClient,
+  organizationId: string,
+): Promise<string | null> {
+  const { wallet } = await loadOrg(db, organizationId);
+  return wallet?.address ?? null;
+}
+
 // ── the invoice and the link, as a payer sees them ─────────────────────────────────────────────────
 
 export async function findPublicInvoice(db: DbClient, publicId: string) {

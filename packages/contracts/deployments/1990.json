@@ -1,0 +1,27 @@
+{
+  "chainId": 1990,
+  "network": "qieMainnet",
+  "router": "0x30043743De382d54f03eA36236305ca06240F52d",
+  "token": {
+    "address": "0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5",
+    "symbol": "QUSDC",
+    "decimals": 6,
+    "isMock": false
+  },
+  "deployBlock": 12188993,
+  "txHash": "0xdf7a477ec345f77f90cbf41e136d2e29d8a303834659b2951d1232d1fa79e800",
+  "deployer": "0x5d24C167B5bfd1CEa5ca18f4D74676B848d1237E",
+  "owner": "0xeA179e4957c7eF41CEEb4E1E3430be7908021Ec6",
+  "ownershipPending": true,
+  "feeRecipient": "0x3dD1B43912778975d0EEF2c2a0a901f4C8F3cD0a",
+  "collectionFeeBps": 50,
+  "payoutFeeBps": 0,
+  "constructorArgs": [
+    "0x5d24C167B5bfd1CEa5ca18f4D74676B848d1237E",
+    "0x3dD1B43912778975d0EEF2c2a0a901f4C8F3cD0a",
+    50,
+    0
+  ],
+  "commit": "4ac5e8563de46f93d17dc460d3d65a715218af73",
+  "dirty": false
+}

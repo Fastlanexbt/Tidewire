@@ -51,7 +51,7 @@ If a spec is ambiguous or two specs conflict: **stop and ask**, quoting both pas
 6. All status changes go through `payments/state-machine.ts`. No direct `status:` updates anywhere else (grep check in CI).
 
 ### Security
-7. No private keys, mnemonics or signing secrets in code, `.env` files committed to git, the DB, or `NEXT_PUBLIC_*` vars. The deployer key exists only in the founder's shell when running deploy scripts. **One documented exception (approved by the founder):** the worker-only **gas-drip key** (`GAS_DRIP_PRIVATE_KEY`). It holds **only QIE for network fees, never user funds or QUSDC**; it exists only in the worker's runtime secret store (never the web app, never `NEXT_PUBLIC_*`, never committed); the per-drip amount and a hard daily cap are constants in code (not config); it is topped up manually. See SECURITY_AND_COMPLIANCE.md §2 (T14) and SYSTEM_ARCHITECTURE.md ADR-005.
+7. No private keys, mnemonics or signing secrets in code, `.env` files committed to git, the DB, or `NEXT_PUBLIC_*` vars. The deployer key exists only in the founder's shell or in a git-ignored file (for example `.env.deploy`) when deploy scripts run. **Mainnet scripts (founder decision, 26 Nov 2026):** Claude Code may run them ONLY when the founder explicitly asks for that run in the same message, with keys loaded into the script's process environment from a git-ignored file that Claude Code never reads, opens, greps or prints (not the key, not any other value in it; addresses it prints are masked to their last 4 characters unless they are the deployed contract itself). Confirm the file is git-ignored first; clear the variables afterwards; never commit or push. Approval for one run does not carry over to the next message. **One documented exception (approved by the founder):** the worker-only **gas-drip key** (`GAS_DRIP_PRIVATE_KEY`). It holds **only QIE for network fees, never user funds or QUSDC**; it exists only in the worker's runtime secret store (never the web app, never `NEXT_PUBLIC_*`, never committed); the per-drip amount and a hard daily cap are constants in code (not config); it is topped up manually. See SECURITY_AND_COMPLIANCE.md §2 (T14) and SYSTEM_ARCHITECTURE.md ADR-005.
 8. Every route handler: zod-parse input → authenticate → `authz.assert` → service. Every tenant query uses `forOrg(orgId)`.
 9. Every POST that creates money objects requires `Idempotency-Key`.
 10. Never log secrets, session tokens, signatures, or full request bodies of auth routes.
@@ -139,7 +139,7 @@ pnpm contracts:test          # hardhat tests (77)
 pnpm contracts:coverage      # solidity-coverage; fails unless TidewireRouter.sol is 100% lines + branches
 pnpm contracts:deploy:local  # deploy MockUSDC + router to the running local node, write addresses.ts
 pnpm contracts:export-abi    # artifacts → packages/chain/src/abi.ts (CI checks it is up to date)
-# Mainnet (the founder runs these in their own shell; never Claude Code):
+# Mainnet (the founder runs these in their own shell, or asks Claude Code to in that same message; see rule 7 for how keys are loaded):
 #   pnpm --filter @tidewire/contracts run deploy:mainnet | verify:router | feasibility:mainnet
 #   pnpm --filter @tidewire/contracts exec hardhat verify-token <address> --network qieMainnet   (read-only)
 pnpm typecheck && pnpm lint

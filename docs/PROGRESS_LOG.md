@@ -636,3 +636,82 @@ Implemented by Claude Code; **not yet reviewed or committed**. No mainnet transa
 - Nothing is committed or pushed.
 
 **Suggested commit message:** `feat(m8b): Pay with QIE (QIEDEX exact-output swap then pay), bulk batch settlement, network-fee source order`
+
+## Founder budget decision: about 3 QIE in total — 26 Nov 2026
+
+- The mainnet feasibility **write test is skipped**. The deploy script's minimum deployer balance was already **0.05 QIE** (`deploy-router.ts`); the only other minimum, the write test's 0.5 QIE in `packages/contracts/scripts/feasibility.ts`, is lowered to 0.05 QIE (the unchanged reference copies in `tools/qie-probe/` and `reference-scripts/` are outside the workspace and still say 0.5). `docs/QIE_FEASIBILITY.md` marks the write test as skipped.
+- The live check is planned in `docs/MAINNET_LIVE_TEST.md`: a **$0.10 invoice paid in QUSDC** and a **$0.05 Pay with QIE link** (live QIEDEX quote at the time: 0.3165 QIE expected, 0.3196 at most, 0.0011% impact). Estimated total about 0.35 QIE. Nothing was sent to mainnet by Claude Code.
+
+## Live mainnet test: fixes found while preparing Test A — 26 Nov 2026
+
+### Wallet list: QIE Wallet must always be first
+- On `/login` only "Continue with Rabby Wallet" appeared. The app discovered wallets only through EIP-6963; `window.qie` (QIE Wallet's dedicated provider, per QIE_ECOSYSTEM.md §2) was never read. `lib/wallet/qie-provider-bridge.ts` now re-announces `window.qie` as `me.qiewallet` when the wallet has it but did not announce itself (also when injected late); the real announcement wins, so there is no duplicate, and the existing ranking puts QIE Wallet first. Verified in a real browser with test providers (`scripts/check-wallet-order.mjs`) and 7 unit tests; not verified with the real QIE Wallet extension.
+
+### Onboarding "Continue" could spin forever
+- The server finished (`POST /api/v1/me/onboarding` 200; the account was onboarded), but the button used `router.push` + `router.refresh()`, never cleared its spinner on success and had no deadline; each request here takes 3 to 12 s against the hosted Neon database. `lib/onboarding/finish-step.ts`: a 45 s request deadline, a full-page navigation on success, a 40 s watchdog; every outcome is a redirect or a visible message (5 unit tests; browser-checked for success and for a server error).
+- My reproduction ran a second dev server in the same folder, which shared the `.next` cache with the mainnet one; I stopped everything, deleted `.next` and restarted. Lesson: one dev server per `apps/web` folder.
+
+### "Pay with QIE" refused a swap with "QIEDEX raised a danger warning"
+- **Cause (read-only probe of the live QIEDEX `/swap`):** for the merchant wallet (0.0500 QIE) asking for 0.10 QUSDC (swap cost about 0.633 QIE) QIEDEX returned HTTP 200 and a normal quote plus warning `INSUFFICIENT_BALANCE` (danger, `requiresConfirmation: true`, `balance.sufficient: false`). It is not caused by tiny amounts (0.01 behaves the same for that wallet) and not by the payer being the merchant (the payer wallet, 0.65 QIE, gets no danger warning for 0.10 or 0.04). Our validation treated every `danger` warning as fatal, so the checkout's own "not enough QIE" card never showed.
+- **Fix:** `INSUFFICIENT_BALANCE` no longer refuses the quote (any other danger warning, or `requiresConfirmation` for another reason, still does). The plan carries `qieNeededWei` = maximum + 0.005 QIE fee reserve; the page compares it with the wallet's own balance and says how much the wallet holds. Live check through the running mainnet app: the merchant wallet now gets a quote needing 0.6443 QIE; the payer's 0.04 swap needs 0.2607 QIE of its 0.65.
+- **Why the earlier acceptance run missed it:** `scripts/mock-qiedex.mjs` never emitted that warning. It now reproduces the real shape (info `KEEP_GAS_RESERVE`; danger `INSUFFICIENT_BALANCE` with `requiresConfirmation` and `balance` when the sender holds less QIE than the maximum), and the acceptance script checks that it is shown as "not enough QIE", never as a rejected swap.
+
+### The merchant's own wallet cannot pay
+- The checkout refuses a payment from the merchant's receiving wallet: Pay is disabled, no Pay with QIE offer, message "This wallet is the one that receives this payment, so it cannot pay itself. In your wallet, switch to a different account and connect again." The pages pass the receiving address (public) to the checkout; the signing step re-checks against the server's intent before anything is approved. `packages/core/src/checkout/self-pay.ts` (4 tests); local acceptance case 5 with axe 0 violations.
+
+### Results
+- `node scripts/acceptance-m8b.mjs` (local chain, mock QIEDEX, worker running): ACCEPTANCE PASSED, no console errors, now including the own-wallet case and the insufficient-QIE case with the real warning shape.
+- Focused tests: core checkout + dex 3 files / 33 tests; web checkout, scope and badge tests 4 files / 20 tests; `typecheck` 8/8, `lint`, `format:check` clean. The full `pnpm test` was not re-run after these last edits (interrupted); the full web suite last ran green (25 files, 248 tests) before the Pay-with-QIE and own-wallet changes.
+
+## Live test on QIE Mainnet: router deployed, Test A and Test B passed (26 Nov 2026)
+
+Everything below was checked read-only on chain and in the production database (`tidewire_prod`) after the founder signed each transaction in Rabby. Explorer: https://mainnet.qie.digital
+
+### The router
+| | |
+|---|---|
+| TidewireRouter | `0x30043743De382d54f03eA36236305ca06240F52d`, deployed in block 12188993, source **verified** on the explorer (https://mainnet.qie.digital/address/0x30043743De382d54f03eA36236305ca06240F52d#code) |
+| Settlement token | QUSDC `0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5` (6 decimals), allowlisted |
+| Fees | collection 50 bps, payout 0 bps |
+| Owner | a wallet different from the deployer; two-step transfer completed (`owner()` read back on chain) |
+| Source commit | `4ac5e8563de46f93d17dc460d3d65a715218af73` |
+
+### Transactions
+| Step | Transaction |
+|---|---|
+| Deploy router | [`0xdf7a477e…79e800`](https://mainnet.qie.digital/tx/0xdf7a477ec345f77f90cbf41e136d2e29d8a303834659b2951d1232d1fa79e800) |
+| Allowlist QUSDC | [`0xb1c96cb3…f58457`](https://mainnet.qie.digital/tx/0xb1c96cb3fa4a780953405eeb6c21d06cc403c26ab900db0b50eb91f182f58457) |
+| Start ownership transfer | [`0xd7d962ae…bc09e7`](https://mainnet.qie.digital/tx/0xd7d962aef351282ee51c44b8c7b871b5db701180d2b6bca5d949c952f1bc09e7) |
+| Accept ownership (owner wallet) | [`0xb3078710…a55e8`](https://mainnet.qie.digital/tx/0xb3078710df40c155b1f82df4d8a109a9074962c14d428aa5102c6ccfbf7a55e8) |
+| **Test A** approve exactly 0.10 QUSDC | [`0x56f88b58…f142cf3`](https://mainnet.qie.digital/tx/0x56f88b580b0831e316deb1e29c0ef959fea47f62e0c9c978607bdb8f7f142cf3) |
+| **Test A** `pay()` 0.10 | [`0x84b8be77…45bf53e9`](https://mainnet.qie.digital/tx/0x84b8be774c00c68116977fc808a7f26866d4c92c26ea336eb4da23e045bf53e9) |
+| **Test B** swap on QIEDEX (`swapETHForExactTokens`) | [`0x7cc32d70…fa28431`](https://mainnet.qie.digital/tx/0x7cc32d7092a0eb452722f40bf2f570cd4c5e444802f054d07d7280681fa28431) |
+| **Test B** approve exactly 0.05 QUSDC | [`0x1078df58…51ea5c`](https://mainnet.qie.digital/tx/0x1078df58958e01a689ae8fe3a4d1a6f78e73d09c74c0fa8722db16551d51ea5c) |
+| **Test B** `pay()` 0.05 | [`0xbb4f45e9…b54eec5a`](https://mainnet.qie.digital/tx/0xbb4f45e96938b49431302ab8f5df7c2cd35ad9c240f62e26f2566c83b54eec5a) |
+
+### Test A: $0.10 invoice paid in QUSDC (INV-0001): PASSED
+- Payment **COMPLETED**, invoice **PAID** (paid 0.10 QUSDC); one `PaymentSettled` event stored and processed, one ledger transaction; settled at 20:34:13Z, completed by the indexer at 20:34:42Z (3 confirmations); the transaction had 22 confirmations when checked.
+- On chain: merchant **+0.099500 QUSDC**, treasury **+0.000500 QUSDC** (floor of 0.10 × 50 bps), router balance 0, the payer's allowance to the router 0.
+- Network fees: approve 0.000053 QIE, `pay()` 0.000135 QIE (119,960 gas).
+- Receipt page shows "Verified on QIE", the amounts, the Transaction ID and an explorer link.
+
+### Test B: $0.05 single-use link paid with "Pay with QIE": PASSED
+- The payer held 0.01 QUSDC (0.01 more than planned), so the shortfall was **0.04** and Pay with QIE swapped **exactly 0.04 QUSDC**. The swap transaction sent the quote's maximum, 0.255728 QIE; the router refunded the unspent part, so the swap cost **0.253196 QIE** (the quote was 0.2532). Price impact about 0%.
+- Then the normal flow: approve exactly 0.05, `pay()`. Payment **COMPLETED**, link **PAID** (single use), completed at 20:46:57Z.
+- On chain: merchant **+0.049750 QUSDC**, treasury **+0.000250 QUSDC**; the payer ended with 0 QUSDC, the router holds 0, allowance 0.
+- Network fees: swap 0.000124, approve 0.000053, `pay()` 0.000091 QIE (80,936 gas).
+- Totals after both tests: merchant 0.149250 QUSDC, treasury 0.000750 QUSDC.
+
+### Spend
+- Deployer: 0.11 QIE before the deploy, 0.108488 after deploy, allowlist and ownership transfer (about 0.0015 QIE). Payer: 0.65 QIE to 0.396348 QIE: swap 0.253196 plus network fees 0.000456 in five transactions.
+
+### Found and fixed during the live test (see PROGRESS_LOG.md)
+QIE Wallet not listed first when it only exposes `window.qie`; the onboarding Continue spinner; "Pay with QIE" refusing a quote because QIEDEX flagged the sender's low QIE balance (`INSUFFICIENT_BALANCE`); a merchant paying from its own receiving wallet (now blocked with a clear message).
+
+### Not covered
+Batches and payouts on mainnet; a swap above 3% price impact on mainnet; the real QIE Wallet extension (the payer used Rabby); the fee-estimate display (needs the oracle to be fresh).
+
+### Test status after the live test (26 Nov 2026), stated plainly
+- **First full `pnpm test` after the mainnet deploy: 77 files passed, 1 failed; 967 tests passed, 1 failed.** The one failure was `packages/chain/src/deployments.test.ts`, which used chain 1990 as its example of "no deployment"; 1990 now has the router. Fixed (the test uses a never-deployed chain, and a new test pins mainnet to the deployed router and the canonical QUSDC); the chain package alone now passes (6 files, 22 tests, no database needed).
+- **Three later full runs did NOT come back green, and I am not claiming they did.** They hit the hosted Neon test database while it was degraded: `P1001 can't reach database server` at startup (twice), a 4 s connection setup, 300 to 500 ms round trips (about 200 ms earlier the same day), and the runs grew from 402 s to 815 s to 1,191 s. The last run: 15 files failed, 53 tests failed, 56 skipped. All 37 timeouts and all 4 assertion errors in it are database symptoms ("Unable to start a transaction in the given time", HTTP 500 from timed-out queries); none is a logic failure, and the same tests passed in the first run with the same code. Stopping the mainnet stack did not help, so it was not contention from my side.
+- **Still to do when the database is healthy:** one clean full `pnpm test` (about 7 minutes). If it keeps failing, check the Neon console (compute quota or suspension, project region).

@@ -7,7 +7,13 @@ import { Unavailable } from '@/components/checkout/unavailable';
 import { InvoicePaper } from '@/components/commerce/invoice-paper';
 import { toPaper } from '@/lib/api/commerce-views';
 import { formatDateUtc } from '@/lib/format';
-import { checkoutConfig, isMemberOf, orNotFound, publicPage } from '@/lib/server/public-checkout';
+import {
+  checkoutConfig,
+  isMemberOf,
+  merchantAddressFor,
+  orNotFound,
+  publicPage,
+} from '@/lib/server/public-checkout';
 
 export const metadata: Metadata = { title: 'Pay invoice', robots: { index: false, follow: false } };
 export const dynamic = 'force-dynamic';
@@ -34,6 +40,7 @@ export default async function PublicInvoicePage({
   const paper = toPaper(invoice, org.name, now);
   const due = decimalToBigInt(invoice.totalUnits) - decimalToBigInt(invoice.paidUnits);
   const config = await checkoutConfig(deps);
+  const merchantAddress = await merchantAddressFor(deps, invoice.organizationId);
   const paidPayment =
     invoice.status === 'PAID'
       ? await deps.db.payment.findFirst({
@@ -69,7 +76,7 @@ export default async function PublicInvoicePage({
           ) : (
             <CheckoutPay
               target={{ kind: 'invoice', publicId }}
-              quote={{ ...config, amountUnits: due.toString() }}
+              quote={{ ...config, amountUnits: due.toString(), merchantAddress }}
               organizationName={org.name}
             />
           )}

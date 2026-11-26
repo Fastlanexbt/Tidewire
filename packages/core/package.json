@@ -6,6 +6,7 @@
   "description": "Domain logic: money, payments, ledger, invoices. No React or Next imports (enforced by ESLint).",
   "exports": {
     ".": "./src/index.ts",
+    "./checkout": "./src/checkout/self-pay.ts",
     "./identity": "./src/identity/index.ts",
     "./invoices": "./src/invoices/browser.ts",
     "./money": "./src/money/index.ts",

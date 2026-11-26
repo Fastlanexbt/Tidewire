@@ -324,7 +324,7 @@ const MAINNET_PAYOUT = 100_000n; // 0.10 QUSDC
 const MAINNET_BATCH_LINE = 1n; // 0.000001 QUSDC per line
 const MAINNET_BATCH_SIZES = [10, 50, 200];
 const MAINNET_SPEND_CAP = 1_000_000n; // 1.00 QUSDC: abort if the plan exceeds this
-const MIN_QIE_BALANCE = 500_000_000_000_000_000n; // 0.5 QIE
+const MIN_QIE_BALANCE = 50_000_000_000_000_000n; // 0.05 QIE (founder budget decision, 26 Nov 2026; this test is skipped anyway)
 const MIN_QUSDC_BALANCE = 1_000_000n; // 1.00 QUSDC
 const COLLECTION_FEE_BPS = 50;
 const PAYOUT_FEE_BPS = 0;
@@ -386,7 +386,7 @@ Deployer balances:         ${formatEther(qieBal)} QIE, ${fmt(qusdcBal)}
     return;
   }
   if (qieBal < MIN_QIE_BALANCE) {
-    record("W*", "Mainnet QIE balance", "FAIL", `aborted: deployer has ${formatEther(qieBal)} QIE, needs ≥ 0.5 QIE`);
+    record("W*", "Mainnet QIE balance", "FAIL", `aborted: deployer has ${formatEther(qieBal)} QIE, needs ≥ 0.05 QIE`);
     return;
   }
   if (qusdcBal < MIN_QUSDC_BALANCE) {

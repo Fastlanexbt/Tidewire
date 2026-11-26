@@ -407,7 +407,32 @@ check(
     .getAttribute('href')) === 'https://dex.qie.digital',
   'it points to QIEDEX to get QIE or QUSDC',
 );
+check(
+  /This wallet holds [\d.,]+ QIE/.test(await slotText(poorPhone)),
+  'it says how much QIE the wallet holds and how much the swap can use',
+);
+check(
+  !/swap Tidewire does not accept|danger warning/.test(await bodyText(poorPhone)),
+  'QIEDEX flagging the sender balance (INSUFFICIENT_BALANCE, danger) is NOT shown as a rejected swap',
+);
 await shot(poorPhone, '6-not-enough-qie-390.png', true);
+
+// ── 5. the merchant's own receiving wallet ─────────────────────────────────────────────────────────
+step('5. The merchant cannot pay from their own receiving wallet');
+const selfPhone = await newPage(MERCHANT, { width: 390, height: 844 }, 'merchant-self');
+const paySelf = await connect(selfPhone, linkC, '10.00');
+await selfPhone.getByTestId('own-wallet-block').waitFor({ timeout: 60000 });
+const selfText = await bodyText(selfPhone);
+check(
+  /This wallet is the one that receives this payment, so it cannot pay itself/.test(selfText),
+  'a clear message says this wallet receives the payment and cannot pay itself',
+);
+check(/switch to a different account/.test(selfText), 'it says what to do');
+check(await paySelf.isDisabled(), 'the Pay button is disabled');
+check((await slotText(selfPhone)) === '', 'no Pay with QIE offer either');
+check((await selfPhone.getByTestId('pay-with-qie-swap').count()) === 0, 'there is no swap button');
+await axeScan(selfPhone, 'the checkout with the own-wallet message');
+await shot(selfPhone, '7-own-wallet-390.png', true);
 
 console.log('\nconsole errors:', consoleErrors.length ? consoleErrors : 'none');
 if (consoleErrors.length) process.exitCode = 1;

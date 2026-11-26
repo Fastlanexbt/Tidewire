@@ -4,6 +4,11 @@
 import type { Deployments } from './deployments';
 
 export const addresses = {
+  1990: {
+    router: '0x30043743De382d54f03eA36236305ca06240F52d',
+    token: { symbol: 'QUSDC', address: '0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5', decimals: 6 },
+    deployBlock: 12188993,
+  },
   31337: {
     router: '0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512',
     token: { symbol: 'mQUSDC', address: '0x5FbDB2315678afecb367f032d93F642f64180aa3', decimals: 6 },

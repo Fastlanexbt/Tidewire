@@ -1,4 +1,4 @@
-import { NotFoundError } from '@tidewire/core';
+import { NotFoundError, receivingWalletAddress } from '@tidewire/core';
 import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { getApiDeps, readSession } from '@/lib/api';
@@ -37,6 +37,18 @@ export async function isMemberOf(
     select: { id: true },
   });
   return membership !== null;
+}
+
+/** The merchant's receiving wallet for a checkout page, so the page can refuse a payment from that same wallet. */
+export async function merchantAddressFor(
+  deps: ApiDeps,
+  organizationId: string,
+): Promise<string | null> {
+  try {
+    return await receivingWalletAddress(deps.db, organizationId);
+  } catch {
+    return null; // the page still works; the signing step checks again against the intent
+  }
 }
 
 /** The fee and token the checkout shows before any intent exists (null when the QIE network cannot be reached). */

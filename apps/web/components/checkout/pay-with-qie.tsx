@@ -18,6 +18,8 @@ type Plan =
       amountOutUnits: string;
       amountInWei: string;
       maxAmountInWei: string;
+      /** The QIE the wallet must hold: the maximum plus a reserve for network fees. */
+      qieNeededWei: string;
       priceImpactBps: number;
       totalCostPct: number;
       deadline: number;
@@ -93,7 +95,8 @@ export function PayWithQie({
   if (!plan.available) return <Alert tone="info">{plan.message}</Alert>;
 
   const maxIn = BigInt(plan.maxAmountInWei);
-  const short = qieBalanceWei < maxIn;
+  const needed = BigInt(plan.qieNeededWei);
+  const short = qieBalanceWei < needed;
 
   async function swap() {
     if (!plan?.available || !walletClient || !publicClient) return;
@@ -160,8 +163,9 @@ export function PayWithQie({
       {short ? (
         <Alert tone="warning">
           <p>
-            You do not have enough QIE for this swap (you need up to {qie(maxIn)} QIE plus a little
-            for the network fee).
+            You do not have enough QIE for this swap. This wallet holds {qie(qieBalanceWei)} QIE;
+            the swap can use up to {qie(maxIn)} QIE and you also need a little for the network fees
+            (about {qie(needed)} QIE in all).
           </p>
           <p className="mt-1">
             <a

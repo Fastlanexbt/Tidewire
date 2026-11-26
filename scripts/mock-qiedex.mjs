@@ -164,6 +164,30 @@ async function build(q) {
           },
         ]
       : [];
+  // Like the real QIEDEX when it is told who the sender is (`from`): an info note about gas and, if the sender holds
+  // less QIE than the swap can cost, a DANGER warning INSUFFICIENT_BALANCE with requiresConfirmation (captured live,
+  // 26 Nov 2026). Without this the mock hid a real-world case from the acceptance run.
+  let balance = null;
+  let requiresConfirmation = false;
+  const sender = q.get('from');
+  if (sender) {
+    const held = await publicClient.getBalance({ address: getAddress(sender) });
+    warnings.push({
+      code: 'KEEP_GAS_RESERVE',
+      severity: 'info',
+      message:
+        'Leave native QIE for gas in addition to the swap value. balance.sufficient only checks the swap amount, not gas.',
+    });
+    balance = { token: NATIVE, balance: held.toString(), sufficient: held >= maxIn };
+    if (held < maxIn) {
+      warnings.push({
+        code: 'INSUFFICIENT_BALANCE',
+        severity: 'danger',
+        message: `Sender balance ${held} is below the required ${maxIn} (raw units).`,
+      });
+      requiresConfirmation = true;
+    }
+  }
   return {
     chainId: CHAIN_ID,
     kind: 'swap',
@@ -190,7 +214,8 @@ async function build(q) {
     midPrice: mid,
     sizeGuidance: { maxUsdFor3PctImpact: max3 },
     warnings,
-    requiresConfirmation: false,
+    requiresConfirmation,
+    balance,
     spender: null,
     router: ROUTER.toLowerCase(),
     method: 'swapETHForExactTokens',
@@ -274,7 +299,6 @@ http
             from: url.searchParams.get('from')?.toLowerCase() ?? null,
           },
           approval: null,
-          balance: null,
         });
       }
       send(res, 404, { error: 'not found' });

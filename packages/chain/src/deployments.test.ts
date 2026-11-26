@@ -7,10 +7,19 @@ const DEPLOYMENTS_DIR = path.resolve(import.meta.dirname, '../../contracts/deplo
 
 describe('getDeployment', () => {
   it('throws a helpful error for a chain with no deployment', () => {
-    expect(() => getDeployment(1990)).toThrow(
-      /No TidewireRouter deployment is recorded for chain 1990/,
+    // 1983 is a chain Tidewire never deploys to (QIE Mainnet 1990 has had a deployment since 26 Nov 2026).
+    expect(() => getDeployment(1983)).toThrow(
+      /No TidewireRouter deployment is recorded for chain 1983/,
     );
-    expect(() => getDeployment(1990)).toThrow(/BLOCKCHAIN_ARCHITECTURE/);
+    expect(() => getDeployment(1983)).toThrow(/BLOCKCHAIN_ARCHITECTURE/);
+  });
+
+  it('QIE Mainnet resolves to the deployed router and the canonical QUSDC (docs/QIE_ECOSYSTEM.md §3)', () => {
+    const mainnet = getDeployment(1990);
+    expect(mainnet.router).toMatch(/^0x[0-9a-fA-F]{40}$/);
+    expect(mainnet.token.address).toBe('0x3F43DA82eC9A4f5285F10FaF1F26EcA7319E5DA5');
+    expect(mainnet.token.symbol).toBe('QUSDC');
+    expect(mainnet.token.decimals).toBe(6);
   });
 
   it('points local developers at the right commands', () => {

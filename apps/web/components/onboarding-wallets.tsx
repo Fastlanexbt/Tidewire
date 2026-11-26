@@ -1,9 +1,14 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Button } from '@/components/ui/primitives';
 import { api, errorMessage } from '@/lib/api-client';
+import {
+  FINISH_NAVIGATION_TIMEOUT_MESSAGE,
+  FINISH_NAVIGATION_TIMEOUT_MS,
+  finishOnboardingStep,
+} from '@/lib/onboarding/finish-step';
 import { WalletConnectButton } from '@/components/wallet/wallet-connect-button';
 import { linkOwnWallet } from '@/lib/wallet/flows';
 
@@ -29,18 +34,31 @@ export function OnboardingWallets({ wallets }: { wallets: WalletRow[] }) {
   const [finishing, setFinishing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  /** Records that the wallet step is finished (also when skipped), then goes to the app. */
+  const slowTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(slowTimer.current), []);
+
+  /**
+   * Records that the wallet step is finished (also when skipped), then goes to the app. It always ends: in a
+   * redirect, or in a visible message with the button usable again (see lib/onboarding/finish-step.ts).
+   */
   async function finish() {
     setFinishing(true);
     setError(null);
-    try {
-      await api.post('/api/v1/me/onboarding', {});
-      router.push('/continue');
-      router.refresh();
-    } catch (e) {
-      setError(errorMessage(e));
-      setFinishing(false);
+    const result = await finishOnboardingStep({
+      post: () => api.post('/api/v1/me/onboarding', {}),
+      navigate: () => window.location.assign('/continue'),
+      describeError: errorMessage,
+    });
+    if (result.ok) {
+      // The page is on its way out. If the next one never arrives, do not leave a spinner running forever.
+      slowTimer.current = setTimeout(() => {
+        setError(FINISH_NAVIGATION_TIMEOUT_MESSAGE);
+        setFinishing(false);
+      }, FINISH_NAVIGATION_TIMEOUT_MS);
+      return;
     }
+    setError(result.message);
+    setFinishing(false);
   }
 
   return (

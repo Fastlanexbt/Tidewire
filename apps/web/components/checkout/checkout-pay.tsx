@@ -1,5 +1,6 @@
 'use client';
 
+import { OWN_WALLET_MESSAGE, payerIsMerchant } from '@tidewire/core/checkout';
 import { formatAmount } from '@tidewire/core/money';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useAccount, useDisconnect, usePublicClient, useWalletClient } from 'wagmi';
@@ -27,6 +28,8 @@ export interface CheckoutQuote {
   amountUnits: string;
   feeBps: number;
   token: { address: string; symbol: string };
+  /** The merchant's receiving wallet (public). The same wallet cannot pay it; null when unknown (the signing step checks again). */
+  merchantAddress?: string | null;
 }
 
 const POLL_MS = 3000;
@@ -118,7 +121,10 @@ export function CheckoutPay({
     ready ? address : undefined,
     quote.token.address,
   );
-  const shortfall = balances && balances.qusdc < amount ? amount - balances.qusdc : 0n;
+  // The merchant's own receiving wallet cannot pay itself: say so, and offer neither Pay nor a swap.
+  const payingSelf = ready && payerIsMerchant(address, quote.merchantAddress);
+  const shortfall =
+    !payingSelf && balances && balances.qusdc < amount ? amount - balances.qusdc : 0n;
 
   // Live status every 3 s until the indexer completes the payment (or it ends badly).
   const done = live?.status === 'COMPLETED' || (live !== null && TERMINAL_BAD.has(live.status));
@@ -149,7 +155,18 @@ export function CheckoutPay({
     setRunning('checking');
     const box: { record: Sent | null } = { record: null };
     try {
+      if (payerIsMerchant(address, quote.merchantAddress)) {
+        setFailure({ kind: 'unknown', message: OWN_WALLET_MESSAGE });
+        setRunning(null);
+        return;
+      }
       const intent = await api.post<IntentView>(intentPath(target), {}, { idempotent: true });
+      // The server's own merchant address is the authority: stop before anything is approved or signed.
+      if (payerIsMerchant(address, intent.merchant)) {
+        setFailure({ kind: 'unknown', message: OWN_WALLET_MESSAGE });
+        setRunning(null);
+        return;
+      }
       if (intent.chainId !== quote.chainId || BigInt(intent.amount.units) !== amount) {
         setFailure({
           kind: 'unknown',
@@ -302,10 +319,17 @@ export function CheckoutPay({
             </div>
           ) : (
             <div className="space-y-3">
+              {payingSelf ? (
+                <div data-testid="own-wallet-block">
+                  <Alert tone="warning">{OWN_WALLET_MESSAGE}</Alert>
+                </div>
+              ) : null}
               <Button
                 size="lg"
                 busy={running !== null}
-                disabled={!walletClient || failure?.txHash !== undefined || shortfall > 0n}
+                disabled={
+                  !walletClient || failure?.txHash !== undefined || shortfall > 0n || payingSelf
+                }
                 onClick={() => void pay()}
               >
                 {failure?.kind === 'rejected' ? 'Try again' : `Pay ${formatAmount(amount)} USD`}
