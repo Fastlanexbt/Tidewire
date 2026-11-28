@@ -134,6 +134,3 @@ Tidewire is non-custodial software, not a bank. The built-in wallet, Global acco
 
 Full specification in [`docs/`](docs/): product requirements, account types, QIE ecosystem integration, system architecture, database schema, API, payment engine, blockchain architecture, design system, security, roadmap and feasibility reports.
 
-## Credits
-
-Built by Godwin ([@Shanks-btc](https://github.com/Shanks-btc)) for QIE Hackathon 3.0, with AI-assisted development (Claude Code). Uses OpenZeppelin Contracts, Next.js, viem, Prisma and Hardhat.
