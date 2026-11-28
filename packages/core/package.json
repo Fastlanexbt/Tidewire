@@ -11,6 +11,7 @@
     "./invoices": "./src/invoices/browser.ts",
     "./money": "./src/money/index.ts",
     "./oracle": "./src/oracle/index.ts",
+    "./sync": "./src/sync/index.ts",
     "./system": "./src/system/index.ts",
     "./testing": "./src/testing.ts"
   },

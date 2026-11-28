@@ -24,7 +24,7 @@ export function CheckoutPreview({
     <div
       role="img"
       aria-label="Preview of the page your payer will see"
-      className="space-y-3 rounded-lg border border-border bg-surface-2 p-4"
+      className="space-y-3 rounded-card border border-border bg-surface-2 p-4"
     >
       <p className="text-caption text-text-muted">Payment to {organizationName}</p>
       <div>
@@ -46,7 +46,7 @@ export function CheckoutPreview({
           netUnits={amountUnits}
         />
       ) : null}
-      <div className="flex h-10 items-center justify-center rounded-md bg-brand-600 text-body font-medium text-text-inverse opacity-60">
+      <div className="flex h-10 items-center justify-center rounded-button bg-brand-600 text-body font-semibold text-text-inverse opacity-60">
         Connect a wallet to pay
       </div>
     </div>

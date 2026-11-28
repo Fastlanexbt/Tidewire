@@ -35,6 +35,20 @@ export async function writeIndexerHealth(db: DbClient, input: IndexerHealthInput
   });
 }
 
+/**
+ * Notes a failed sync on the existing health row WITHOUT touching its numbers (the cursor and head of the last good tick
+ * stay as they were). Does nothing when no tick has ever succeeded: there is no row to annotate.
+ */
+export async function recordIndexerError(
+  db: DbClient,
+  input: { chainId: number; now: Date; error: string },
+): Promise<void> {
+  await db.indexerHealth.updateMany({
+    where: { id: String(input.chainId) },
+    data: { lastError: input.error.slice(0, 300), lastErrorAt: input.now },
+  });
+}
+
 export interface IndexerHealthView {
   chainId: number;
   /** Strings, because block numbers are bigints and JSON has none. */

@@ -1,6 +1,8 @@
 import { findPublicInvoice, markInvoiceViewed } from '@tidewire/core';
 import { decimalToBigInt } from '@tidewire/db';
 import type { Metadata } from 'next';
+import { StatusBadge } from '@/components/app/status-badge';
+import type { InvoiceStatus } from '@/components/app/status-badge';
 import { CheckoutFrame } from '@/components/checkout/checkout-frame';
 import { CheckoutPay } from '@/components/checkout/checkout-pay';
 import { Unavailable } from '@/components/checkout/unavailable';
@@ -53,11 +55,16 @@ export default async function PublicInvoicePage({
   return (
     <CheckoutFrame organizationName={org.name} logoUrl={org.logoUrl} wide>
       <section aria-labelledby="amount-due" className="space-y-1">
-        <p className="text-caption text-text-muted">
-          Invoice {invoice.number} · due {formatDateUtc(invoice.dueDate)}
-          {paper.status === 'OVERDUE' ? ' · overdue' : ''}
+        <p className="t-eyebrow flex flex-wrap items-center gap-x-3 gap-y-2 text-text-muted">
+          <span>
+            Invoice {invoice.number} · due {formatDateUtc(invoice.dueDate)}
+          </span>
+          <StatusBadge kind="invoice" status={paper.status as InvoiceStatus} />
         </p>
-        <h1 id="amount-due" className="text-h1 font-semibold text-text">
+        <h1
+          id="amount-due"
+          className="text-[clamp(36px,6vw,52px)] font-semibold leading-none tracking-[-0.04em] text-text"
+        >
           <span className="t-amount">{paper.amountDue.display}</span> USD
         </h1>
       </section>

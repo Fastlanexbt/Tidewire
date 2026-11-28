@@ -94,7 +94,7 @@ export function LinkCreateDialog({
         }
       >
         <div className="space-y-4">
-          <p className="flex items-center gap-1 break-all rounded-md border border-border bg-surface-2 p-3 text-body">
+          <p className="flex items-center gap-1 break-all rounded-input border border-border bg-surface-2 p-3 text-body">
             <span>{created.url}</span>
             <CopyButton value={created.url} label="payment link" />
           </p>

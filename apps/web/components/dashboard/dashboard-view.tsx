@@ -1,4 +1,7 @@
 import Link from 'next/link';
+import { AddressDisplay } from '@/components/app/address-display';
+import { PageHeader } from '@/components/app/page-header';
+import { StatTile } from '@/components/app/stat-tile';
 import { StatusBadge } from '@/components/app/status-badge';
 import type { PaymentStatus } from '@/components/app/status-badge';
 import { ButtonLink } from '@/components/ui/button-link';
@@ -6,7 +9,7 @@ import { Card, CardTitle } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/table';
 import type { DashboardView } from '@/lib/api/dashboard';
-import { formatDateTimeUtc, formatDateUtc, shortAddress } from '@/lib/format';
+import { formatDateTimeUtc, formatDateUtc } from '@/lib/format';
 import { SetupChecklist } from './setup-checklist';
 import { VolumeChart } from './volume-chart';
 
@@ -27,18 +30,7 @@ function Stat({
   unit?: string;
   note?: string;
 }) {
-  return (
-    <div className="rounded-lg border border-border bg-surface p-4 shadow-xs">
-      <dt className="text-caption text-text-muted">{label}</dt>
-      <dd className="t-amount mt-1 text-h2 font-semibold text-text">
-        {value}
-        {unit ? (
-          <span className="ml-1 text-caption font-medium text-text-muted">{unit}</span>
-        ) : null}
-      </dd>
-      {note ? <p className="mt-1 text-caption text-text-muted">{note}</p> : null}
-    </div>
-  );
+  return <StatTile label={label} value={value} unit={unit} helper={note} />;
 }
 
 function Balances({ view }: { view: DashboardView }) {
@@ -69,9 +61,7 @@ function Balances({ view }: { view: DashboardView }) {
               >
                 <span>
                   <span className="font-medium text-text">{w.label}</span>{' '}
-                  <span className="font-mono text-caption text-text-muted" title={w.address}>
-                    {shortAddress(w.address)}
-                  </span>
+                  <AddressDisplay value={w.address} />
                   {w.isReceiving ? (
                     <span className="ml-2 text-caption text-text-muted">Receives payments</span>
                   ) : null}
@@ -135,30 +125,31 @@ export function DashboardPage({
 }) {
   return (
     <div className="space-y-6">
-      <div className="mb-2 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-h1 font-semibold text-text">Overview</h1>
-          <p className="mt-1 text-body text-text-muted">{organizationName}</p>
-        </div>
-        {!view.isNew ? (
-          <nav aria-label="Time range" className="flex gap-2">
-            {RANGES.map((r) => (
-              <Link
-                key={r.id}
-                href={`/app?range=${r.id}`}
-                aria-current={view.range === r.id ? 'true' : undefined}
-                className={`inline-flex h-9 items-center rounded-full border px-4 text-body font-medium ${
-                  view.range === r.id
-                    ? 'border-brand-600 bg-brand-600 text-white'
-                    : 'border-border-strong bg-surface text-text hover:bg-surface-2'
-                }`}
-              >
-                {r.label}
-              </Link>
-            ))}
-          </nav>
-        ) : null}
-      </div>
+      <PageHeader
+        eyebrow="Workspace"
+        title="Overview"
+        description={`Balances and activity for ${organizationName}.`}
+        action={
+          !view.isNew ? (
+            <nav aria-label="Time range" className="flex gap-2">
+              {RANGES.map((r) => (
+                <Link
+                  key={r.id}
+                  href={`/app?range=${r.id}`}
+                  aria-current={view.range === r.id ? 'true' : undefined}
+                  className={`inline-flex h-9 items-center rounded-full border px-4 text-body font-medium ${
+                    view.range === r.id
+                      ? 'border-brand-900 bg-brand-900 text-text-inverse'
+                      : 'border-border-strong bg-surface text-text hover:bg-surface-2'
+                  }`}
+                >
+                  {r.label}
+                </Link>
+              ))}
+            </nav>
+          ) : null
+        }
+      />
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Balances view={view} />
@@ -254,12 +245,12 @@ export function DashboardPage({
                 <TBody>
                   {view.recent.map((p) => (
                     <Tr key={p.id}>
-                      <Td>
+                      <Td label="Date">
                         <span className="whitespace-nowrap text-text-muted">
                           {formatDateTimeUtc(p.createdAt)}
                         </span>
                       </Td>
-                      <Td>
+                      <Td primary>
                         <Link
                           href="/app/payments"
                           className="font-medium text-text hover:underline"
@@ -268,10 +259,10 @@ export function DashboardPage({
                             (p.direction === 'IN' ? 'Incoming payment' : 'Payment')}
                         </Link>
                       </Td>
-                      <Td>
+                      <Td label="Status">
                         <StatusBadge status={p.status as PaymentStatus} />
                       </Td>
-                      <Td numeric>
+                      <Td numeric label="Amount">
                         <span
                           className={
                             p.direction === 'IN'

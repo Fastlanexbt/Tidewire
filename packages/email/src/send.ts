@@ -6,6 +6,8 @@ import { Invitation, invitationSubject } from './templates/invitation';
 import type { InvitationProps } from './templates/invitation';
 import { ResetPassword, resetPasswordSubject } from './templates/reset-password';
 import type { ResetPasswordProps } from './templates/reset-password';
+import { TestEmail, testEmailSubject } from './templates/test-email';
+import type { TestEmailProps } from './templates/test-email';
 import { VerifyEmail, verifyEmailSubject } from './templates/verify-email';
 import type { VerifyEmailProps } from './templates/verify-email';
 import type { EmailMessage, EmailTransport } from './transport';
@@ -35,6 +37,10 @@ export const sendResetPasswordEmail = (
   to: string,
   props: ResetPasswordProps,
 ) => deliver(transport, to, resetPasswordSubject, ResetPassword(props));
+
+/** The deployment check: sent by the admin-only test route to the admin's own address. No token, no link. */
+export const sendTestEmail = (transport: EmailTransport, to: string, props: TestEmailProps) =>
+  deliver(transport, to, testEmailSubject, TestEmail(props));
 
 /** Placeholder until team invitations exist (post-hackathon). */
 export const sendInvitationEmail = (

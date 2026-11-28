@@ -22,7 +22,7 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
       type="button"
       onClick={() => void copy()}
       aria-label={`Copy ${label}`}
-      className="inline-flex size-7 items-center justify-center rounded-md text-text-muted hover:bg-surface-2 hover:text-text"
+      className="inline-flex size-7 items-center justify-center rounded-input text-text-muted hover:bg-surface-2 hover:text-text"
     >
       <svg
         aria-hidden="true"

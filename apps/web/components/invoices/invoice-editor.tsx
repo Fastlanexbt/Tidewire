@@ -140,6 +140,7 @@ export function InvoiceEditor({
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow="Billing"
         title="New invoice"
         description="Add your customer, the line items and a due date."
       />

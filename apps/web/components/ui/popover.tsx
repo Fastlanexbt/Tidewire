@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
@@ -15,6 +16,7 @@ export function Popover({
   children,
   align = 'left',
   triggerClassName = '',
+  sheetOnPhone = false,
 }: {
   /**
    * What the button does ("switch organization"). It is read after the visible text, so the accessible name always
@@ -25,8 +27,13 @@ export function Popover({
   children: ReactNode | ((close: () => void) => ReactNode);
   align?: 'left' | 'right';
   triggerClassName?: string;
+  /** Below 640px, open as a sheet above the bottom tab bar instead of a dropdown under the trigger (the app shell only). */
+  sheetOnPhone?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  // The panel stores the page it was opened on, so going to another page closes it (no effect, no extra state).
+  const pathname = usePathname() ?? '';
+  const [openedOn, setOpenedOn] = useState<string | null>(null);
+  const open = openedOn === pathname;
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const panelId = useId();
@@ -34,11 +41,11 @@ export function Popover({
   useEffect(() => {
     if (!open) return;
     const onPointer = (event: PointerEvent) => {
-      if (root.current && !root.current.contains(event.target as Node)) setOpen(false);
+      if (root.current && !root.current.contains(event.target as Node)) setOpenedOn(null);
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setOpen(false);
+        setOpenedOn(null);
         button.current?.focus();
       }
     };
@@ -50,7 +57,7 @@ export function Popover({
     };
   }, [open]);
 
-  const close = () => setOpen(false);
+  const close = () => setOpenedOn(null);
   return (
     <div ref={root} className="relative">
       <button
@@ -58,8 +65,8 @@ export function Popover({
         type="button"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
-        onClick={() => setOpen((v) => !v)}
-        className={`inline-flex h-10 items-center gap-2 rounded-md px-3 text-body font-medium text-text hover:bg-surface-2 ${triggerClassName}`}
+        onClick={() => setOpenedOn(open ? null : pathname)}
+        className={`inline-flex h-10 items-center gap-2 rounded-full px-3 text-body font-medium text-text hover:bg-surface-2 ${triggerClassName}`}
       >
         {trigger}
         <span className="sr-only">, {label}</span>
@@ -77,8 +84,14 @@ export function Popover({
       {open ? (
         <div
           id={panelId}
-          className={`absolute top-full z-30 mt-2 min-w-64 rounded-lg border border-border bg-surface p-2 shadow-md ${
+          // z-50 keeps it above the page, the tab bar and the banner; the width clamp keeps it on a 320px screen.
+          // With `sheetOnPhone` it becomes a sheet above the bottom tab bar below 640px, so it never covers the page heading.
+          className={`absolute top-full z-50 mt-2 w-max min-w-64 max-w-[calc(100vw-2rem)] rounded-card border border-border bg-surface p-2 shadow-md ${
             align === 'right' ? 'right-0' : 'left-0'
+          } ${
+            sheetOnPhone
+              ? 'max-sm:fixed max-sm:inset-x-4 max-sm:top-auto max-sm:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-sm:mt-0 max-sm:w-auto max-sm:min-w-0 max-sm:max-w-none max-sm:shadow-lg'
+              : ''
           }`}
         >
           {typeof children === 'function' ? children(close) : children}

@@ -217,3 +217,90 @@ describe('client env', () => {
     expect(err.issues.map((i) => i.name)).toContain('NEXT_PUBLIC_CHAIN_ID');
   });
 });
+
+describe('production configuration (fails at start, naming the variable, never printing a value)', () => {
+  const good = {
+    NODE_ENV: 'production',
+    CHAIN_ID: '1990',
+    APP_URL: 'https://app.example.test',
+    DATABASE_URL: 'postgresql://user:pass@db.prod.example.test/tidewire_prod',
+    BETTER_AUTH_SECRET: 'Kq8vZ2mXr4TnB7yLc1WdPf6HsJ9aEu3G0oIiVx5N',
+    DATA_ENCRYPTION_KEY: Buffer.from(
+      Array.from({ length: 32 }, (_, i) => (i * 37 + 11) % 256),
+    ).toString('base64'),
+    EMAIL_TRANSPORT: 'resend',
+    RESEND_API_KEY: 'k',
+    EMAIL_FROM: 'Tidewire <no-reply@app.example.test>',
+    CRON_SECRET: 'cron-secret-'.padEnd(48, 'x7Q'),
+  };
+  const names = (overrides: Record<string, string | undefined>) =>
+    failureOf(() => parseWebServerEnv(fakeDevEnv({ ...good, ...overrides }))).issues.map(
+      (i) => i.name,
+    );
+
+  it('accepts a complete production environment', () => {
+    expect(parseWebServerEnv(fakeDevEnv(good)).CHAIN_ID).toBe(1990);
+  });
+
+  it('refuses the local chain, a localhost or http address, and a local database or RPC', () => {
+    expect(names({ CHAIN_ID: '31337' })).toContain('CHAIN_ID');
+    expect(names({ APP_URL: 'http://localhost:3000' })).toEqual(
+      expect.arrayContaining(['APP_URL']),
+    );
+    expect(names({ APP_URL: 'http://app.example.test' })).toContain('APP_URL');
+    expect(names({ BETTER_AUTH_URL: 'https://localhost:3000' })).toContain('BETTER_AUTH_URL');
+    expect(names({ DATABASE_URL: 'postgresql://u:p@localhost/db' })).toContain('DATABASE_URL');
+    expect(names({ QIE_RPC_URLS: 'http://127.0.0.1:8545' })).toContain('QIE_RPC_URLS');
+  });
+
+  it('refuses a placeholder auth secret or encryption key, and a missing or short CRON_SECRET', () => {
+    expect(names({ BETTER_AUTH_SECRET: 'a'.repeat(40) })).toContain('BETTER_AUTH_SECRET');
+    expect(names({ BETTER_AUTH_SECRET: 'password1234password1234password1234' })).toContain(
+      'BETTER_AUTH_SECRET',
+    );
+    expect(names({ DATA_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64') })).toContain(
+      'DATA_ENCRYPTION_KEY',
+    );
+    expect(names({ CRON_SECRET: undefined })).toContain('CRON_SECRET');
+    expect(names({ CRON_SECRET: 'short' })).toContain('CRON_SECRET');
+  });
+
+  it('requires real email in production', () => {
+    expect(names({ EMAIL_TRANSPORT: 'console' })).toContain('EMAIL_TRANSPORT');
+  });
+
+  it('error text names variables only, never a value', () => {
+    const err = failureOf(() =>
+      parseWebServerEnv(fakeDevEnv({ ...good, BETTER_AUTH_SECRET: 'a'.repeat(40) })),
+    );
+    expect(err.message).not.toContain('a'.repeat(40));
+    expect(err.message).not.toContain(good.DATABASE_URL);
+  });
+
+  it('LOCAL_PRODUCTION_CHECK lets a developer machine run a production build, but never on Vercel', () => {
+    const local = { NODE_ENV: 'production', LOCAL_PRODUCTION_CHECK: 'true' };
+    expect(() => parseWebServerEnv(fakeDevEnv(local))).not.toThrow();
+    expect(
+      failureOf(() => parseWebServerEnv(fakeDevEnv({ ...local, VERCEL: '1' }))).issues.map(
+        (i) => i.name,
+      ),
+    ).toContain('LOCAL_PRODUCTION_CHECK');
+  });
+
+  it('outside production none of this applies (development and tests are unchanged)', () => {
+    expect(() => parseWebServerEnv(fakeDevEnv())).not.toThrow();
+    expect(() => parseWebServerEnv(fakeDevEnv({ NODE_ENV: 'development' }))).not.toThrow();
+  });
+
+  it('the browser bundle must have been built for the same address as the server', () => {
+    const raw = {
+      ...fakeDevEnv(good),
+      NEXT_PUBLIC_CHAIN_ID: '1990',
+      NEXT_PUBLIC_APP_URL: 'https://other.example.test',
+    };
+    expect(failureOf(() => parseWebEnv(raw)).issues.map((i) => i.name)).toContain(
+      'NEXT_PUBLIC_APP_URL',
+    );
+    expect(() => parseWebEnv({ ...raw, NEXT_PUBLIC_APP_URL: good.APP_URL })).not.toThrow();
+  });
+});

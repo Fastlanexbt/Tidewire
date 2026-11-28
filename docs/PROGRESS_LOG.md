@@ -715,3 +715,146 @@ Batches and payouts on mainnet; a swap above 3% price impact on mainnet; the rea
 - **First full `pnpm test` after the mainnet deploy: 77 files passed, 1 failed; 967 tests passed, 1 failed.** The one failure was `packages/chain/src/deployments.test.ts`, which used chain 1990 as its example of "no deployment"; 1990 now has the router. Fixed (the test uses a never-deployed chain, and a new test pins mainnet to the deployed router and the canonical QUSDC); the chain package alone now passes (6 files, 22 tests, no database needed).
 - **Three later full runs did NOT come back green, and I am not claiming they did.** They hit the hosted Neon test database while it was degraded: `P1001 can't reach database server` at startup (twice), a 4 s connection setup, 300 to 500 ms round trips (about 200 ms earlier the same day), and the runs grew from 402 s to 815 s to 1,191 s. The last run: 15 files failed, 53 tests failed, 56 skipped. All 37 timeouts and all 4 assertion errors in it are database symptoms ("Unable to start a transaction in the given time", HTTP 500 from timed-out queries); none is a logic failure, and the same tests passed in the first run with the same code. Stopping the mainnet stack did not help, so it was not contention from my side.
 - **Still to do when the database is healthy:** one clean full `pnpm test` (about 7 minutes). If it keeps failing, check the Neon console (compute quota or suspension, project region).
+
+## UI reskin, phase 1: landing page, shared tokens and components, auth pages — 26 Nov 2026
+
+Visual only. Nothing in the backend, contracts, `packages/core`, `packages/chain`, the worker, the schema, auth logic or payment logic was touched.
+
+### Done
+- **Fonts and tokens** (`app/tokens.css`, `app/layout.tsx`): Inter Tight 400/500/600 and IBM Plex Mono 400/500 through `next/font`, replacing Geist, Geist Mono and Instrument Serif. New derived tokens only: `--color-brand-950`, `--color-accent-100`, a radius scale (`--radius-input` 12, `--radius-card` 20, `--radius-card-lg` 28, `--radius-card-xl` 32, `--radius-button` full), `--shadow-soft/glow/pill`, motion tokens, the landing type scale (`--text-hero` 84px fluid to 44px, `--text-section` 36 to 56px) and the hero photo treatment values. **Every existing colour keeps its exact value** (a test pins them).
+- **Shared components:** buttons are pills with variants primary, dark, white (on dark), secondary, ghost, link and a subtle press; inputs are 12px with a clear focus state; cards have a `soft` (28px, pale wash) and a `dark` variant; the section wrapper with mono eyebrow, heading and reveal; chips, icon tiles, stat tiles.
+- **Landing page** (`/`, `components/marketing/*`, `app/landing.css`): floating frosted nav pill with a sliding active-section highlight and a mobile menu; hero with the Unsplash photo (CSS blur, dim, tint and a sea-green overlay, the file is never edited; plain sea-green gradient if the file is missing), two-line headline (second line amber with a fading underline), two actions, the dashboard preview labelled "Sample workspace", and the proof strip linking to the two real mainnet payments; then The problem, The solution (with one honest footnote), How it works (four steps that fill when scrolled to, plus the flow diagram), three feature cards with looping mini-diagrams, Fees, One month with Tidewire (illustrative timeline), Built for, Built on QIE, FAQ (native `<details>`), two closing cards (the second links to the verified router contract on the QIE explorer) and the dark footer.
+- **Auth and onboarding pages:** the logo in the nav pill, the soft card, a faint wash; the buttons and inputs on them pick up the new shapes. Layout is unchanged.
+- **Hero photo:** `apps/web/public/img/vitaly-gariev-BmsI7XzQHkc-unsplash.jpg`, referenced through ONE constant (`HERO_IMAGE_FILE` in `apps/web/lib/brand.ts`); credit in `docs/design/hero-credit.md`.
+
+### Commands run (actual results)
+- `pnpm format:check` clean; `pnpm typecheck` 8/8; `pnpm lint` exit 0; `pnpm build` exit 0 (landing page 114 kB first-load JS); `pnpm check:bundle` 118 files, nothing found.
+- **Web tests: 26 files, 268 tests passed, 0 failed** (174 s, database healthy). New: `landing-reskin.test.tsx` (section order, honesty: every explorer link on the page is in `docs/MAINNET_LIVE_TEST.md`; the hero constant is used from one place; no hex colours in components; the existing palette unchanged; reduced-motion rules; WCAG contrast computed from the tokens, including the WORST case for white text on the photo). `ui.test.tsx` updated where the design legitimately changed (two-line headline, new section ids, the fonts).
+- `node scripts/check-landing.mjs` (real Chrome, new): **PASSED** at 1280, 768 and 375 px: no horizontal overflow, headline 84px / 50.7px / 44px at weight 600 with -0.045em tracking, both fonts loaded, the photo loads with `blur(2px) brightness(0.45) saturate(0.7)` and is decorative (`alt=""`, `aria-hidden`), the nav is fixed 16px from the top with `blur(16px)`, the highlight follows the section in view, the mobile menu opens and Escape closes it, every revealed element ended visible, **axe 0 violations**, no console errors; with reduced motion everything is visible and diagram animations are off. Auth pages (`/login`, `/register`) and two public pages (`/r/…`, `/i/…`): axe clean, no overflow. Screenshots in `docs/screenshots/reskin/`.
+- Two bugs the browser run found and I fixed: story cards waiting off-screen widened the page at 768px (`overflow-x: clip` on sections), and the fees list had a wrapper between `<dl>` and `<dt>` (axe).
+
+### Decisions I made (need founder review)
+- **Kept two sections the brief did not list**, as slim restyled sections: **Fees** (the published rates) and **Built on QIE** (the README's judging criteria). Remove them if you want exactly the nine.
+- The pill shape applies to every button in the app (shared component), the default card radius became 20, and amounts everywhere are now Inter Tight (600 for large, 500 for table size) instead of mono. This reaches app pages; they are otherwise not redesigned.
+- The old test "no gradients in the UI" still passes because every gradient lives in `landing.css` and `tokens.css`, never in a component; `DESIGN_SYSTEM.md` now says functional UI stays flat and marketing surfaces may use them.
+- "Read how it's built" links to the verified router contract on the QIE explorer (a real, public artifact) because there is no public docs site to link to.
+- Hero headline copy is the existing "Get paid across borders. Pay your team the same day." split into two lines.
+
+### Could not reproduce, and why
+- **Count-up amounts** in the hero preview (marked optional in the brief): skipped; the amounts are static sample data.
+- **Real avatar photos** in the story: initials on tinted circles, as the brief allowed.
+- The person in the hero photo is a very soft shape at the specified 0.45 brightness and 88% to 68% overlay; I applied the numbers as written and did not tune them.
+- Real wallet extensions and Safari/Firefox were not checked (Chrome only).
+
+Nothing is committed or pushed.
+
+## UI reskin, phase 2: the signed-in app and the public payment pages — 27 Nov 2026
+
+Visual only. Nothing in the backend, contracts, `packages/*`, the worker, the schema, auth logic or payment logic was touched. Existing colour values are unchanged (the pinned token test passes); the only token additions this phase are none beyond phase 1.
+
+### Done
+- **App shell** (`components/app/app-shell.tsx`): a flat white sidebar (logo, organization switcher, nav with the current item as a light pill) and a top bar (organization / section, **wallet chip**, user menu). On a phone the sidebar becomes a **bottom tab bar** (Overview, Payments, Invoices, Links) plus a **More** bottom sheet. The wallet chip lists ONE merged list of wallets (QIE Wallet first, duplicates by name and the generic "injected" entry dropped), shows the shortened address with a "QIE Mainnet" badge, and a **global wrong-network banner** with "Switch network" appears when the connected wallet is not on the app chain. The wallet providers (wagmi) now wrap the whole shell so the chip, the banner and the signing pages share ONE connection (the two nested provider layouts were removed).
+- **Shared patterns:** `StatTile`, `AddressDisplay` (short mono address or hash, copy, explorer link; `full` for token addresses), the one **status chip** map (every status has a label AND an icon), `ConfirmationPanel` (rows plus "n of m checks passed", each check computed from real values in `lib/checkout/checks.ts`), tables that become **stacked cards below 1024px** (`Td label` / `Td primary`), the page header (mono eyebrow, title, helper line, action), calm empty and error states (error id shown), toasts (top on phones, bottom right from `sm`), a bottom-sheet drawer, the 404 / 500 / global error pages (`StatusPage`), the sign-up **step indicator** (Account type, Your details, Verify email, Connect wallet), the radius scale and pill buttons everywhere, print rules for the receipt.
+- **Pages:** public checkout `/i` and `/p` (status chip, big tight amount, the confirmation panel with the FULL token address before signing, a prominent success state with the receipt button, the own-wallet block and Pay with QIE kept as they were), receipt `/r` (tokens only, mono IDs, A4 print rules), dashboard, payments (+ drawer), send payment, batch payouts, recipients, invoices (+ drawer), new invoice, payment links (+ dialogs), login / register / verify / onboarding with the progress indicator, 404, 500.
+- **Scripts:** `scripts/check-app.mjs` (every page at 1280 / 768 / 375 with screenshots to `docs/screenshots/reskin/app/`, axe, overflow and console errors, plus the tab bar, the More sheet, the sidebar and the wallet chip), `scripts/demo-journey-1.mjs` and `scripts/demo-journey-2.mjs` (the two replayable demo-video flows; `HEADED=1 SLOW_MO=120 DEMO_PAUSE=2500` to record, `STOP_AT_WALLET=1` to stop before the payment is sent; LOCAL chain only, test wallet), shared `scripts/lib/*`.
+
+### Commands run (actual results)
+- `pnpm format:check` clean; `pnpm typecheck` 8/8; `pnpm lint` exit 0; `pnpm build` exit 0 (the app pages are 111 to 246 kB first-load JS: the wallet providers now load on every app page); `pnpm check:bundle` 122 files, nothing found.
+- **Web tests: 27 files, 289 passed, 0 failed** (177 s). New `test/app-ui.test.tsx` (21): every status has a label and an icon, every chip tone is at least 4.5:1 computed from `tokens.css`, stat tile, address display, confirmation panel, the checkout checks (unverified token, own wallet, wrong network, no wallet yet), the phone tab bar and More split, the section titles, stacked-card tables (cells labelled in every real table), print rules, and no hex colour in any component or page.
+- **`node scripts/check-app.mjs`** (real Chrome, local stack): the last COMPLETE run, 61 checks, every page at 1280, 768 and 375 axe clean with no console errors, the tab bar, the More sheet, the sidebar and the wallet chip (QIE Wallet first) working. It reported ONE failure, the links page overflowing at 768px, which I then fixed and re-verified for that page alone at 1280 / 1024 / 768 / 375 (`overflow=false`, axe 0); the full journey was not rerun after that fix.
+- **Demo journey 1** (invoice, public link, pay in QUSDC, Paid): PASSED (the customer paid exactly 25.00, the confirmation panel showed 4 of 4 checks, the invoice shows Paid, no console errors). **Demo journey 2** (payment link, Pay with QIE, Paid): PASSED (the payer held no QUSDC, the swap bought exactly 10.00, then the payment, the link shows Paid). Screenshots in `docs/screenshots/reskin/demo/`.
+
+### Bugs the browser runs found (all fixed)
+- **The top bar was wider than a phone.** The "Send payment" button's own `inline-flex` beat a `hidden` class, which pushed Chrome's layout viewport to 435px on a 375px device. My overflow check compared against that expanded width, so it passed wrongly; the check now compares against the device width (also in `check-landing.mjs`).
+- **Screen-reader-only text inside a wide table escaped the table's clipping** (absolutely positioned, no containing block) and widened the page at 1024px: the table region is now `relative`.
+- The confirmation panel's heading was an `h3` straight after the `h1` (axe heading-order): now `h2`. A 6-column table did not fit a 768px tablet: tables now stack below 1024px. The 404 page's deliberate 404 made the browser log a console error: that page is visited on its own untracked tab.
+
+### Decisions I made (need founder review)
+- **Scope:** the brief lists pages HACKATHON_SCOPE.md marks post-hackathon (clients, ledger and reports, organization settings, members, API keys and webhooks, profile and security); they do not exist and I did not build them (a test fails the build if the app promises them). The invoice and payment DETAIL stay in their drawers (no detail pages), as scoped.
+- **Not built because they would promise or fake something:** a QUSDC / QIE token selector on payment forms (every payment is in QUSDC; QIE exists only as the checkout swap), an offline page (no service worker) and a maintenance page (maintenance mode is not enforced by any page today).
+- The wallet providers now load on every app page (bigger first-load JS, one shared wallet connection); tables stack below 1024px, not 768px; the token address is shown in FULL in the confirmation panel on purpose (people should compare it); the "checks" list says only what is known (for example "the recipient is confirmed when you press Pay" when the merchant address is unavailable).
+- Forms, drawers, dialogs and the batch flow got the token-level restyle (radius scale, pill buttons, inputs, eyebrows, status chips, flat cards) but not a layout redesign: a sticky action bar on long forms, tooltips and a dropdown component were not added; the dashboard keeps the existing SVG chart.
+
+### Not tested / known limits
+- Chrome only (no Firefox or Safari). Real wallet extensions were not used (test-only provider); `STOP_AT_WALLET=1` was not exercised. The receipt print layout is covered by CSS rules and a test, not by printing a PDF. The Individual `/home` page was not visited (the seeded account is a Business). The dev server restarted itself twice during long runs (a Next.js memory-threshold restart), which makes console-error checks flaky in dev; one demo-journey run failed only for that reason and passed when rerun.
+
+Nothing is committed or pushed.
+
+## UI reskin, phase 3: mobile menu, hover and focus, the footer, five public pages — 27 Nov 2026
+
+Visual and static content only. Nothing in the backend, contracts, `packages/*`, the worker, the schema, auth or payment logic was touched. Existing colour values are unchanged; the only token additions are derived motion and shadow values in `tokens.css`.
+
+### Done
+- **Mobile menu:** a hamburger button (three lines that turn into an X in 200ms, 44px, `aria-label` "Open menu"/"Close menu", `aria-expanded`, `aria-controls`) replaces the word "Menu". The panel (radius 28px) lists The problem, How it works, Features, One month, FAQ, Docs, Evidence and a full-width primary "Open your account"; links are 48px tall. It closes on a link click, Escape, an outside click, focus leaving it and a route change; focus goes into it on open and back to the button on close; the page behind is never locked, so the scroll position does not move. Section links are `#id` on the landing page and `/#id` on every other page (`lib/nav-menu.ts`).
+- **Hover and focus** (documented with exact values in DESIGN_SYSTEM.md, "Hover and focus"): nav-link pill, arrow link, six card groups (`.tw-lift`: 3px lift, deeper shadow, accent edge tint, icon tile 1.06, 220ms), white pill lift, FAQ rows, footer links (sliding underline), sidebar items, table rows, stat tiles and app cards (border colour only). All hover rules are inside `@media (hover: hover)`, each has a `:focus-visible` twin, and reduced motion removes every movement.
+- **Footer rebuilt** (`components/marketing/site-footer.tsx`, all content in `lib/footer-config.ts`): logo, tagline, white "Open your account" pill; Product, Resources and Company columns (1 across at 375, 2 at 768, 3 at 1280); the non-custodial disclaimer kept (smaller, under the divider); bottom bar with "© 2026 Tidewire.", a GitHub icon only when `REPO_URL` is set, and "Built on QIE". `lib/brand.ts` gained `REPO_URL` and `SUPPORT_EMAIL` (both empty) plus the mainnet router and token constants.
+- **Five new public pages** on a flat white card with a 65-character text column: `/docs` (How it's built), `/evidence` (Evidence log, every hash copied from docs/MAINNET_LIVE_TEST.md and linked to the QIE explorer, with "How to verify this yourself"), `/security` (with the `#report` anchor), `/privacy` and `/terms` (short drafts that open with "Draft for the QIE Hackathon 3.0 release; not legal advice."). Each has its own page title. "Report a problem" is a `mailto:` when `SUPPORT_EMAIL` is set, otherwise `/security#report`.
+- **App fixes:** the top-bar "Send payment" button is hidden on `/app/payments/new`; the user menu already closed on Escape and on an outside click, now also on a route change, sits above everything (z-50) and is a sheet above the tab bar below 640px so it never covers the page heading.
+
+### Founder action needed
+- **Set `SUPPORT_EMAIL` in `apps/web/lib/brand.ts`** (the real address for reports). Until then the Security page says the address "will be published soon". Optionally set `REPO_URL` (adds the GitHub icon and a link on /docs).
+
+### Bugs the browser runs found (fixed)
+- The hamburger was visible on desktop: plain CSS (`display`) beats Tailwind's layered `md:hidden`; the breakpoint is now in the CSS. The check now asserts the button is hidden from 768px.
+- First hover runs measured "rest" with the pointer still parked on the previous card; the script now parks the pointer first (a script fault, not an app one).
+
+### Commands run (actual results)
+- `pnpm format:check` clean; `pnpm typecheck` 8/8; `pnpm lint` exit 0 (`--max-warnings 0`); `pnpm build` exit 0 (the five new pages are 2.57 kB, 109 kB first load); `pnpm check:bundle`: 127 files scanned, nothing found.
+- **Web tests:** full run (28 files, 311 tests) 309 passed, 2 failed. (1) `scope.test.ts`: my docs page used the words "built-in wallet" (in a sentence saying Tidewire has none); reworded, the test passes. (2) `dashboard-api.test.ts` "unreadable balance" expects NO node on the local RPC and failed only because the local Hardhat node was running at the time; with the node stopped it passes. Rerun of those two files plus `public-pages.test.tsx` (22 new tests: footer config, footer markup, phone-menu data and closed markup, the five pages, evidence figures against docs/MAINNET_LIVE_TEST.md, honesty checks): 3 files, 34 passed, 0 failed. The full suite was not rerun end to end after the one-line wording fix.
+- `node scripts/check-phase3.mjs` (real Chrome): **194 checks passed, 0 failed**: the five pages and the footer at 1280 / 768 / 375 (axe clean, no overflow, no console errors, one h1, text column about 65 characters, footer columns 3 / 2 / 1, hamburger hidden from 768px), `/security#report`, footer links from another page, and the menu at 375 and 767 with the mouse and with the keyboard only (open, Escape, outside click, Tab through every link, tab-out closes, link click, route change, focus in and back, no scroll jump, axe clean with the menu open).
+- `node scripts/check-hover.mjs`: **94 checks passed, 0 failed**: every hover effect measured (values above), the focus twins, touch at 375 (no hover state kept), reduced motion (no lift, no scale, no nudge, shadow still changes), the app hover effects, the hidden "Send payment" button, and the user menu at 1280 and 375.
+- `node scripts/check-landing.mjs`: 39 passed, 0 failed (its menu step now uses "Open menu"). Screenshots: `docs/screenshots/reskin/phase3/`.
+
+### Decisions I made (need founder review)
+- **Cards that lift are opt-in** (`tw-lift`): only the six groups you named. The hero preview, fee and "Built on QIE" cards, and the auth and app cards, do not lift.
+- **User menu below 640px is a sheet above the tab bar** (like "More") rather than a dropdown, because a dropdown under the top bar necessarily covers the page heading. From 640px it is the usual dropdown.
+- **"Resources > Fees" points to `/#fees`** on the landing page; "Built on QIE" in the bottom bar points to `/#built-on-qie`.
+- **The Security page says the contract has not had an independent audit.** The docs record no audit; correct it if one exists.
+- **Privacy and Terms** state only what the code and docs show (no ad trackers, IP used for abuse limits, a session cookie, no deletion tool yet). They are drafts and make no legal or compliance claims; the operating company and governing law are left as "will be named here".
+
+### Not tested / known limits
+- Chrome only. The menu open/Escape/focus behaviour runs in the real-browser script, not in vitest (no DOM test environment is installed); vitest covers the menu data, rules and closed markup.
+- The footer GitHub icon is not exercised in the browser (it only appears when `REPO_URL` is set); the markup path is covered by the footer test with the empty default only.
+- The local chain was restarted after the build, so the local test accounts were refunded (Hardhat #3 holds 5000 mQUSDC again).
+
+Nothing is committed or pushed.
+
+## Deployment preparation v2: Vercel Hobby only, serverless payment sync — 27 Nov 2026
+
+No visual redesign. Production no longer needs the always-on worker (`apps/worker` stays for local development). Nothing was committed, pushed or run against mainnet or the production database. Full details and the founder's checklist are in `docs/DEPLOY.md`.
+
+### What the worker did (inventory) and where it went
+- **Indexer loop** (poll the router's events, apply them through the state machine and ledger, move the cursor with each block's events) → the same `Indexer` class, moved to `packages/core/src/sync/` and called by `syncOnce`. The worker now re-exports it.
+- **pg-boss jobs**: `reconcile-sweep` + `reconcile-payment` (payments stuck in SETTLING), `expire-intents`, `expire-links`, `invoice-overdue`, `idempotency-gc` → plain functions in `syncOnce`'s periodic step (reconcile and intent expiry every sync; the other three at most every 10 minutes). `notify` has **no consumer** (notifications are after the hackathon) and the web app never enqueued anything (its job queue is a no-op), so there is no outbox to flush. Auth emails are sent inline.
+- Not moved: the gas-drip key and anything post-hackathon (not built).
+
+### Done
+- **`syncOnce({ maxBlocks, maxMs })`** (`packages/core/src/sync/`): lease lock, resume from the saved cursor (router deployment block the first time), confirmations and reorg handling unchanged (the Indexer is not forked), periodic work in the time left, one `SyncRun` row per run (newest 300 kept). New tables `SyncLock` and `SyncRun` (migration `20261127120000_sync_runs`, applied to the dev and test databases only).
+- **Callers:** `/api/internal/sync` (Bearer `CRON_SECRET`, constant-time compare, 401/503 otherwise, 50 s budget); the public payment status poll (a 6 s sync while the payment is AWAITING_FUNDING or SETTLING, at most one per ~3 s across all callers); signed-in `/app` pages (background sync via `after()` when the last good one is older than 60 s); one daily Vercel cron in `apps/web/vercel.json`; `.github/workflows/sync.yml` pinger every 5 minutes; the alternative external scheduler is in DEPLOY.md.
+- **Production guards:** `NODE_ENV=production` now refuses at start: chain other than 1990, a non-https or localhost address, a local database or RPC, placeholder secrets, missing `CRON_SECRET`, non-Resend email, and (in the web boot) a missing, mock or local deployment record for chain 1990. `LOCAL_PRODUCTION_CHECK=true` is the only escape, for a developer machine, and is refused when `VERCEL` is set.
+- **`/api/health`:** `ok`, `database.reachable`, cursor block, head block, lag, last successful sync time and age, `stale` (older than 20 min or more than 5,000 blocks behind), the latest run, a 12-character commit hash; 503 when the database is unreachable; no versions or secrets.
+- **Seed** refuses production in every form (NODE_ENV, Vercel, chain 1990, public https `APP_URL`, a database name containing "prod").
+- **Email:** the Resend transport already existed; added an admin-only `POST /api/v1/admin/test-email` (platform admin only, to their own address only, 3 per 5 min, no link or token); documented Resend steps and the no-domain limits.
+- **Scripts:** `scripts/smoke-prod.mjs` (read-only), `scripts/migrate-prod.mjs` (founder only: status, `--apply`, `--verify`), `scripts/check-sync-trigger.mjs` (local, worker stopped).
+- **CLAUDE.md** "Deployment commands" rewritten for Vercel only (Railway and Docker removed; `.dockerignore` deleted).
+- **Found and fixed on the way:** with pnpm the Prisma engine was bundled into the build output, so the Linux engine Vercel needs would not have been in the functions (`@prisma/client` is now a direct dependency of `apps/web`, kept external, with the `rhel-openssl-3.0.x` engine generated; the traced files of the sync route now include it). The hero photo check looked on disk, which does not work on Vercel (`public/` is on the CDN): it now trusts the committed file there.
+
+### Commands run (actual results)
+- `pnpm format:check` clean; `pnpm typecheck` 8/8; `pnpm lint` exit 0.
+- **Full test suite** (`pnpm test`, local chain stopped): 85 files, **1075 passed, 1 failed** on the first run. The one failure was my new seed-guard test, which found a real bug (the guard's refusal was thrown inside its own `try` and swallowed); fixed, that file now passes (10/10), and the new admin test-email tests pass (6/6). The full suite was not rerun end to end after those two fixes.
+- **New tests:** core sync 15 (lease, spacing, run log, staleness, `syncOnce` resume/idempotence/failure/lock release), e2e on a real Hardhat node 7 (a payout completes through `syncOnce` alone with no worker, two concurrent calls, repeats change nothing, resume after the chain advanced, start from the deployment block, failure releases the lock; ~9 min on Neon), config production guards 8, chain production guard 3, `/api/internal/sync` 8, status-poll trigger 5, health 5, boot check 4, admin test-email 6, seed guard extended.
+- **Production-style build with placeholder env values** (chain 1990, fake https address): exit 0, no source maps, `check:bundle` 129 files, nothing found. **Local production-mode server** (`next start`, local chain, `LOCAL_PRODUCTION_CHECK=true`): `scripts/smoke-prod.mjs` 22 of 25; the three expected local differences were the sync not yet stale-free at that moment, the local-RPC entry in the CSP on the local chain, and `/api/internal/sync` answering 503 with no `CRON_SECRET` set (it answered 401 without the secret and 200 with it once set). A receipt PDF rendered (HTTP 200, `%PDF`).
+- **`node scripts/check-sync-trigger.mjs`** (production build, **worker stopped**): the customer paid 12.00 in QUSDC with the wallet under the production CSP and "Payment received" appeared **23.1 s** after pressing Pay; `/api/health` showed the last sync was a `status` run; the receipt said "Verified on QIE"; the invoice showed Paid; no console errors.
+
+### Decisions I made (need founder review)
+- **A lease row instead of a Postgres advisory lock.** Prisma on a pooled Neon connection does not keep one session between queries, so a session lock could be lost or never released. One atomic UPDATE takes the lease and it expires by itself if a function dies; it also spaces out status-triggered syncs. Same effect, safer on serverless.
+- `stale` means no good sync for **20 minutes** or more than **5,000 blocks** behind (GitHub schedules often run late).
+- A "demo mode" that completes email verification without email (for the case of no domain) is **proposed in DEPLOY.md, not built**.
+- `@prisma/client` is a direct dependency of `apps/web` (lockfile changed by one entry).
+
+### Not tested / known limits
+- Nothing was deployed or run on Vercel, so the real Linux runtime, `after()` on Vercel, the cron, and the GitHub pinger are untested; the checks are the traced files, the local production build and DEPLOY.md.
+- Resend was not called (no key); the transport and the test route are covered with an in-memory mailer.
+- Chrome only. The housekeeping branch (links, overdue invoices, key cleanup) is exercised by the e2e runs but has no dedicated assertion.
+
+Nothing is committed or pushed.

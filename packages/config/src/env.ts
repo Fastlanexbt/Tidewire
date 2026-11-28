@@ -106,6 +106,21 @@ const sharedShape = {
   UPSTASH_REDIS_REST_URL: z.url().optional(),
   UPSTASH_REDIS_REST_TOKEN: z.string().min(1).optional(),
   MAINTENANCE_MODE: boolFlag('false'),
+  /**
+   * Protects /api/internal/sync (Authorization: Bearer <CRON_SECRET>). Vercel's own cron sends the same header when the
+   * project has this variable. At least 32 random characters. REQUIRED in production.
+   */
+  CRON_SECRET: z
+    .string()
+    .min(32, 'must be at least 32 characters (use a long random string)')
+    .optional(),
+  /** Set by Vercel itself ("1"); never set by hand. It makes LOCAL_PRODUCTION_CHECK inert. */
+  VERCEL: z.string().optional(),
+  /**
+   * LOCAL machine only: lets `next start` run a production build against the local chain and dev database to check
+   * headers, the CSP and the wallet flow. Ignored (and refused) on Vercel. Never set it in Vercel.
+   */
+  LOCAL_PRODUCTION_CHECK: boolFlag('false'),
 };
 
 type SharedOutput = z.output<z.ZodObject<typeof sharedShape>>;
@@ -142,6 +157,78 @@ function crossChecks(env: SharedOutput, ctx: z.RefinementCtx) {
       'UPSTASH_REDIS_REST_URL',
       'UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN must be set together',
     );
+  }
+  productionChecks(env, fail);
+}
+
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|.*\.local)$/i;
+const hostOf = (url: string): string => {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return '';
+  }
+};
+
+/** A secret with fewer than this many different characters (or bytes) is a placeholder, not a random value. */
+const MIN_DISTINCT_CHARS = 12;
+const MIN_DISTINCT_BYTES = 8;
+
+/**
+ * Production must be configured for real, and fails at start with the NAME of anything that is not (CLAUDE.md rule 7: no
+ * values are ever printed). It applies whenever NODE_ENV=production, which is what Vercel sets for production AND preview
+ * deployments. The only way out is LOCAL_PRODUCTION_CHECK=true on a developer machine, and that is refused on Vercel.
+ */
+function productionChecks(env: SharedOutput, fail: (path: string, message: string) => void): void {
+  if (env.NODE_ENV !== 'production') return;
+  if (env.LOCAL_PRODUCTION_CHECK) {
+    if (env.VERCEL) {
+      fail(
+        'LOCAL_PRODUCTION_CHECK',
+        'must not be set on Vercel (it is for a local production build only)',
+      );
+    }
+    return;
+  }
+
+  if (env.CHAIN_ID !== QIE_MAINNET_CHAIN_ID) {
+    fail('CHAIN_ID', 'must be 1990 (QIE Mainnet) in production; the local chain 31337 is refused');
+  }
+  for (const [name, value] of [
+    ['APP_URL', env.APP_URL],
+    ['BETTER_AUTH_URL', env.BETTER_AUTH_URL],
+  ] as const) {
+    if (value === undefined) continue;
+    if (!value.startsWith('https://')) fail(name, 'must be an https:// URL in production');
+    if (LOCAL_HOST.test(hostOf(value)))
+      fail(name, 'must be the public address, not localhost, in production');
+  }
+  if (LOCAL_HOST.test(hostOf(env.DATABASE_URL))) {
+    fail('DATABASE_URL', 'must be the hosted production database, not a local one');
+  }
+  for (const url of env.QIE_RPC_URLS ?? []) {
+    if (LOCAL_HOST.test(hostOf(url))) {
+      fail('QIE_RPC_URLS', 'must be public QIE RPC endpoints, not a local node, in production');
+      break;
+    }
+  }
+  if (new Set(env.BETTER_AUTH_SECRET).size < MIN_DISTINCT_CHARS) {
+    fail(
+      'BETTER_AUTH_SECRET',
+      'looks like a placeholder; generate a long random secret for production',
+    );
+  }
+  if (new Set(Buffer.from(env.DATA_ENCRYPTION_KEY, 'base64')).size < MIN_DISTINCT_BYTES) {
+    fail(
+      'DATA_ENCRYPTION_KEY',
+      'looks like a placeholder; generate 32 random bytes for production',
+    );
+  }
+  if (!env.CRON_SECRET) {
+    fail('CRON_SECRET', 'is required in production (it protects /api/internal/sync)');
+  }
+  if (env.EMAIL_TRANSPORT !== 'resend') {
+    fail('EMAIL_TRANSPORT', 'must be "resend" in production');
   }
 }
 
@@ -246,6 +333,17 @@ export function parseWebEnv(raw: RawEnv = process.env): {
   if (client.NEXT_PUBLIC_CHAIN_ID !== server.CHAIN_ID) {
     throw new EnvValidationError('the web app', [
       { name: 'NEXT_PUBLIC_CHAIN_ID', message: 'must equal CHAIN_ID' },
+    ]);
+  }
+  // In production the address the browser bundle was built with must be the address the server believes it has
+  // (links in emails, the wallet sign-in domain and cookies all derive from them).
+  if (
+    server.NODE_ENV === 'production' &&
+    !server.LOCAL_PRODUCTION_CHECK &&
+    new URL(client.NEXT_PUBLIC_APP_URL).origin !== new URL(server.APP_URL).origin
+  ) {
+    throw new EnvValidationError('the web app', [
+      { name: 'NEXT_PUBLIC_APP_URL', message: 'must equal APP_URL in production' },
     ]);
   }
   return { server, client };

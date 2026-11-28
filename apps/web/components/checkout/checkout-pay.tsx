@@ -4,8 +4,11 @@ import { OWN_WALLET_MESSAGE, payerIsMerchant } from '@tidewire/core/checkout';
 import { formatAmount } from '@tidewire/core/money';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useAccount, useDisconnect, usePublicClient, useWalletClient } from 'wagmi';
+import { AddressDisplay } from '@/components/app/address-display';
+import { ConfirmationPanel } from '@/components/app/confirmation-panel';
 import { FeeBreakdown } from '@/components/app/fee-breakdown';
 import { TxLink } from '@/components/app/tx-link';
+import { buttonClass } from '@/components/ui/button-styles';
 import { Card } from '@/components/ui/card';
 import { Alert, Button } from '@/components/ui/primitives';
 import { PayWithQie, SwapDone } from './pay-with-qie';
@@ -13,8 +16,10 @@ import { usePayerBalances } from './use-balances';
 import { WalletConnectButton } from '@/components/wallet/wallet-connect-button';
 import { api, ApiError, errorMessage } from '@/lib/api-client';
 import type { IntentView, PublicPaymentView } from '@/lib/api';
+import { buildCheckoutChecks } from '@/lib/checkout/checks';
 import { failureText, shortAddress } from '@/lib/format';
 import { tokenNote } from '@/lib/token-info';
+import { appChainParams } from '@/lib/wallet/app-chain';
 import { createPayoutChain } from '@/lib/wallet/payout-chain';
 import { runPayout } from '@/lib/wallet/payout-flow';
 import type { PayoutStep } from '@/lib/wallet/payout-flow';
@@ -115,6 +120,7 @@ export function CheckoutPay({
   const amount = BigInt(quote.amountUnits);
   const fee = (amount * BigInt(quote.feeBps)) / 10_000n;
   const note = tokenNote(quote.chainId, quote.token.address);
+  const networkName = appChainParams().name;
   const ready = status === 'connected' && address !== undefined && chainId === quote.chainId;
   // The payer's own balances: when QUSDC is short, Pay is held back and Pay with QIE (below) is offered in its place.
   const { balances, refresh: refreshBalances } = usePayerBalances(
@@ -223,10 +229,33 @@ export function CheckoutPay({
       <Card as="section" className="space-y-4">
         <div aria-live="polite" className="space-y-3">
           {completed ? (
-            <Alert tone="success">
-              <strong>Payment received.</strong> {organizationName} has been paid{' '}
-              {formatAmount(amount)} USD.
-            </Alert>
+            <div
+              data-testid="payment-success"
+              className="flex flex-col items-center gap-3 py-4 text-center"
+            >
+              <span
+                aria-hidden="true"
+                className="flex size-14 items-center justify-center rounded-full bg-success-600 text-text-inverse"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="size-7"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M5 12.5l4.5 4.5L19 7.5" />
+                </svg>
+              </span>
+              <p className="text-[26px] font-semibold leading-8 tracking-[-0.03em] text-text">
+                Payment received.
+              </p>
+              <p className="text-body-lg text-text-muted">
+                {organizationName} has been paid {formatAmount(amount)} USD.
+              </p>
+            </div>
           ) : bad ? (
             <Alert tone={bad.status === 'UNDER_REVIEW' ? 'warning' : 'danger'}>
               {failureText(bad.failureCode, null) ?? 'This payment did not complete.'}
@@ -260,10 +289,7 @@ export function CheckoutPay({
           </Button>
         ) : null}
         {completed && live?.receiptUrl ? (
-          <a
-            href={live.receiptUrl}
-            className="inline-flex h-12 w-full items-center justify-center rounded-md bg-brand-600 px-5 text-body font-medium text-text-inverse hover:bg-brand-700"
-          >
+          <a href={live.receiptUrl} className={buttonClass({ size: 'lg', full: true })}>
             View your receipt
           </a>
         ) : null}
@@ -285,24 +311,41 @@ export function CheckoutPay({
         Tidewire.
       </p>
 
-      <div className="space-y-1 rounded-md border border-border bg-surface-2 p-3 text-caption">
-        <p className="text-text-muted">
-          You pay with {quote.token.symbol}. Check the token address:
-        </p>
-        <p className="break-all font-mono text-text">{quote.token.address}</p>
-        <p
-          className={
-            note.kind === 'verified'
-              ? 'font-medium text-success-600'
-              : note.kind === 'test'
-                ? 'text-text-muted'
-                : 'font-medium text-danger-600'
-          }
-        >
-          {note.kind === 'verified' ? '✓ ' : ''}
-          {note.text}
-        </p>
-      </div>
+      <ConfirmationPanel
+        title="Check before you sign"
+        rows={[
+          {
+            label: 'Pay to',
+            value: quote.merchantAddress ? (
+              <AddressDisplay value={quote.merchantAddress} label="Merchant wallet" />
+            ) : (
+              organizationName
+            ),
+          },
+          {
+            label: 'Token',
+            value: (
+              <span className="inline-flex flex-wrap items-center justify-end gap-x-2">
+                {quote.token.symbol}
+                <AddressDisplay value={quote.token.address} label="Token address" full />
+              </span>
+            ),
+          },
+          { label: 'You pay', value: `${formatAmount(amount)} USD`, strong: true },
+          { label: 'Network', value: networkName },
+        ]}
+        checks={buildCheckoutChecks({
+          note,
+          tokenSymbol: quote.token.symbol,
+          merchantAddress: quote.merchantAddress,
+          amountUnits: amount,
+          walletReady: ready,
+          walletConnected: status === 'connected' && address !== undefined,
+          networkName,
+          payingSelf,
+        })}
+      />
+      <p className="text-caption text-text-muted">{note.text}</p>
 
       {note.kind === 'unverified' ? (
         <Alert>{note.text}</Alert>

@@ -131,6 +131,17 @@ WORKER=1 node scripts/acceptance-m5.mjs      # the M5 journey with `pnpm dev` ru
 DEV_LOG=<dev output file> node scripts/acceptance-m9-m10.mjs   # M9+M10 acceptance through the real UI (chain:node, contracts:deploy:local, `pnpm dev` WITH the worker writing to DEV_LOG, seeded dev DB): 25-row CSV with 3 invalid rows → fixed file → one transaction → 25 COMPLETED lines → report; dashboard numbers vs sums computed by the script; a new org's checklist; axe on /app and /app/batches; screenshots to docs/screenshots/m9-m10/
 node scripts/mock-qiedex.mjs               # LOCAL ONLY: deploys the mock QIE/mQUSDC pair (MockQiedexRouter) to the running local node and serves QIEDEX-shaped /health /tokens /tokens/verified /quote /swap on :4010; prints QIEDEX_API_URL and QIEDEX_ROUTER for `pnpm dev`
 node scripts/acceptance-m8b.mjs            # M8b acceptance through the real checkout UI (chain:node, contracts:deploy:local, mock-qiedex, `pnpm dev` WITH the worker and QIEDEX_API_URL/QIEDEX_ROUTER set, seeded dev DB): short of QUSDC → offer → exact swap → pay; >3% impact blocked; enough QUSDC → no offer; too little QIE; axe; screenshots to docs/screenshots/m8b/
+node scripts/check-landing.mjs             # real-browser check of the landing page (needs `pnpm dev` on :3000): 375 / 768 / 1280px, no overflow, fonts loaded, hero treatment, nav highlight, mobile menu, reduced motion, axe, console errors; screenshots to docs/screenshots/reskin/
+node scripts/check-wallet-order.mjs        # real-browser check that QIE Wallet is listed first on /login (needs `pnpm dev`)
+node scripts/smoke-prod.mjs <baseUrl> [publicInvoiceUrl]   # READ-ONLY production smoke test (GETs only): public pages, /api/health (db reachable, sync not stale), 404, security headers, no source maps, protected routes refuse anonymous callers
+powershell -File scripts/set-vercel-env.ps1 [-DryRun]   # FOUNDER ONLY: sets every PRODUCTION variable on the linked Vercel project (asks for APP_URL, DATABASE_URL, RESEND_API_KEY, EMAIL_FROM; generates the three secrets; values go to `vercel env add` through stdin, never to disk or the screen). Claude Code never runs it with real values
+node scripts/migrate-prod.mjs [--apply|--verify]   # FOUNDER ONLY, against tidewire_prod (reads PROD_DATABASE_URL from .env.mainnet in-process, never prints it): status / migrate deploy / read-only verification
+node scripts/check-sync-trigger.mjs        # LOCAL real-browser check with the WORKER STOPPED: an invoice paid in QUSDC reaches "Payment received" through the status-poll sync alone (needs chain:node, contracts:deploy:local, `pnpm --filter @tidewire/web dev`, seeded dev DB)
+node scripts/check-phase3.mjs              # real-browser check (needs `pnpm dev` on :3000, no sign-in): /docs /evidence /security /privacy /terms and the footer at 1280 / 768 / 375px (axe, overflow, console, 65-character text column, footer columns), the hamburger menu with mouse and keyboard only at 375 and 767px; screenshots to docs/screenshots/reskin/phase3/
+node scripts/check-hover.mjs               # real-browser check (needs `pnpm dev` and the seeded dev DB): every hover effect measured, the :focus-visible twins, touch (no hover state kept), reduced motion, sidebar/table/stat-tile hover, the hidden "Send payment" button on /app/payments/new and the user menu (Escape, outside click, route change, 375px)
+node scripts/check-app.mjs                 # LOCAL stack + seeded dev DB (run acceptance-m7-m8 first for rows): visits EVERY page at 1280 / 768 / 375px, screenshots to docs/screenshots/reskin/app/, axe on each, fails on horizontal overflow or console errors; also the phone tab bar and More sheet, the sidebar and the wallet chip
+node scripts/demo-journey-1.mjs            # DEMO VIDEO flow 1 (local chain only): create an invoice, open the public link, pay in QUSDC, see Paid. HEADED=1 SLOW_MO=120 DEMO_PAUSE=2500 to record; STOP_AT_WALLET=1 stops before the payment is sent
+node scripts/demo-journey-2.mjs            # DEMO VIDEO flow 2 (local chain + mock QIEDEX): payment link, Pay with QIE, see Paid (same flags)
 node scripts/oracle-check.mjs              # READ-ONLY: the QIE price feed on mainnet (interface, age, QIEDEX cross-check) and whether the network-fee estimate would be shown or hidden right now
 node scripts/acceptance-m7-m8.mjs            # M7+M8 acceptance through the real UI (needs chain:node, contracts:deploy:local, `pnpm dev` WITH the worker, seeded dev DB): invoice → send → pay at 390px → receipt, single-use / reusable / expiring links, axe on checkout and receipt; screenshots to docs/screenshots/m7-m8/
 pnpm test:e2e                # playwright (M14)
@@ -144,6 +155,27 @@ pnpm contracts:export-abi    # artifacts → packages/chain/src/abi.ts (CI check
 #   pnpm --filter @tidewire/contracts exec hardhat verify-token <address> --network qieMainnet   (read-only)
 pnpm typecheck && pnpm lint
 ```
+
+## Deployment commands (founder decisions, 27 Nov 2026)
+
+Everything runs on **Vercel's free Hobby plan** (no Railway, no Docker, no always-on worker): the web app is deployed with the Vercel CLI, and the work the worker used to do runs as `syncOnce` (`packages/core/src/sync/`) inside serverless functions, called by `/api/internal/sync` (GitHub pinger every 5 min plus one daily Vercel cron), by the public payment-status poll and by signed-in page loads. Full setup, variables, costs and checklist: `docs/DEPLOY.md`. The founder does ALL git work (commit, push, GitHub) and sets every secret value in the Vercel dashboard (or `vercel env add` typed by hand). The `vercel` CLI is installed globally and logged in by the founder in the VS Code terminal (browser login). `.vercelignore` keeps `.env*`, keys, `.git` and build output out of uploads; `.vercel` is git-ignored. `apps/worker` stays for local development only (`pnpm dev`); production does not depend on it.
+
+**Vercel (web, `apps/web`)**
+- Allowed any time: `vercel whoami`, `vercel ls`, `vercel inspect`, `vercel logs`, `vercel env ls` (names only), `vercel deploy` (preview).
+- When the founder says **"deploy"**: run `vercel deploy --prod`, then run `scripts/smoke-prod.mjs` (once it exists) against the new URL, and report the **URL, the deployment id and the smoke result**. When the founder says **"preview"**: run `vercel deploy` (preview) instead.
+- `vercel rollback` only when the founder explicitly asks for it.
+- The Vercel project is **not connected to the GitHub repository**: deployments happen only through the CLI, so a push never deploys anything. Never connect it (decline any "connect Git repository" prompt of `vercel link`).
+
+**Railway: not used.** Do not run any `railway` command. There is no always-on worker in production; the sync is `syncOnce` behind `/api/internal/sync` (needs `CRON_SECRET`, which the founder sets). Never call that endpoint yourself in production and never ask for or print `CRON_SECRET`.
+
+**After any deployment:** run `node scripts/smoke-prod.mjs <new url>` (read-only GETs; the sync check passes once the pinger or one manual sync has run) and report the result.
+
+**Production database:** `node scripts/migrate-prod.mjs` (`--apply`, `--verify`) is run by the founder, never by Claude Code. The seed refuses production in every form (`assertSeedAllowed`).
+
+**Forbidden, always**
+- `vercel env pull`, `vercel pull`, any command that writes secrets to disk, printing or logging env values (names only, e.g. `vercel env ls`), `--token` flags, pasting or storing tokens, reading the CLIs' local auth files, `git push`, committing, adding remotes.
+- Production database migrations and any mainnet transaction are run by the founder, never by Claude Code (rule 7 for mainnet scripts is unchanged).
+- Never print, read aloud or copy into a file the value of any secret. Variable names, file paths and counts are fine.
 
 ## Environment variables (validated in `packages/config/src/env.ts`)
 
@@ -164,6 +196,8 @@ QIEDEX_API_URL, QIEDEX_ROUTER         (optional; LOCAL mock only: on mainnet the
 FEE_ESTIMATE_CHAIN_ID                 (optional; which chain's gas price and QIE price feed the network-fee ESTIMATE reads; default CHAIN_ID; 1990 on a laptop previews what mainnet shows)
 SENTRY_DSN (optional), UPSTASH_REDIS_REST_URL/TOKEN (optional)
 MAINTENANCE_MODE=false
+CRON_SECRET                           (32+ random characters; protects /api/internal/sync; REQUIRED in production, Vercel's cron sends it as a Bearer token)
+LOCAL_PRODUCTION_CHECK=true           (LOCAL machine only: lets `next start` run a production build on the local chain; refused when VERCEL is set; never set it in Vercel)
 NEXT_PUBLIC_APP_URL, NEXT_PUBLIC_CHAIN_ID
 ```
 Contract addresses are **not** env vars; they come from `packages/chain/src/addresses.ts` (generated by the deploy script).

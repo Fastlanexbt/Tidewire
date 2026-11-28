@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 @import './tokens.css';
+@import './landing.css';
+@import './app-ui.css';
+@import './pages.css';
 
 html {
   background-color: var(--color-bg);
@@ -7,6 +10,14 @@ html {
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
   -webkit-text-size-adjust: 100%;
+  /* In-page links (#faq, #how-it-works) glide, below the floating nav pill. */
+  scroll-behavior: smooth;
+  scroll-padding-top: 96px;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
 
 body {

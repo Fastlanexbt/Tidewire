@@ -112,20 +112,20 @@ export function BatchReview({
           <TBody>
             {rows.map((row) => (
               <Tr key={row.row}>
-                <Td>{row.row}</Td>
-                <Td>{row.name || <span className="text-text-muted">(empty)</span>}</Td>
-                <Td>
+                <Td label="Row">{row.row}</Td>
+                <Td primary>{row.name || <span className="text-text-muted">(empty)</span>}</Td>
+                <Td label="Wallet">
                   <span className="whitespace-nowrap font-mono text-caption" title={row.wallet}>
                     {row.wallet.startsWith('0x') && row.wallet.length > 12
                       ? shortAddress(row.wallet)
                       : row.wallet || '(empty)'}
                   </span>
                 </Td>
-                <Td numeric>
+                <Td numeric label="Amount">
                   {row.amountDisplay ? `${row.amountDisplay} USD` : row.amount || '(empty)'}
                 </Td>
-                <Td>{row.reference}</Td>
-                <Td>
+                <Td label="Reference">{row.reference}</Td>
+                <Td label="Check">
                   <RowResult row={row} />
                 </Td>
               </Tr>

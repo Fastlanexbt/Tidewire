@@ -51,7 +51,7 @@ export function SetupChecklist({
                   aria-hidden="true"
                   className={`mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border text-caption font-semibold ${
                     complete
-                      ? 'border-success-600 bg-success-600 text-white'
+                      ? 'border-success-600 bg-success-600 text-text-inverse'
                       : 'border-border-strong bg-surface text-text-muted'
                   }`}
                 >

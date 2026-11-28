@@ -36,6 +36,31 @@ export const NAV_ITEMS: readonly NavItem[] = [
   },
 ];
 
+/** The four destinations that get a slot in the phone's bottom tab bar; everything else is under "More". */
+export const TAB_HREFS = ['/app', '/app/payments', '/app/invoices', '/app/links'] as const;
+const TAB_LABELS: Record<string, string> = {
+  '/app': 'Overview',
+  '/app/payments': 'Payments',
+  '/app/invoices': 'Invoices',
+  '/app/links': 'Links',
+};
+export const TAB_ITEMS = TAB_HREFS.map((href) => {
+  const item = NAV_ITEMS.find((i) => i.href === href) as NavItem;
+  return { ...item, label: TAB_LABELS[href] ?? item.label };
+});
+export const MORE_ITEMS = NAV_ITEMS.filter(
+  (i) => !(TAB_HREFS as readonly string[]).includes(i.href),
+);
+
+/** The name of the section a path belongs to, for the top bar ("Payments", "Send payment", "New invoice"). */
+export function sectionTitle(pathname: string): string {
+  if (pathname === '/app/payments/new') return 'Send payment';
+  if (pathname === '/app/invoices/new') return 'New invoice';
+  const item = NAV_ITEMS.find((i) => isActive(pathname, i.href) && i.href !== '/app');
+  if (item) return item.label;
+  return pathname === '/app' ? 'Overview' : 'Tidewire';
+}
+
 /** `/app` is active only on itself; every other item is active on its own pages and their children. */
 export function isActive(pathname: string, href: string): boolean {
   if (href === '/app') return pathname === '/app';

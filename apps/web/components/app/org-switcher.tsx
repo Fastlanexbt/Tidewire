@@ -18,11 +18,13 @@ export function OrgSwitcher({
   active,
   orgs,
   interactive = true,
+  triggerClassName = 'max-w-56',
 }: {
   active: OrgOption | null;
   orgs: OrgOption[];
   /** False in the design showcase, where there is no session to switch. */
   interactive?: boolean;
+  triggerClassName?: string;
 }) {
   const router = useRouter();
   const [creating, setCreating] = useState(false);
@@ -44,12 +46,12 @@ export function OrgSwitcher({
     <>
       <Popover
         label="switch organization"
-        triggerClassName="max-w-56"
+        triggerClassName={triggerClassName}
         trigger={
           <span className="flex items-center gap-2 truncate">
             <span
               aria-hidden="true"
-              className="flex size-6 shrink-0 items-center justify-center rounded-md bg-brand-100 text-caption font-semibold text-brand-700"
+              className="flex size-6 shrink-0 items-center justify-center rounded-input bg-brand-100 text-caption font-semibold text-brand-700"
             >
               {(active?.name ?? '?').slice(0, 1).toUpperCase()}
             </span>
@@ -69,7 +71,7 @@ export function OrgSwitcher({
                       type="button"
                       aria-current={current ? 'true' : undefined}
                       onClick={() => void switchTo(org.id, close)}
-                      className="flex w-full items-center justify-between gap-3 rounded-md px-2 py-2 text-left text-body hover:bg-surface-2"
+                      className="flex w-full items-center justify-between gap-3 rounded-input px-2 py-2 text-left text-body hover:bg-surface-2"
                     >
                       <span className="truncate font-medium">{org.name}</span>
                       <span className="shrink-0 text-caption text-text-muted">
@@ -92,7 +94,7 @@ export function OrgSwitcher({
                   close();
                   setCreating(true);
                 }}
-                className="w-full rounded-md px-2 py-2 text-left text-body font-medium text-brand-600 hover:bg-surface-2"
+                className="w-full rounded-input px-2 py-2 text-left text-body font-medium text-brand-600 hover:bg-surface-2"
               >
                 Create organization
               </button>

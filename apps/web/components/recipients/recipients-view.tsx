@@ -106,6 +106,7 @@ export function RecipientsView({ initial }: { initial: Page }) {
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow="People"
         title="Recipients"
         description="The people and companies you pay."
         action={
@@ -197,15 +198,15 @@ export function RecipientsView({ initial }: { initial: Page }) {
             <TBody>
               {items.map((r) => (
                 <Tr key={r.id}>
-                  <Td>
+                  <Td primary>
                     <span className="block font-medium text-text">{r.name}</span>
                     {r.email ? (
                       <span className="block text-caption text-text-muted">{r.email}</span>
                     ) : null}
                   </Td>
-                  <Td>{r.type === 'BUSINESS' ? 'Business' : 'Individual'}</Td>
-                  <Td>{countryName(r.country)}</Td>
-                  <Td>
+                  <Td label="Type">{r.type === 'BUSINESS' ? 'Business' : 'Individual'}</Td>
+                  <Td label="Country">{countryName(r.country)}</Td>
+                  <Td label="Wallet">
                     <span className="inline-flex items-center gap-1">
                       <span
                         className="font-mono text-caption text-text-muted"

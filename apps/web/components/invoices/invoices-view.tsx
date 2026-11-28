@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { PageHeader } from '@/components/app/page-header';
+import { StatTile } from '@/components/app/stat-tile';
 import { StatusBadge } from '@/components/app/status-badge';
 import type { InvoiceStatus } from '@/components/app/status-badge';
 import { ButtonLink } from '@/components/ui/button-link';
@@ -44,20 +45,12 @@ function Stat({
   tone?: 'danger' | 'success';
 }) {
   return (
-    <div className="rounded-lg border border-border bg-surface p-4 shadow-xs">
-      <dt className="text-caption text-text-muted">{label}</dt>
-      <dd
-        className={`t-amount mt-1 text-h2 font-semibold ${
-          tone === 'danger'
-            ? 'text-danger-600'
-            : tone === 'success'
-              ? 'text-success-600'
-              : 'text-text'
-        }`}
-      >
-        {value} <span className="text-caption font-medium text-text-muted">USD</span>
-      </dd>
-    </div>
+    <StatTile
+      label={label}
+      value={value}
+      unit="USD"
+      tone={tone === 'danger' ? 'attention' : 'default'}
+    />
   );
 }
 
@@ -141,6 +134,7 @@ export function InvoicesView({ initial }: { initial: InvoicesPage }) {
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow="Billing"
         title="Invoices"
         description="Bill clients anywhere and get paid in digital dollars."
         action={<ButtonLink href="/app/invoices/new">New invoice</ButtonLink>}
@@ -165,7 +159,7 @@ export function InvoicesView({ initial }: { initial: InvoicesPage }) {
             onClick={() => void load(t.id)}
             className={`h-9 rounded-full border px-4 text-body font-medium transition-colors ${
               tab === t.id
-                ? 'border-brand-600 bg-brand-600 text-white'
+                ? 'border-brand-900 bg-brand-900 text-text-inverse'
                 : 'border-border-strong bg-surface text-text hover:bg-surface-2'
             }`}
           >
@@ -204,19 +198,21 @@ export function InvoicesView({ initial }: { initial: InvoicesPage }) {
             <TBody>
               {rows.map((invoice) => (
                 <Tr key={invoice.id}>
-                  <Td>
+                  <Td primary>
                     <RowButton onClick={() => setOpenId(invoice.id)}>{invoice.number}</RowButton>
                   </Td>
-                  <Td>{invoice.customer.name}</Td>
-                  <Td>
+                  <Td label="Customer">{invoice.customer.name}</Td>
+                  <Td label="Due">
                     <span className="whitespace-nowrap text-text-muted">
                       {formatDateUtc(invoice.dueDate)}
                     </span>
                   </Td>
-                  <Td>
+                  <Td label="Status">
                     <StatusBadge kind="invoice" status={invoice.status as InvoiceStatus} />
                   </Td>
-                  <Td numeric>{invoice.total.display} USD</Td>
+                  <Td numeric label="Amount">
+                    {invoice.total.display} USD
+                  </Td>
                 </Tr>
               ))}
             </TBody>

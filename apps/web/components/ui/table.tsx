@@ -19,7 +19,7 @@ export function Table({
 }) {
   return (
     <div
-      className="overflow-auto rounded-lg border border-border bg-surface"
+      className="relative overflow-auto rounded-card border border-border bg-surface"
       style={maxHeight ? { maxHeight } : undefined}
       // A scrolling region must be reachable by keyboard (axe: scrollable-region-focusable).
       // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
@@ -27,7 +27,7 @@ export function Table({
       role="region"
       aria-label={caption}
     >
-      <table className="w-full border-collapse text-left text-body">
+      <table className="tw-stack w-full border-collapse text-left text-body">
         <caption className="sr-only">{caption}</caption>
         {children}
       </table>
@@ -44,7 +44,12 @@ export function TBody({ children }: { children: ReactNode }) {
 }
 
 export function Tr({ children }: { children: ReactNode }) {
-  return <tr className="hover:bg-surface-2/60">{children}</tr>;
+  // A light tint on hover, and the same tint while a link or button inside the row has keyboard focus.
+  return (
+    <tr className="transition-colors duration-150 hover:bg-surface-2/60 has-[:focus-visible]:bg-surface-2/60">
+      {children}
+    </tr>
+  );
 }
 
 export function Th({
@@ -65,11 +70,21 @@ export function Th({
 
 export function Td({
   numeric = false,
+  label,
+  primary = false,
   className = '',
   ...props
-}: { numeric?: boolean } & TdHTMLAttributes<HTMLTableCellElement>) {
+}: {
+  numeric?: boolean;
+  /** The cell that names the row (shown as the card title on a phone). */
+  primary?: boolean;
+  /** The column name, shown beside the value when the row becomes a stacked card on a phone. */
+  label?: string;
+} & TdHTMLAttributes<HTMLTableCellElement>) {
   return (
     <td
+      data-label={primary ? undefined : label}
+      data-primary={primary ? '' : undefined}
       {...props}
       className={`px-4 py-3 align-middle ${numeric ? 't-amount text-right' : ''} ${className}`}
     />

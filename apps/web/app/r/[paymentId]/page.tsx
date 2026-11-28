@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { CheckoutFrame } from '@/components/checkout/checkout-frame';
 import { PrintButton } from '@/components/checkout/print-button';
+import { buttonClass } from '@/components/ui/button-styles';
 import { CopyButton } from '@/components/ui/copy-button';
 import { toReceiptView } from '@/lib/api/commerce-views';
 import { formatDateTimeUtc, shortAddress } from '@/lib/format';
@@ -26,7 +27,7 @@ function Row({
     <div
       className={`flex items-baseline justify-between gap-4 py-2 ${strong ? 'font-semibold' : ''}`}
     >
-      <dt className={strong ? '' : 'text-[#6B665E]'}>{label}</dt>
+      <dt className={strong ? '' : 'text-text-muted'}>{label}</dt>
       <dd className="text-right">{children}</dd>
     </div>
   );
@@ -52,10 +53,10 @@ export default async function ReceiptPage({ params }: { params: Promise<{ paymen
     <CheckoutFrame organizationName={receipt.organizationName}>
       <article
         aria-labelledby="receipt-title"
-        className="rounded-md border border-border bg-white p-5 text-[14px] leading-6 text-[#1C1A17] shadow-sm sm:p-8"
+        className="tw-print-sheet rounded-card border border-border bg-surface p-5 text-body-lg text-text shadow-soft sm:p-8"
       >
         <header className="flex items-start justify-between gap-4">
-          <h1 id="receipt-title" className="text-[22px] leading-7 font-semibold">
+          <h1 id="receipt-title" className="text-[26px] font-semibold leading-8 tracking-[-0.03em]">
             {RECEIPT.title}
           </h1>
           {explorer ? (
@@ -63,18 +64,18 @@ export default async function ReceiptPage({ params }: { params: Promise<{ paymen
               href={explorer}
               target="_blank"
               rel="noreferrer noopener"
-              className="rounded-full border border-[#17664C] px-3 py-1 text-[12px] font-semibold text-[#17664C] underline-offset-4 hover:underline"
+              className="rounded-full border border-brand-600 px-3 py-1 text-caption font-semibold text-brand-600 underline-offset-4 hover:underline"
             >
               ✓ {RECEIPT.verified}
             </a>
           ) : (
-            <span className="rounded-full border border-[#17664C] px-3 py-1 text-[12px] font-semibold text-[#17664C]">
+            <span className="rounded-full border border-brand-600 px-3 py-1 text-caption font-semibold text-brand-600">
               ✓ {RECEIPT.verified}
             </span>
           )}
         </header>
 
-        <dl className="mt-4 divide-y divide-[#E6E2DA]">
+        <dl className="mt-6 divide-y divide-border">
           <Row label={RECEIPT.from}>{payer}</Row>
           <Row label={RECEIPT.to}>{payee}</Row>
           <Row label={RECEIPT.date}>{formatDateTimeUtc(receipt.completedAt)}</Row>
@@ -90,11 +91,11 @@ export default async function ReceiptPage({ params }: { params: Promise<{ paymen
           </Row>
         </dl>
 
-        <section aria-labelledby="txid" className="mt-4">
-          <h2 id="txid" className="text-[11px] tracking-wide text-[#6B665E] uppercase">
+        <section aria-labelledby="txid" className="mt-6">
+          <h2 id="txid" className="t-eyebrow text-text-muted">
             {RECEIPT.txId}
           </h2>
-          <p className="flex items-start gap-1 break-all font-mono text-[12px]">
+          <p className="mt-1 flex items-start gap-1 break-all font-mono text-caption">
             {receipt.txHash}
             <CopyButton value={receipt.txHash} label="Transaction ID" />
           </p>
@@ -103,7 +104,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ paymen
               href={explorer}
               target="_blank"
               rel="noreferrer noopener"
-              className="mt-1 inline-block text-[13px] font-medium text-brand-600 underline underline-offset-4"
+              className="mt-2 inline-block text-body font-medium text-brand-600 underline underline-offset-4"
             >
               View on QIE Explorer
             </a>
@@ -111,10 +112,10 @@ export default async function ReceiptPage({ params }: { params: Promise<{ paymen
         </section>
       </article>
 
-      <div className="flex flex-wrap justify-center gap-3 print:hidden">
+      <div className="tw-no-print flex flex-wrap justify-center gap-3">
         <a
           href={`/api/v1/public/receipts/${receipt.paymentId}/pdf`}
-          className="inline-flex h-10 items-center rounded-md bg-brand-600 px-4 text-body font-medium text-text-inverse hover:bg-brand-700"
+          className={buttonClass({ size: 'md' })}
         >
           Download PDF
         </a>

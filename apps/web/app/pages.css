@@ -1,0 +1,151 @@
+/*
+ * The public content pages (/docs, /evidence, /security, /privacy, /terms): one flat white card on the off-white page,
+ * with a text column of about 65 characters. Tokens only, no hex colours, no gradients, no glass.
+ */
+.tw-page {
+  background: var(--color-bg);
+}
+.tw-page-card {
+  padding: 28px 20px 36px;
+  border-radius: var(--radius-card-lg);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+@media (min-width: 768px) {
+  .tw-page-card {
+    padding: 56px 64px 64px;
+    border-radius: var(--radius-card-xl);
+  }
+}
+
+/* Reading text: 17px on 1.65, every block at most 65 characters wide. `.tw-wide` blocks (lists of hashes) may be wider. */
+.tw-prose {
+  font-size: 17px;
+  line-height: 1.65;
+  color: var(--color-text);
+}
+.tw-prose > * {
+  max-width: 65ch;
+}
+.tw-prose > .tw-wide {
+  max-width: none;
+}
+.tw-prose > * + * {
+  margin-top: 16px;
+}
+.tw-prose h2 {
+  margin-top: 48px;
+  font-size: 26px;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  scroll-margin-top: 96px;
+}
+.tw-prose h3 {
+  margin-top: 28px;
+  font-size: 18px;
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.tw-prose h2 + *,
+.tw-prose h3 + * {
+  margin-top: 12px;
+}
+.tw-prose ul,
+.tw-prose ol {
+  padding-left: 1.4em;
+}
+.tw-prose ul {
+  list-style: disc;
+}
+.tw-prose ol {
+  list-style: decimal;
+}
+.tw-prose li + li {
+  margin-top: 8px;
+}
+.tw-prose li::marker {
+  color: var(--color-text-subtle);
+}
+.tw-prose strong {
+  font-weight: 600;
+}
+.tw-prose code {
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  background: var(--color-surface-2);
+  overflow-wrap: anywhere;
+}
+.tw-prose a {
+  color: var(--color-brand-600);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--color-brand-600) 40%, transparent);
+  overflow-wrap: anywhere;
+  transition:
+    color var(--motion-fast) var(--motion-ease),
+    text-decoration-color var(--motion-fast) var(--motion-ease);
+}
+.tw-prose a:focus-visible {
+  color: var(--color-brand-700);
+  text-decoration-color: currentColor;
+}
+@media (hover: hover) {
+  .tw-prose a:hover {
+    color: var(--color-brand-700);
+    text-decoration-color: currentColor;
+  }
+}
+
+/* A quiet callout: the draft notice, "not covered", the honest limits. */
+.tw-note {
+  padding: 16px 20px;
+  border-radius: var(--radius-card);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  font-size: 16px;
+  line-height: 1.6;
+}
+.tw-note strong {
+  display: block;
+  margin-bottom: 2px;
+}
+
+/* Label and value rows (addresses, transaction IDs, fees). They stack on a phone and sit side by side from 768px. */
+.tw-rows {
+  border-top: 1px solid var(--color-border);
+}
+.tw-rows > div {
+  display: grid;
+  gap: 4px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+@media (min-width: 768px) {
+  .tw-rows > div {
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 24px;
+  }
+}
+.tw-rows dt {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 20px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+.tw-rows dd {
+  min-width: 0;
+  font-size: 16px;
+  line-height: 24px;
+}
+.tw-mono {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}

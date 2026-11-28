@@ -34,7 +34,7 @@ export default async function PublicLinkPage({ params }: { params: Promise<{ slu
           {link.title}
         </h1>
         {link.description ? <p className="text-body text-text-muted">{link.description}</p> : null}
-        <p className="pt-2 text-h2 font-semibold text-text">
+        <p className="pt-2 text-[clamp(36px,6vw,52px)] font-semibold leading-none tracking-[-0.04em] text-text">
           <span className="t-amount">{formatAmount(amount)}</span> USD
         </p>
         {link.expiresAt && state === 'ACTIVE' ? (

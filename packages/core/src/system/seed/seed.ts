@@ -114,12 +114,35 @@ export const HARDHAT_ADDRESSES = {
 /** The same payer wallet pays the seeded PAID invoice (Hardhat account #7). */
 const SEED_PAYER = '0x14dC79964da2C08b23698B3D3cc7Ca32193d9955';
 
-/** Throws unless seeding is allowed in this environment. */
+/**
+ * Throws unless seeding is allowed in this environment. The seed creates demo users with a PUBLISHED password, so it must
+ * never reach a production database, whichever way that database is named or configured: production mode, Vercel, QIE
+ * Mainnet, a public https address, or a database whose name says "prod". Only variable names are ever mentioned.
+ */
 export function assertSeedAllowed(env: Record<string, string | undefined>): void {
-  if (env.NODE_ENV === 'production') {
-    throw new Error(
-      'Refusing to seed: NODE_ENV=production. The seed is for local development only.',
-    );
+  const refuse = (why: string): never => {
+    throw new Error(`Refusing to seed: ${why}. The seed is for local development only.`);
+  };
+  if (env.NODE_ENV === 'production') refuse('NODE_ENV=production');
+  if (env.VERCEL) refuse('this is running on Vercel');
+  if (env.CHAIN_ID === '1990' || env.NEXT_PUBLIC_CHAIN_ID === '1990') {
+    refuse('CHAIN_ID is 1990 (QIE Mainnet)');
+  }
+  // Parse first, decide after: the refusal must never be thrown inside a try block that swallows errors.
+  const parse = (value: string | undefined): URL | null => {
+    try {
+      return value ? new URL(value) : null;
+    } catch {
+      return null; // an unparsable value is the environment check's problem, not the seed's
+    }
+  };
+  const app = parse(env.APP_URL);
+  if (app && app.protocol === 'https:' && !/^(localhost|127\.0\.0\.1)$/.test(app.hostname)) {
+    refuse('APP_URL is a public https address');
+  }
+  const database = parse(env.DATABASE_URL);
+  if (database && /prod/i.test(database.pathname)) {
+    refuse('DATABASE_URL names a production database');
   }
 }
 

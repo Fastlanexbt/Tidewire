@@ -121,6 +121,7 @@ export function BatchesView({
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow="Payouts"
         title="Batch payouts"
         description="Pay many people in one transaction from a CSV file."
       />
@@ -195,17 +196,19 @@ export function BatchesView({
                 const look = LOOK[b.status] ?? { tone: 'neutral' as const, label: b.status };
                 return (
                   <Tr key={b.id}>
-                    <Td>{b.name}</Td>
-                    <Td>
+                    <Td primary>{b.name}</Td>
+                    <Td label="Created">
                       <span className="whitespace-nowrap text-text-muted">
                         {formatDateTimeUtc(b.createdAt)}
                       </span>
                     </Td>
-                    <Td>
+                    <Td label="Status">
                       <Badge tone={look.tone}>{look.label}</Badge>
                     </Td>
-                    <Td numeric>{b.rowCount}</Td>
-                    <Td numeric>
+                    <Td numeric label="Payments">
+                      {b.rowCount}
+                    </Td>
+                    <Td numeric label="Total">
                       <span className="whitespace-nowrap">{b.total.display} USD</span>
                     </Td>
                     <Td>
@@ -224,7 +227,7 @@ export function BatchesView({
                         ) : null}
                         <a
                           href={`/api/v1/batches/${b.id}/report.csv`}
-                          className="inline-flex h-10 items-center rounded-md border border-border-strong bg-surface px-4 text-body font-medium text-text hover:bg-surface-2"
+                          className="inline-flex h-10 items-center justify-center rounded-button border border-border-strong bg-surface px-4 text-body font-semibold text-text transition-colors hover:bg-surface-2"
                         >
                           Report<span className="sr-only"> for {b.name} (CSV)</span>
                         </a>

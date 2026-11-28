@@ -142,6 +142,7 @@ export function SendPayment({
   return (
     <div className="mx-auto max-w-[35rem] space-y-6">
       <PageHeader
+        eyebrow="Payouts"
         title="Send payment"
         description="Pay one recipient in digital dollars. You see the fee before you confirm."
       />
@@ -179,7 +180,7 @@ export function SendPayment({
                   value={filter}
                   onChange={(e) => setFilter(e.target.value)}
                 />
-                <ul className="max-h-80 divide-y divide-border overflow-auto rounded-lg border border-border">
+                <ul className="max-h-80 divide-y divide-border overflow-auto rounded-card border border-border">
                   {visible.map((r) => (
                     <li key={r.id}>
                       <button
@@ -266,7 +267,7 @@ export function SendPayment({
         {step === 'review' && recipient && quote ? (
           <div className="space-y-5">
             <h2 className="text-h2 font-semibold text-text">Review</h2>
-            <div className="rounded-lg border border-border p-4 text-body">
+            <div className="rounded-card border border-border p-4 text-body">
               <p className="t-caption text-text-muted">Paying</p>
               <p className="font-medium text-text">{recipient.name}</p>
               <p className="font-mono text-caption text-text-muted break-all">

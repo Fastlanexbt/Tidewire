@@ -23,6 +23,7 @@ import { createPayWithQie } from '../chain/pay-with-qie';
 import type { PayWithQieResult } from '../chain/pay-with-qie';
 import { readPayoutConfig } from '../chain/payout-config';
 import { webEnv } from '../env';
+import { syncForStatusPoll } from '../sync';
 
 /** Everything the route toolkit needs, injected so tests can run the real handlers on the test database. */
 export interface ApiDeps {
@@ -43,6 +44,11 @@ export interface ApiDeps {
   networkFee(input: { action: FeeAction; lines?: number }): Promise<NetworkFeeResult>;
   /** Pay with QIE: the swap a payer short of QUSDC can sign (or why not). The token and router are Tidewire's, never the browser's. */
   payWithQie(input: { amountOutUnits: bigint; payer: string }): Promise<PayWithQieResult>;
+  /**
+   * A short payment sync for the public status poll (production has no always-on worker). Never throws; optional so
+   * tests that do not exercise it need not provide one.
+   */
+  syncForStatus?(): Promise<void>;
 }
 
 /** Shared by every route: the host, URL and chain that wallet challenges are issued for. */
@@ -107,6 +113,7 @@ export function getApiDeps(): ApiDeps {
         chainId: server.CHAIN_ID,
         token: async () => (await readPayoutConfig(server.CHAIN_ID, server.QIE_RPC_URLS)).token,
       }),
+      syncForStatus: syncForStatusPoll,
     };
   }
   return defaults;

@@ -3,7 +3,7 @@ export function Skeleton({ className = '' }: { className?: string }) {
   return (
     <div
       aria-hidden="true"
-      className={`rounded-md bg-surface-2 [animation:tw-skeleton_1.4s_ease-in-out_infinite] ${className}`}
+      className={`rounded-input bg-surface-2 [animation:tw-skeleton_1.4s_ease-in-out_infinite] ${className}`}
     />
   );
 }
@@ -14,7 +14,7 @@ export function TableSkeleton({ rows = 5, columns = 4 }: { rows?: number; column
       role="status"
       aria-busy="true"
       aria-label="Loading"
-      className="divide-y divide-border rounded-lg border border-border bg-surface"
+      className="divide-y divide-border rounded-card border border-border bg-surface"
     >
       {Array.from({ length: rows }, (_, row) => (
         <div

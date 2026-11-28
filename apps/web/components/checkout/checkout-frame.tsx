@@ -34,12 +34,12 @@ export function CheckoutFrame({
           <img
             src={logoUrl}
             alt=""
-            className="size-10 rounded-md border border-border object-contain"
+            className="size-10 rounded-input border border-border object-contain"
           />
         ) : (
           <span
             aria-hidden="true"
-            className="flex size-10 items-center justify-center rounded-md bg-brand-600 text-h3 font-semibold text-text-inverse"
+            className="flex size-10 items-center justify-center rounded-input bg-brand-600 text-h3 font-semibold text-text-inverse"
           >
             {organizationName.trim().charAt(0).toUpperCase() || '·'}
           </span>

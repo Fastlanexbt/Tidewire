@@ -54,7 +54,7 @@ export function BatchStatus({ initial, onNew }: { initial: BatchDetailView; onNe
         <div className="flex flex-wrap gap-2">
           <a
             href={`/api/v1/batches/${batch.id}/report.csv`}
-            className="inline-flex h-10 items-center rounded-md border border-border-strong bg-surface px-4 text-body font-medium text-text hover:bg-surface-2"
+            className="inline-flex h-10 items-center justify-center rounded-button border border-border-strong bg-surface px-4 text-body font-semibold text-text transition-colors hover:bg-surface-2"
           >
             Download report (CSV)
           </a>
@@ -105,20 +105,22 @@ export function BatchStatus({ initial, onNew }: { initial: BatchDetailView; onNe
             const why = failureText(line.failureCode, null);
             return (
               <Tr key={line.id}>
-                <Td>{line.position}</Td>
-                <Td>
+                <Td label="No.">{line.position}</Td>
+                <Td primary>
                   {line.name}
                   {line.reference ? (
                     <span className="block text-caption text-text-muted">{line.reference}</span>
                   ) : null}
                 </Td>
-                <Td>
+                <Td label="Wallet">
                   <span className="font-mono text-caption" title={line.wallet}>
                     {shortAddress(line.wallet)}
                   </span>
                 </Td>
-                <Td numeric>{line.amount.display} USD</Td>
-                <Td>
+                <Td numeric label="Amount">
+                  {line.amount.display} USD
+                </Td>
+                <Td label="Status">
                   <StatusBadge status={line.status as PaymentStatus} />
                   {why ? <span className="block text-caption text-text-muted">{why}</span> : null}
                 </Td>

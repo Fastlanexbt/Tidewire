@@ -26,6 +26,7 @@ export function UserMenu({
     <Popover
       label="account menu"
       align="right"
+      sheetOnPhone
       trigger={
         <span className="flex items-center gap-2">
           <span

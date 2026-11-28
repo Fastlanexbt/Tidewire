@@ -24,3 +24,20 @@ packages/contracts/feasibility-report-*
 # Safety net: a secrets file saved without the leading dot must never be committed.
 # (The app reads ".env"; rename "env" to ".env".)
 /env
+
+# Deployment tooling: local CLI link folders and key material must never be committed.
+.vercel
+.railway
+*.pem
+*.key
+*.p12
+*.pfx
+
+# The secrets file read by scripts/set-vercel-env.ps1 (also covered by .env.*, listed here on purpose, at any depth).
+.env.vercel-secrets
+
+# Local scratch folders (anything throw-away: notes, probes, copied configs)
+scratch/
+.scratch/
+tmp/
+.tmp/

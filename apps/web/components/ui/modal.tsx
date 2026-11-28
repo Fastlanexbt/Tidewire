@@ -44,7 +44,7 @@ function CloseButton({ onClose }: { onClose: () => void }) {
       type="button"
       onClick={onClose}
       aria-label="Close"
-      className="flex size-8 shrink-0 items-center justify-center rounded-md text-text-muted hover:bg-surface-2 hover:text-text"
+      className="flex size-8 shrink-0 items-center justify-center rounded-input text-text-muted hover:bg-surface-2 hover:text-text"
     >
       <svg
         aria-hidden="true"
@@ -105,14 +105,17 @@ export function Drawer({
   description,
   children,
   side = 'right',
-}: BaseProps & { side?: 'left' | 'right' }) {
+}: BaseProps & { side?: 'left' | 'right' | 'bottom' }) {
   const { ref, handleClose, handleBackdrop } = useNativeDialog(open, onClose);
   const titleId = useId();
   const descriptionId = useId();
   const position =
     side === 'right'
-      ? 'right-0 left-auto border-l [animation:tw-drawer-in_200ms_ease-out]'
-      : 'left-0 right-auto border-r [animation:tw-drawer-in-left_200ms_ease-out]';
+      ? 'inset-y-0 right-0 left-auto h-dvh max-h-none w-full max-w-md border-l sm:w-[28rem] [animation:tw-drawer-in_200ms_ease-out]'
+      : side === 'left'
+        ? 'inset-y-0 left-0 right-auto h-dvh max-h-none w-full max-w-md border-r sm:w-[28rem] [animation:tw-drawer-in-left_200ms_ease-out]'
+        : // a bottom sheet: full width, rounded top corners, as tall as its content (at most 85% of the screen)
+          'inset-x-0 bottom-0 top-auto h-auto max-h-[85dvh] w-full max-w-none rounded-t-card-lg border-t [animation:tw-sheet-in_200ms_ease-out]';
   return (
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
     <dialog
@@ -121,7 +124,7 @@ export function Drawer({
       aria-describedby={description ? descriptionId : undefined}
       onClose={handleClose}
       onClick={handleBackdrop}
-      className={`fixed inset-y-0 m-0 h-dvh max-h-none w-full max-w-md border-border bg-surface p-0 text-text shadow-lg sm:w-[28rem] ${position}`}
+      className={`fixed m-0 border-border bg-surface p-0 text-text shadow-lg ${position}`}
     >
       <div className="flex h-full flex-col">
         <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-4">

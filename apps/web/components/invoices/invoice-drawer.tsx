@@ -151,7 +151,7 @@ function DrawerBody({
         ) : null}
         <a
           href={`/api/v1/invoices/${invoice.id}/pdf`}
-          className="inline-flex h-10 items-center rounded-md border border-border-strong bg-surface px-4 text-body font-medium text-text hover:bg-surface-2"
+          className="inline-flex h-10 items-center justify-center rounded-button border border-border-strong bg-surface px-4 text-body font-semibold text-text transition-colors hover:bg-surface-2"
         >
           Download PDF
         </a>

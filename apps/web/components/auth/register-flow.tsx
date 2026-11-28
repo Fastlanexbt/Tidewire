@@ -121,6 +121,7 @@ export function RegisterFlow() {
   if (!type) {
     return (
       <AuthCard
+        step={1}
         title="How will you use Tidewire?"
         subtitle="Choose an account type. You can change how you use it later."
         footer={footer}
@@ -133,7 +134,7 @@ export function RegisterFlow() {
               role="radio"
               aria-checked={false}
               onClick={() => setType(t.type)}
-              className="rounded-lg border border-border-strong bg-surface p-4 text-left hover:border-brand-500 hover:bg-brand-50"
+              className="rounded-card border border-border-strong bg-surface p-4 text-left hover:border-brand-500 hover:bg-brand-50"
             >
               <span className="block text-h3 font-semibold text-text">{t.title}</span>
               <span className="block text-body text-text-muted">{t.blurb}</span>
@@ -156,6 +157,7 @@ export function RegisterFlow() {
   const handleError = handleStatus.state === 'bad' ? handleStatus.message : fieldErrors.handle;
   return (
     <AuthCard
+      step={2}
       title={type === 'INDIVIDUAL' ? 'Create your account' : 'Create your business account'}
       subtitle={type === 'INDIVIDUAL' ? 'Individual account' : 'Business account'}
       footer={footer}

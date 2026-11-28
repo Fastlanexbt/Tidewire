@@ -10,6 +10,10 @@
 
 Avoid: neon, gradients on functional UI, glassmorphism, coin icons, rocket emojis, dark-mode-by-default "trading" aesthetics, decorative animation.
 
+> **Reskin phase 1 (founder brief, `docs/TIDEWIRE_RESKIN_PROMPT.md`, 26 Nov 2026) supersedes parts of §2 and §3 below.** Colours are unchanged. New: **Inter Tight** (400, 500, 600) replaces Geist and Instrument Serif; **IBM Plex Mono** (400, 500) replaces Geist Mono and is for eyebrow labels, hashes and status chips; money amounts are Inter Tight 600 (table-size amounts 500) with tabular numerals. Radius scale: 12 inputs, 20 / 28 / 32 cards, full for buttons, chips and the nav. Buttons are pills (`--radius-button`). The landing page and the auth pages may use the frosted nav pill, the hero photo overlay, soft card washes and gradient icon tiles, all defined in `app/landing.css` from tokens; **functional UI (tables, forms, the app shell) stays flat**. Motion is limited to fade-and-rise reveals, the hero load sequence, looping mini-diagrams and button presses, all off under `prefers-reduced-motion`. The sizes and families in the tables below are the pre-reskin values; `app/tokens.css` is the source of truth.
+>
+> **Reskin phase 2 (the signed-in app and the public payment pages).** The shell is flat: a white sidebar (logo, organization switcher, nav with the current item as a light pill) and a top bar (organization / section, **wallet chip**, user menu); on a phone the sidebar becomes a **bottom tab bar** (Overview, Payments, Invoices, Links) plus a **More** bottom sheet. The wallet chip lists ONE merged wallet list (QIE Wallet first), shows the shortened address with a "QIE Mainnet" badge, and a global **wrong-network banner** with "Switch network" appears under the top bar when the connected wallet is on another chain. Shared patterns: `StatTile` (mono label, big tight amount, helper), `AddressDisplay` (short mono address or transaction hash with copy and an explorer link; `full` for token addresses), the one **status chip** map (`status-badge.tsx`: every status has a label AND an icon, tones pass AA, a test computes it), `ConfirmationPanel` (rows plus "n of m checks passed", every check computed from real values in `lib/checkout/checks.ts`), tables that become **stacked cards on phones** (`Td label` / `Td primary`, no sideways scroll), the page header pattern (mono eyebrow, title, helper line, primary action), calm empty and error states (no illustration, error id shown), toasts at the top on phones and bottom right from `sm` up, the 404 and 500 pages (`StatusPage`) and the sign-up **step indicator**. Print rules for the receipt are in `app/app-ui.css`. Money amounts are formatted in the UI only; there is no token selector on payment forms (payments are in QUSDC; paying with QIE exists only as the checkout swap).
+
 ---
 
 ## 2. Tokens (`apps/web/app/tokens.css`)
@@ -136,6 +140,28 @@ Badges always include text (never color alone).
 
 **Copy voice:** short, plain, calm. "Payment sent. We're confirming it on QIE. This usually takes a few seconds." Not "Tx broadcasted 🚀".
 
+### Hover and focus (reskin phase 3)
+
+**Three rules for every effect below.** (1) Every hover rule lives inside `@media (hover: hover)` (Tailwind's `hover:` variant already does this; hand-written CSS wraps it), so a phone never keeps a "stuck" hover after a tap. (2) Every hover has a matching `:focus-visible` style, so keyboard users get the same feedback; a card uses `:has(:focus-visible)` (a control inside it has keyboard focus), so a mouse click on its button does not hold the lift. (3) Under `prefers-reduced-motion: reduce` nothing moves: the lift, the icon scale and the arrow nudge are removed, while colour, shadow and edge changes stay. The values come from tokens (`--motion-fast` 150ms, `--motion-base` 200ms, `--motion-hover` 220ms, `--hover-lift` -3px, `--hover-tile-scale` 1.06, `--hover-nudge` 3px, `--shadow-lift`, `--shadow-lift-dark`, `--shadow-pill-lift`), all in `tokens.css`. Movement uses the `translate` and `scale` properties, so it composes with the scroll reveal's `transform` instead of fighting it.
+
+| Element | Hover and keyboard focus | Duration | Where |
+|---|---|---|---|
+| Nav link (landing pill) | A light pill (brand-900 at 7%) fades in behind the text. The current-section pill (10%, sliding) is unchanged | 150ms opacity | `.tw-nav-link::before` |
+| Hamburger and menu links | Light background (brand-900 at 7% / `surface-2`) | 150ms | `.tw-burger`, `.tw-menu-link` |
+| Arrow text link ("See how it works ↓") | Text goes from 85% white to full white, the underline brightens, the arrow moves 3px in the direction it points (`--nudge`, default `0 3px` for a down arrow) | 200ms | `.tw-arrow-link` |
+| Cards: problem, solution, feature, built-for, closing, story (`.tw-lift`) | Up 3px, shadow `--shadow-lift` (dark cards `--shadow-lift-dark`), edge tinted (brand-500 at 30% on light cards, brand-200 at 30% on dark), the icon tile scales to 1.06 | 220ms ease-out (translate, shadow, edge) | `.tw-lift` in `landing.css` |
+| White pill on a dark surface | Up 2px, `--shadow-pill-lift`, background brand-50. Pressing still scales to 0.98 | 150ms | `buttonClass` variant `white` |
+| Primary button | Background brand-600 to brand-700 (darker) | 150ms | `buttonClass` |
+| Dark button | Background brand-900 to brand-950 | 150ms | `buttonClass` |
+| Secondary button | Fill white to `surface-2` (slightly darker) | 150ms | `buttonClass` |
+| FAQ row | `surface-2` tint at 70% on the row. The + turning 45 degrees into an x when the row is open is the open state, not a hover | 150ms tint, 200ms turn | `.tw-faq` |
+| Footer link | Soft (brand-100) to full white; a 1px underline slides in from the left | 200ms | `.tw-foot-link` (focus ring is white on the dark band) |
+| Sidebar item (app) | Light `surface-2` pill; the current item keeps its brand-50 pill | 150ms | `SideLink` |
+| Table row (app) | `surface-2` at 60% tint; also while a control inside the row has keyboard focus | 150ms | `Tr` |
+| Stat tile, app card | Border colour `border` to `border-strong` only. No lift, no shadow change | 150ms | `StatTile`, `Card` default |
+
+Not in the list does not lift: the hero preview cards, the fee cards and the "Built on QIE" cards. The auth and app cards (`tw-card` without `tw-lift`) do not lift either.
+
 ---
 
 ## 4. Sitemap
@@ -147,6 +173,11 @@ PUBLIC (marketing layout: top nav, footer w/ non-custodial disclaimer)
 /about                  About (the Tidewire story, team)
 /contact                Contact form (stored + emailed)
 /legal/terms, /legal/privacy
+Built so far (reskin phase 3, static, linked from the footer; the terms and privacy drafts live at /terms and /privacy):
+/docs                   How it's built (architecture and payment truth, from the docs and the code only)
+/evidence               Evidence log (the mainnet router and live payments, from docs/MAINNET_LIVE_TEST.md)
+/security               Security (non-custodial, what the contract and the owner can do, #report)
+/privacy, /terms        Short plain-language drafts ("Draft for the QIE Hackathon 3.0 release; not legal advice.")
 
 AUTH (centered card layout)
 /login  /register  /verify-email  /forgot-password  /reset-password

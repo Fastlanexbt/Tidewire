@@ -54,7 +54,7 @@ export function FeeBreakdown({
       : null;
   return (
     <div>
-      <dl className="space-y-2 rounded-lg border border-border bg-surface-2 p-4 text-body">
+      <dl className="space-y-2 rounded-card border border-border bg-surface-2 p-4 text-body">
         <Row label="Amount" value={usd(amountUnits)} />
         <Row label={feeLabel} value={usd(feeUnits)} />
         {networkFeeDisplay ? <Row label="Estimated network fee" value={networkFeeDisplay} /> : null}

@@ -17,7 +17,7 @@ import type { ButtonSize, ButtonVariant } from './button-styles';
  */
 
 export const controlClass =
-  'block w-full rounded-md border border-border-strong bg-surface px-3 h-10 text-body text-text placeholder:text-text-subtle disabled:bg-surface-2 disabled:text-text-subtle aria-[invalid=true]:border-danger-600';
+  'block w-full rounded-input border border-border-strong bg-surface px-3.5 h-10 text-body text-text placeholder:text-text-subtle transition-colors duration-150 hover:border-text-subtle focus-visible:border-brand-500 disabled:bg-surface-2 disabled:text-text-subtle aria-[invalid=true]:border-danger-600';
 
 export function Field({
   label,
@@ -200,7 +200,7 @@ export function Alert({
   return (
     <div
       role={tone === 'danger' ? 'alert' : 'status'}
-      className={`rounded-md border px-3 py-2 text-body ${alertTones[tone]}`}
+      className={`rounded-card border px-4 py-3 text-body ${alertTones[tone]}`}
     >
       {children}
     </div>

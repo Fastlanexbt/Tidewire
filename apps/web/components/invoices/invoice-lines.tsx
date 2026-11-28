@@ -22,7 +22,7 @@ export function InvoiceLines({
       {lines.map((line, index) => (
         <div
           key={line.key}
-          className="grid gap-3 rounded-lg border border-border bg-surface-2 p-3 sm:grid-cols-[6rem_minmax(0,1fr)_auto] sm:items-start"
+          className="grid gap-3 rounded-card border border-border bg-surface-2 p-3 sm:grid-cols-[6rem_minmax(0,1fr)_auto] sm:items-start"
         >
           <div className="sm:col-span-3">
             <TextField

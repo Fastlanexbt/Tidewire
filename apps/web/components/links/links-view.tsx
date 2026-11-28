@@ -93,6 +93,7 @@ export function LinksView({
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow="Collect"
         title="Payment links"
         description="Share a link or QR code. Anyone can pay it from their own wallet."
         action={newButton}
@@ -124,7 +125,7 @@ export function LinksView({
               const look = LOOK[link.status] ?? { tone: 'neutral' as const, label: link.status };
               return (
                 <Tr key={link.id}>
-                  <Td>
+                  <Td primary>
                     <span className="font-medium text-text">{link.title}</span>
                     <span className="block text-caption text-text-muted">
                       {link.singleUse ? 'One payment' : 'Many payments'}
@@ -134,16 +135,18 @@ export function LinksView({
                       <CopyButton value={link.url} label={`link for ${link.title}`} />
                     </span>
                   </Td>
-                  <Td>
+                  <Td label="Expires">
                     <span className="whitespace-nowrap text-text-muted">
                       {link.expiresAt ? formatDateTimeUtc(link.expiresAt) : 'Never'}
                     </span>
                   </Td>
-                  <Td>
+                  <Td label="Status">
                     <Badge tone={look.tone}>{look.label}</Badge>
                   </Td>
-                  <Td numeric>{link.paymentsCount}</Td>
-                  <Td numeric>
+                  <Td numeric label="Payments">
+                    {link.paymentsCount}
+                  </Td>
+                  <Td numeric label="Amount">
                     <span className="whitespace-nowrap">{link.amount.display} USD</span>
                   </Td>
                   <Td>

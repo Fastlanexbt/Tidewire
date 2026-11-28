@@ -131,13 +131,14 @@ export function PaymentsView({ initial }: { initial: Page }) {
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow="Activity"
         title="Payments"
         description="Everything you send and receive, with its status."
         action={
           <div className="flex flex-wrap gap-2">
             <a
               href={`/api/v1/payments/export.csv?${toQuery(filters)}`}
-              className="inline-flex h-10 items-center rounded-md border border-border-strong bg-surface px-4 text-body font-medium text-text hover:bg-surface-2"
+              className="inline-flex h-10 items-center justify-center rounded-button border border-border-strong bg-surface px-4 text-body font-semibold text-text transition-colors hover:bg-surface-2"
             >
               Export CSV
             </a>
@@ -155,7 +156,7 @@ export function PaymentsView({ initial }: { initial: Page }) {
             onClick={() => setFilters((f) => ({ ...f, direction: t.id }))}
             className={`h-9 rounded-full border px-4 text-body font-medium ${
               filters.direction === t.id
-                ? 'border-brand-600 bg-brand-600 text-white'
+                ? 'border-brand-900 bg-brand-900 text-text-inverse'
                 : 'border-border-strong bg-surface text-text hover:bg-surface-2'
             }`}
           >
@@ -164,7 +165,7 @@ export function PaymentsView({ initial }: { initial: Page }) {
         ))}
       </div>
 
-      <div className="grid gap-4 rounded-lg border border-border bg-surface p-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="grid gap-4 rounded-card border border-border bg-surface p-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <TextField
           label="Search"
           type="search"
@@ -252,12 +253,12 @@ export function PaymentsView({ initial }: { initial: Page }) {
             <TBody>
               {rows.map((p) => (
                 <Tr key={p.id}>
-                  <Td>
+                  <Td label="Date">
                     <span className="whitespace-nowrap text-text-muted">
                       {formatDateTimeUtc(p.createdAt)}
                     </span>
                   </Td>
-                  <Td>
+                  <Td primary>
                     <RowButton
                       onClick={(event) => {
                         opener.current = event.currentTarget;
@@ -270,13 +271,13 @@ export function PaymentsView({ initial }: { initial: Page }) {
                       <span className="block text-caption text-text-muted">{p.description}</span>
                     ) : null}
                   </Td>
-                  <Td>
+                  <Td label="Type">
                     <span className="whitespace-nowrap text-text-muted">{typeOf(p)}</span>
                   </Td>
-                  <Td>
+                  <Td label="Status">
                     <StatusBadge status={p.status as PaymentStatus} />
                   </Td>
-                  <Td numeric>
+                  <Td numeric label="Amount">
                     <span
                       className={`whitespace-nowrap ${p.direction === 'IN' ? 'text-success-600' : ''}`}
                     >

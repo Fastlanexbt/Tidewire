@@ -194,11 +194,23 @@ describe('timeline, transaction id and buttons', () => {
 describe('landing page', () => {
   const html = renderToStaticMarkup(<LandingPage />);
 
-  it('has the hero, the three steps, the features, fees, "Built on QIE", FAQ and footer', () => {
-    expect(html).toContain('Get paid across borders. Pay your team the same day.');
-    expect(html).toContain('Start free');
+  it('has the hero, the steps, the features, fees, "Built on QIE", FAQ and footer', () => {
+    // The headline is two centred lines (the second one amber), so each line is checked on its own.
+    expect(html).toContain('Get paid across borders.');
+    expect(html).toContain('Pay your team the same day.');
+    expect(html).toContain('Open your account');
     expect(html).toContain('See how it works');
-    for (const section of ['how-it-works', 'features', 'fees', 'built-on-qie', 'faq']) {
+    for (const section of [
+      'problem',
+      'solution',
+      'how-it-works',
+      'features',
+      'fees',
+      'story',
+      'built-for',
+      'built-on-qie',
+      'faq',
+    ]) {
       expect(html).toContain(`id="${section}"`);
     }
     expect(html).toContain('Create an invoice');
@@ -263,11 +275,16 @@ describe('design tokens and fonts (DESIGN_SYSTEM §2)', () => {
     expect(css).toMatch(/\.t-amount\s*{[^}]*tabular-nums/);
   });
 
-  it('loads Geist, Geist Mono and Instrument Serif through next/font', () => {
+  it('loads Inter Tight (400, 500, 600) and IBM Plex Mono (400, 500) through next/font', () => {
     const layout = read('app/layout.tsx');
-    expect(layout).toContain("from 'geist/font/sans'");
-    expect(layout).toContain("from 'geist/font/mono'");
-    expect(layout).toContain('Instrument_Serif');
+    expect(layout).toContain('Inter_Tight');
+    expect(layout).toContain('IBM_Plex_Mono');
+    expect(layout).toMatch(/Inter_Tight\(\{\s*weight: \['400', '500', '600'\]/);
+    expect(layout).toMatch(/IBM_Plex_Mono\(\{\s*weight: \['400', '500'\]/);
+    // the old faces are gone
+    expect(layout).not.toMatch(/geist|Instrument_Serif/i);
+    expect(css).toContain("'Inter Tight'");
+    expect(css).toContain("'IBM Plex Mono'");
   });
 });
 

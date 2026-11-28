@@ -37,10 +37,10 @@ export function QrCode({
       width={size}
       height={size}
       shapeRendering="crispEdges"
-      className="rounded-md border border-border bg-white"
+      className="rounded-input border border-border bg-surface"
     >
-      <rect width={dimension} height={dimension} fill="#ffffff" />
-      <path d={path} fill="#1C1A17" />
+      <rect width={dimension} height={dimension} fill="var(--color-surface)" />
+      <path d={path} fill="var(--color-text)" />
     </svg>
   );
 }

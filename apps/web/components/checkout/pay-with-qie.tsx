@@ -138,7 +138,10 @@ export function PayWithQie({
   }
 
   return (
-    <div className="space-y-3 rounded-md border border-border bg-surface-2 p-3" aria-live="polite">
+    <div
+      className="space-y-3 rounded-card border border-border bg-surface-2 p-4"
+      aria-live="polite"
+    >
       <div>
         <p className="text-body font-medium text-text">Pay with QIE</p>
         <p className="text-caption text-text-muted">

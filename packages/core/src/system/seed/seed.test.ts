@@ -87,6 +87,28 @@ describe('assertSeedAllowed', () => {
     expect(() => assertSeedAllowed({ NODE_ENV: 'production' })).toThrow(/Refusing to seed/);
     expect(() => assertSeedAllowed({ NODE_ENV: 'development' })).not.toThrow();
     expect(() => assertSeedAllowed({})).not.toThrow();
+    // Every other way production can be configured is refused too, without needing NODE_ENV.
+    for (const env of [
+      { VERCEL: '1' },
+      { CHAIN_ID: '1990' },
+      { NEXT_PUBLIC_CHAIN_ID: '1990' },
+      { APP_URL: 'https://app.example.test' },
+      { DATABASE_URL: 'postgresql://u:p@host.example.test/tidewire_prod' },
+      { DATABASE_URL: 'postgresql://u:p@host.example.test/production?sslmode=require' },
+    ]) {
+      expect(() => assertSeedAllowed(env), JSON.stringify(Object.keys(env))).toThrow(
+        /Refusing to seed/,
+      );
+    }
+    // The local and hosted DEV setups still work.
+    expect(() =>
+      assertSeedAllowed({
+        NODE_ENV: 'development',
+        APP_URL: 'http://localhost:3000',
+        CHAIN_ID: '31337',
+        DATABASE_URL: 'postgresql://u:p@ep-x.neon.example.test/tidewire_dev',
+      }),
+    ).not.toThrow();
   });
 });
 

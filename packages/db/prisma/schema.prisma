@@ -1,5 +1,8 @@
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  // The laptop's own engine, plus the one Vercel's Linux functions need (a client generated on Windows or macOS would
+  // otherwise fail at runtime with "Query engine library for current platform could not be found").
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
@@ -10,20 +13,20 @@ datasource db {
 // ───────────────────────── Identity ─────────────────────────
 
 model User {
-  id               String       @id @default(cuid())
-  email            String       @unique
-  emailVerified    Boolean      @default(false)
-  name             String
-  image            String?
-  platformRole     PlatformRole @default(USER)
-  twoFactorEnabled Boolean      @default(false)
+  id                    String       @id @default(cuid())
+  email                 String       @unique
+  emailVerified         Boolean      @default(false)
+  name                  String
+  image                 String?
+  platformRole          PlatformRole @default(USER)
+  twoFactorEnabled      Boolean      @default(false)
   // ACCOUNT_TYPES.md §6: lowercase @handle (required for Individuals, optional otherwise) and country.
-  handle           String?      @unique
-  country          String?
+  handle                String?      @unique
+  country               String?
   // Set when the person pressed Continue or Skip on the wallet step of onboarding (a linked wallet also counts).
   onboardingCompletedAt DateTime?
-  createdAt        DateTime     @default(now())
-  updatedAt        DateTime     @updatedAt
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
 
   memberships   Membership[]
   sessions      Session[]
@@ -41,24 +44,25 @@ enum PlatformRole {
 // Better Auth core tables (names/fields must match the installed Better Auth version;
 // regenerate with its CLI and reconcile — do not hand-edit after generation).
 model Session {
-  id        String   @id @default(cuid())
-  userId    String
-  token     String   @unique
-  expiresAt DateTime
-  ipAddress String?
-  userAgent String?
+  id                   String   @id @default(cuid())
+  userId               String
+  token                String   @unique
+  expiresAt            DateTime
+  ipAddress            String?
+  userAgent            String?
   activeOrganizationId String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([userId])
 }
 
 model Account {
-  id           String   @id @default(cuid())
-  userId       String
-  accountId    String
-  providerId   String
+  id                    String    @id @default(cuid())
+  userId                String
+  accountId             String
+  providerId            String
   // OAuth fields Better Auth defines on `account` (unused until a social login exists; kept so the table
   // matches the library exactly, see `getAuthTables()`).
   accessToken           String?
@@ -67,10 +71,11 @@ model Account {
   accessTokenExpiresAt  DateTime?
   refreshTokenExpiresAt DateTime?
   scope                 String?
-  password     String?  // hash managed by Better Auth
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  password              String? // hash managed by Better Auth
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([userId])
 }
 
@@ -81,6 +86,7 @@ model Verification {
   expiresAt  DateTime
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
+
   @@index([identifier])
 }
 
@@ -94,37 +100,37 @@ model TwoFactor {
 // ───────────────────────── Organizations ─────────────────────────
 
 model Organization {
-  id                    String    @id @default(cuid())
-  name                  String
-  slug                  String    @unique
-  country               String?   // ISO 3166-1 alpha-2
-  logoUrl               String?
-  invoicePrefix         String    @default("INV")
-  nextInvoiceNumber     Int       @default(1)
-  require2fa            Boolean   @default(false)
-  approvalThresholdUnits Decimal? @db.Decimal(78, 0) // payouts >= this need approval; null = never
+  id                     String      @id @default(cuid())
+  name                   String
+  slug                   String      @unique
+  country                String? // ISO 3166-1 alpha-2
+  logoUrl                String?
+  invoicePrefix          String      @default("INV")
+  nextInvoiceNumber      Int         @default(1)
+  require2fa             Boolean     @default(false)
+  approvalThresholdUnits Decimal?    @db.Decimal(78, 0) // payouts >= this need approval; null = never
   // ACCOUNT_TYPES.md §1: every account is an Organization. GLOBAL is reserved (post-hackathon): it exists in
   // the enum so the column type never has to change, but nothing creates it and signup does not offer it.
-  accountType           AccountType @default(BUSINESS)
-  handle                String?   @unique // optional public handle for payment pages (lowercase)
-  status                OrgStatus @default(ACTIVE)
-  kybStatus             KybStatus @default(NOT_STARTED) // H1
-  createdAt             DateTime  @default(now())
-  updatedAt             DateTime  @updatedAt
+  accountType            AccountType @default(BUSINESS)
+  handle                 String?     @unique // optional public handle for payment pages (lowercase)
+  status                 OrgStatus   @default(ACTIVE)
+  kybStatus              KybStatus   @default(NOT_STARTED) // H1
+  createdAt              DateTime    @default(now())
+  updatedAt              DateTime    @updatedAt
 
-  memberships  Membership[]
-  invitations  Invitation[]
-  wallets      Wallet[]
-  recipients   Recipient[]
-  customers    Customer[]
-  invoices     Invoice[]
-  paymentLinks PaymentLink[]
-  payments     Payment[]
-  batches      Batch[]
-  approvals    Approval[]
-  auditLogs    AuditLog[]
-  notifications Notification[]
-  ledgerAccounts LedgerAccount[]
+  memberships       Membership[]
+  invitations       Invitation[]
+  wallets           Wallet[]
+  recipients        Recipient[]
+  customers         Customer[]
+  invoices          Invoice[]
+  paymentLinks      PaymentLink[]
+  payments          Payment[]
+  batches           Batch[]
+  approvals         Approval[]
+  auditLogs         AuditLog[]
+  notifications     Notification[]
+  ledgerAccounts    LedgerAccount[]
   unmatchedIncoming UnmatchedIncoming[]
 }
 
@@ -132,11 +138,13 @@ enum OrgStatus {
   ACTIVE
   SUSPENDED
 }
+
 enum AccountType {
   INDIVIDUAL
   BUSINESS
   GLOBAL
 }
+
 enum KybStatus {
   NOT_STARTED
   PENDING
@@ -145,13 +153,14 @@ enum KybStatus {
 }
 
 model Membership {
-  id             String   @id @default(cuid())
+  id             String       @id @default(cuid())
   organizationId String
   userId         String
   role           OrgRole
-  createdAt      DateTime @default(now())
+  createdAt      DateTime     @default(now())
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@unique([organizationId, userId])
   @@index([userId])
 }
@@ -164,41 +173,43 @@ enum OrgRole {
 }
 
 model Invitation {
-  id             String   @id @default(cuid())
+  id             String       @id @default(cuid())
   organizationId String
   email          String
   role           OrgRole
-  tokenHash      String   @unique // sha256 of the emailed token
+  tokenHash      String       @unique // sha256 of the emailed token
   invitedById    String
   expiresAt      DateTime
   acceptedAt     DateTime?
   revokedAt      DateTime?
-  createdAt      DateTime @default(now())
+  createdAt      DateTime     @default(now())
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
   @@index([organizationId])
 }
 
 // Wallets the org controls (receiving wallet, paying wallets). Ownership proven by signature.
 model Wallet {
-  id             String   @id @default(cuid())
-  organizationId String
-  chainId        Int
-  address        String   // EIP-55 checksummed
-  label          String
-  isReceiving    Boolean  @default(false) // exactly one receiving wallet per org+chain (enforced in service + partial unique index)
-  verifiedAt     DateTime?
+  id              String       @id @default(cuid())
+  organizationId  String
+  chainId         Int
+  address         String // EIP-55 checksummed
+  label           String
+  isReceiving     Boolean      @default(false) // exactly one receiving wallet per org+chain (enforced in service + partial unique index)
+  verifiedAt      DateTime?
   verificationSig String?
   // ACCOUNT_TYPES.md §6. EMBEDDED = the built-in wallet (a provider created it; `provider` names it);
   // EXTERNAL = the user's own wallet (QIE Wallet, MetaMask), proven by a signature.
-  kind           WalletKind @default(EXTERNAL)
-  provider       String?
-  isDefaultPaying Boolean  @default(false)
+  kind            WalletKind   @default(EXTERNAL)
+  provider        String?
+  isDefaultPaying Boolean      @default(false)
   // The user who signed the ownership message. Wallet login ("Continue with QIE Wallet") only accepts a
   // wallet whose linker is exactly one user.
-  linkedByUserId String?
-  createdAt      DateTime @default(now())
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  linkedBy       User?    @relation("walletLinker", fields: [linkedByUserId], references: [id], onDelete: SetNull)
+  linkedByUserId  String?
+  createdAt       DateTime     @default(now())
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  linkedBy        User?        @relation("walletLinker", fields: [linkedByUserId], references: [id], onDelete: SetNull)
+
   @@unique([organizationId, chainId, address])
   @@index([chainId, address])
   @@index([linkedByUserId])
@@ -214,14 +225,15 @@ enum WalletKind {
 model WalletChallenge {
   id             String    @id @default(cuid())
   nonce          String    @unique
-  purpose        String    // wallet_login | wallet_link
-  address        String    // lowercase
+  purpose        String // wallet_login | wallet_link
+  address        String // lowercase
   chainId        Int
   userId         String?
   organizationId String?
   expiresAt      DateTime
   usedAt         DateTime?
   createdAt      DateTime  @default(now())
+
   @@index([expiresAt])
   @@index([address, purpose])
 }
@@ -229,22 +241,23 @@ model WalletChallenge {
 // ───────────────────────── Counterparties ─────────────────────────
 
 model Recipient {
-  id             String         @id @default(cuid())
-  organizationId String
-  type           CounterpartyType
-  name           String
-  email          String?
-  country        String?
-  chainId        Int
-  walletAddress  String         // checksummed
-  verifiedAt     DateTime?      // recipient signed an ownership message
-  notes          String?
-  archivedAt     DateTime?
-  createdFromBatch Boolean      @default(false) // created automatically from an unknown wallet in a batch upload
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
-  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  payments       Payment[]
+  id               String           @id @default(cuid())
+  organizationId   String
+  type             CounterpartyType
+  name             String
+  email            String?
+  country          String?
+  chainId          Int
+  walletAddress    String // checksummed
+  verifiedAt       DateTime? // recipient signed an ownership message
+  notes            String?
+  archivedAt       DateTime?
+  createdFromBatch Boolean          @default(false) // created automatically from an unknown wallet in a batch upload
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  organization     Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  payments         Payment[]
+
   @@unique([organizationId, chainId, walletAddress])
   @@index([organizationId, name])
 }
@@ -255,7 +268,7 @@ enum CounterpartyType {
 }
 
 model Customer {
-  id             String   @id @default(cuid())
+  id             String           @id @default(cuid())
   organizationId String
   type           CounterpartyType @default(BUSINESS)
   name           String
@@ -263,32 +276,33 @@ model Customer {
   country        String?
   addressLine    String?
   taxId          String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   invoices       Invoice[]
+
   @@index([organizationId, name])
 }
 
 // ───────────────────────── Invoices & links ─────────────────────────
 
 model Invoice {
-  id             String        @id @default(cuid())
+  id             String            @id @default(cuid())
   organizationId String
   customerId     String
-  publicId       String        @unique // 22-char random, used in /i/{publicId}
-  number         String        // e.g. INV-0001, unique per org
-  status         InvoiceStatus @default(DRAFT)
-  currency       String        @default("USD")
-  tokenSymbol    String        @default("QUSDC")
+  publicId       String            @unique // 22-char random, used in /i/{publicId}
+  number         String // e.g. INV-0001, unique per org
+  status         InvoiceStatus     @default(DRAFT)
+  currency       String            @default("USD")
+  tokenSymbol    String            @default("QUSDC")
   issueDate      DateTime
   dueDate        DateTime
-  subtotalUnits  Decimal       @db.Decimal(78, 0)
-  discountUnits  Decimal       @db.Decimal(78, 0) @default(0)
-  taxBps         Int           @default(0)       // 750 = 7.50%
-  taxUnits       Decimal       @db.Decimal(78, 0) @default(0)
-  totalUnits     Decimal       @db.Decimal(78, 0)
-  paidUnits      Decimal       @db.Decimal(78, 0) @default(0)
+  subtotalUnits  Decimal           @db.Decimal(78, 0)
+  discountUnits  Decimal           @default(0) @db.Decimal(78, 0)
+  taxBps         Int               @default(0) // 750 = 7.50%
+  taxUnits       Decimal           @default(0) @db.Decimal(78, 0)
+  totalUnits     Decimal           @db.Decimal(78, 0)
+  paidUnits      Decimal           @default(0) @db.Decimal(78, 0)
   notes          String?
   footer         String?
   sentAt         DateTime?
@@ -296,13 +310,14 @@ model Invoice {
   paidAt         DateTime?
   cancelledAt    DateTime?
   createdById    String
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
-  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  customer       Customer      @relation(fields: [customerId], references: [id])
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer       Customer          @relation(fields: [customerId], references: [id])
   lineItems      InvoiceLineItem[]
   payments       Payment[]
   paymentLinks   PaymentLink[]
+
   @@unique([organizationId, number])
   @@index([organizationId, status])
   @@index([status, dueDate])
@@ -320,14 +335,15 @@ enum InvoiceStatus {
 }
 
 model InvoiceLineItem {
-  id            String  @id @default(cuid())
-  invoiceId     String
-  position      Int
-  description   String
-  quantityMilli Int     // quantity × 1000 (supports 1.5 hours = 1500)
+  id             String  @id @default(cuid())
+  invoiceId      String
+  position       Int
+  description    String
+  quantityMilli  Int // quantity × 1000 (supports 1.5 hours = 1500)
   unitPriceUnits Decimal @db.Decimal(78, 0)
-  amountUnits   Decimal @db.Decimal(78, 0) // round_half_up(quantityMilli * unitPrice / 1000)
-  invoice       Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  amountUnits    Decimal @db.Decimal(78, 0) // round_half_up(quantityMilli * unitPrice / 1000)
+  invoice        Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
   @@index([invoiceId])
 }
 
@@ -351,6 +367,7 @@ model PaymentLink {
   organization   Organization      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   invoice        Invoice?          @relation(fields: [invoiceId], references: [id])
   payments       Payment[]
+
   @@index([organizationId, status])
 }
 
@@ -364,68 +381,68 @@ enum PaymentLinkStatus {
 // ───────────────────────── Payments ─────────────────────────
 
 model Payment {
-  id               String          @id @default(cuid())
-  organizationId   String
-  direction        PaymentDirection
-  kind             PaymentKind
-  status           PaymentStatus   @default(DRAFT)
+  id             String           @id @default(cuid())
+  organizationId String
+  direction      PaymentDirection
+  kind           PaymentKind
+  status         PaymentStatus    @default(DRAFT)
 
-  invoiceId        String?
-  paymentLinkId    String?
-  recipientId      String?
-  batchId          String?
+  invoiceId     String?
+  paymentLinkId String?
+  recipientId   String?
+  batchId       String?
 
-  ref              String          @unique // 0x + 64 hex, random, the on-chain ref. For a mirror row: keccak256(abi.encode(ref, "mirror")), derived, never used on chain
-  mirrorOfId       String?         @unique // set only on the receiver-side mirror of a TRANSFER / INTERNAL_TRANSFER (PAYMENT_ENGINE.md §5); points at the sender's payment
-  chainId          Int
-  tokenAddress     String
-  tokenSymbol      String
-  tokenDecimals    Int
+  ref           String  @unique // 0x + 64 hex, random, the on-chain ref. For a mirror row: keccak256(abi.encode(ref, "mirror")), derived, never used on chain
+  mirrorOfId    String? @unique // set only on the receiver-side mirror of a TRANSFER / INTERNAL_TRANSFER (PAYMENT_ENGINE.md §5); points at the sender's payment
+  chainId       Int
+  tokenAddress  String
+  tokenSymbol   String
+  tokenDecimals Int
 
   // The amount the intent asked for. Set at creation and NEVER changed (a DB trigger enforces it), so the
   // quote survives when an admin accepts an under/over-payment and amountUnits is replaced by the chain value.
-  quotedAmountUnits Decimal        @db.Decimal(78, 0)
-  amountUnits      Decimal         @db.Decimal(78, 0) // gross: what payer sends (IN) / what recipient gets (OUT); replaced by the on-chain amount when settled
-  feeUnits        Decimal         @db.Decimal(78, 0) // quoted fee; replaced by on-chain fee when settled
-  netUnits         Decimal         @db.Decimal(78, 0) // IN: merchant receives; OUT: sender pays (amount+fee)
-  feeBpsQuoted     Int
+  quotedAmountUnits Decimal @db.Decimal(78, 0)
+  amountUnits       Decimal @db.Decimal(78, 0) // gross: what payer sends (IN) / what recipient gets (OUT); replaced by the on-chain amount when settled
+  feeUnits          Decimal @db.Decimal(78, 0) // quoted fee; replaced by on-chain fee when settled
+  netUnits          Decimal @db.Decimal(78, 0) // IN: merchant receives; OUT: sender pays (amount+fee)
+  feeBpsQuoted      Int
 
-  sourceCurrency   String          @default("USD")
-  destCurrency     String          @default("USD")
-  fxRate           String?         // decimal string, H2 only; null = 1:1 stablecoin
-  fundingMethod    FundingMethod   @default(WALLET)
-  payoutMethod     PayoutMethod?   // OUT only
-  providerId       String          @default("onchain_wallet")
-  providerRef      String?
+  sourceCurrency String        @default("USD")
+  destCurrency   String        @default("USD")
+  fxRate         String? // decimal string, H2 only; null = 1:1 stablecoin
+  fundingMethod  FundingMethod @default(WALLET)
+  payoutMethod   PayoutMethod? // OUT only
+  providerId     String        @default("onchain_wallet")
+  providerRef    String?
 
-  payerAddress     String?         // known after settlement (IN) or sender wallet (OUT)
-  beneficiaryAddress String        // merchant receiving wallet (IN) / recipient wallet (OUT)
-  txHash           String?
-  blockNumber      BigInt?
-  logIndex         Int?
+  payerAddress       String? // known after settlement (IN) or sender wallet (OUT)
+  beneficiaryAddress String // merchant receiving wallet (IN) / recipient wallet (OUT)
+  txHash             String?
+  blockNumber        BigInt?
+  logIndex           Int?
 
-  failureCode      String?
-  failureMessage   String?
-  description      String?
-  createdById      String?         // null for public checkout
-  expiresAt        DateTime?       // for AWAITING_FUNDING intents
-  submittedAt      DateTime?
-  settledAt        DateTime?
-  completedAt      DateTime?
-  createdAt        DateTime        @default(now())
-  updatedAt        DateTime        @updatedAt
+  failureCode    String?
+  failureMessage String?
+  description    String?
+  createdById    String? // null for public checkout
+  expiresAt      DateTime? // for AWAITING_FUNDING intents
+  submittedAt    DateTime?
+  settledAt      DateTime?
+  completedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   // Restrict, not Cascade: deleting a Payment would cascade into PaymentEvent, which is append-only.
   // Organizations are never hard-deleted (DATABASE_SCHEMA.md §3 note).
-  organization     Organization    @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  invoice          Invoice?        @relation(fields: [invoiceId], references: [id])
-  paymentLink      PaymentLink?    @relation(fields: [paymentLinkId], references: [id])
-  recipient        Recipient?      @relation(fields: [recipientId], references: [id])
-  batch            Batch?          @relation(fields: [batchId], references: [id])
-  mirrorOf         Payment?        @relation("PaymentMirror", fields: [mirrorOfId], references: [id])
-  mirror           Payment?        @relation("PaymentMirror")
-  events           PaymentEvent[]
-  approvals        Approval[]
+  organization      Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  invoice           Invoice?            @relation(fields: [invoiceId], references: [id])
+  paymentLink       PaymentLink?        @relation(fields: [paymentLinkId], references: [id])
+  recipient         Recipient?          @relation(fields: [recipientId], references: [id])
+  batch             Batch?              @relation(fields: [batchId], references: [id])
+  mirrorOf          Payment?            @relation("PaymentMirror", fields: [mirrorOfId], references: [id])
+  mirror            Payment?            @relation("PaymentMirror")
+  events            PaymentEvent[]
+  approvals         Approval[]
   unmatchedIncoming UnmatchedIncoming[]
 
   @@index([organizationId, status, createdAt])
@@ -439,24 +456,25 @@ model Payment {
 // changes the payment (dust griefing, PAYMENT_ENGINE.md §3.3); it is logged here so the merchant can see
 // and reconcile the money. One row per chain event.
 model UnmatchedIncoming {
-  id             String   @id @default(cuid())
+  id             String       @id @default(cuid())
   organizationId String
   paymentId      String
-  chainEventId   String   @unique
+  chainEventId   String       @unique
   ref            String
   chainId        Int
   tokenAddress   String
   fromAddress    String
   toAddress      String
-  amountUnits    Decimal  @db.Decimal(78, 0)
+  amountUnits    Decimal      @db.Decimal(78, 0)
   txHash         String
   logIndex       Int
-  reason         String   // settlement_mismatch | ref_reused_after_settlement | under_review
+  reason         String // settlement_mismatch | ref_reused_after_settlement | under_review
   diffs          Json?
-  createdAt      DateTime @default(now())
+  createdAt      DateTime     @default(now())
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   payment        Payment      @relation(fields: [paymentId], references: [id], onDelete: Restrict)
   chainEvent     ChainEvent   @relation(fields: [chainEventId], references: [id], onDelete: Restrict)
+
   @@index([organizationId, createdAt])
   @@index([paymentId])
 }
@@ -465,6 +483,7 @@ enum PaymentDirection {
   IN
   OUT
 }
+
 // TRANSFER and INTERNAL_TRANSFER come from ACCOUNT_TYPES.md §6; they are added in M2 because the approved
 // ledger postings and mirror payments need them. TRANSFER = individual send (settled by router.payout()).
 // INTERNAL_TRANSFER = between entities of one Global group.
@@ -476,23 +495,26 @@ enum PaymentKind {
   TRANSFER
   INTERNAL_TRANSFER
 }
+
 enum PaymentStatus {
   DRAFT
   PENDING_APPROVAL
   AWAITING_FUNDING
-  SETTLING            // tx submitted, not yet confirmed (UI: "Confirming on QIE")
-  SETTLED_ON_CHAIN    // confirmed on chain; final for wallet delivery
-  PAYOUT_PROCESSING   // H2: fiat provider working
+  SETTLING // tx submitted, not yet confirmed (UI: "Confirming on QIE")
+  SETTLED_ON_CHAIN // confirmed on chain; final for wallet delivery
+  PAYOUT_PROCESSING // H2: fiat provider working
   COMPLETED
   FAILED
   CANCELLED
   EXPIRED
-  REFUNDED            // H2
-  UNDER_REVIEW        // mismatched settlement, compliance hold
+  REFUNDED // H2
+  UNDER_REVIEW // mismatched settlement, compliance hold
 }
+
 enum FundingMethod {
   WALLET
 }
+
 enum PayoutMethod {
   WALLET
   BANK_TRANSFER
@@ -501,16 +523,17 @@ enum PayoutMethod {
 
 // Append-only status history.
 model PaymentEvent {
-  id        String        @id @default(cuid())
-  paymentId String
+  id         String         @id @default(cuid())
+  paymentId  String
   fromStatus PaymentStatus?
-  toStatus  PaymentStatus
-  reason    String?
-  source    EventSource
-  data      Json?
-  createdAt DateTime      @default(now())
+  toStatus   PaymentStatus
+  reason     String?
+  source     EventSource
+  data       Json?
+  createdAt  DateTime       @default(now())
   // Restrict, not Cascade: PaymentEvent is append-only (a DB trigger forbids DELETE).
-  payment   Payment       @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  payment    Payment        @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
   @@index([paymentId, createdAt])
 }
 
@@ -524,28 +547,29 @@ enum EventSource {
 }
 
 model Batch {
-  id             String       @id @default(cuid())
-  organizationId String
-  name           String
-  ref            String       @unique // batchRef on chain
-  status         BatchStatus  @default(DRAFT)
-  chainId        Int
-  tokenAddress   String
-  rowCount       Int
-  validCount     Int
-  totalUnits     Decimal      @db.Decimal(78, 0)
-  feeUnits       Decimal      @db.Decimal(78, 0)
-  sourceFileName String
-  validationReport Json        // [{row, field, message}]
-  txHash         String?
-  createdById    String
-  submittedAt    DateTime?
-  settledAt      DateTime?
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  payments       Payment[]
-  approvals      Approval[]
+  id               String       @id @default(cuid())
+  organizationId   String
+  name             String
+  ref              String       @unique // batchRef on chain
+  status           BatchStatus  @default(DRAFT)
+  chainId          Int
+  tokenAddress     String
+  rowCount         Int
+  validCount       Int
+  totalUnits       Decimal      @db.Decimal(78, 0)
+  feeUnits         Decimal      @db.Decimal(78, 0)
+  sourceFileName   String
+  validationReport Json // [{row, field, message}]
+  txHash           String?
+  createdById      String
+  submittedAt      DateTime?
+  settledAt        DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  payments         Payment[]
+  approvals        Approval[]
+
   @@index([organizationId, createdAt])
 }
 
@@ -561,7 +585,7 @@ enum BatchStatus {
 }
 
 model Approval {
-  id             String         @id @default(cuid())
+  id             String           @id @default(cuid())
   organizationId String
   paymentId      String?
   batchId        String?
@@ -569,11 +593,12 @@ model Approval {
   decidedById    String?
   decision       ApprovalDecision @default(PENDING)
   comment        String?
-  createdAt      DateTime       @default(now())
+  createdAt      DateTime         @default(now())
   decidedAt      DateTime?
-  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  payment        Payment?       @relation(fields: [paymentId], references: [id])
-  batch          Batch?         @relation(fields: [batchId], references: [id])
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  payment        Payment?         @relation(fields: [paymentId], references: [id])
+  batch          Batch?           @relation(fields: [batchId], references: [id])
+
   @@index([organizationId, decision])
 }
 
@@ -586,15 +611,16 @@ enum ApprovalDecision {
 // ───────────────────────── Ledger (double entry) ─────────────────────────
 
 model LedgerAccount {
-  id             String   @id @default(cuid())
-  organizationId String?  // null = platform account
-  code           String   // see PAYMENT_ENGINE.md §5
-  currency       String   // "QUSDC"
+  id             String        @id @default(cuid())
+  organizationId String? // null = platform account
+  code           String // see PAYMENT_ENGINE.md §5
+  currency       String // "QUSDC"
   normalSide     Side
-  createdAt      DateTime @default(now())
+  createdAt      DateTime      @default(now())
   // Restrict, not SetNull: SetNull would silently turn an org's account into a platform account.
   organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   entries        LedgerEntry[]
+
   @@unique([organizationId, code, currency])
 }
 
@@ -604,26 +630,28 @@ enum Side {
 }
 
 model LedgerTransaction {
-  id          String   @id @default(cuid())
-  idempotencyKey String @unique // e.g. "payment:{paymentId}:settle"
-  paymentId   String?
-  description String
-  occurredAt  DateTime
-  createdAt   DateTime @default(now())
-  entries     LedgerEntry[]
+  id             String        @id @default(cuid())
+  idempotencyKey String        @unique // e.g. "payment:{paymentId}:settle"
+  paymentId      String?
+  description    String
+  occurredAt     DateTime
+  createdAt      DateTime      @default(now())
+  entries        LedgerEntry[]
+
   @@index([paymentId])
 }
 
 model LedgerEntry {
-  id            String   @id @default(cuid())
+  id            String            @id @default(cuid())
   transactionId String
   accountId     String
   side          Side
-  amountUnits   Decimal  @db.Decimal(78, 0) // always > 0
+  amountUnits   Decimal           @db.Decimal(78, 0) // always > 0
   currency      String
-  createdAt     DateTime @default(now())
+  createdAt     DateTime          @default(now())
   transaction   LedgerTransaction @relation(fields: [transactionId], references: [id])
   account       LedgerAccount     @relation(fields: [accountId], references: [id])
+
   @@index([accountId, createdAt])
 }
 
@@ -641,30 +669,64 @@ model ChainCursor {
 model IndexerHealth {
   id          String    @id // "{chainId}"
   chainId     Int
-  lastBlock   BigInt    // the last block fully processed (the cursor)
-  head        BigInt    // the chain head at the last tick
-  lag         BigInt    // head - lastBlock
+  lastBlock   BigInt // the last block fully processed (the cursor)
+  head        BigInt // the chain head at the last tick
+  lag         BigInt // head - lastBlock
   lastTickAt  DateTime
   lastError   String?
   lastErrorAt DateTime?
   updatedAt   DateTime  @updatedAt
 }
 
+// The serverless sync's lock (one row per chain). A function that wants to sync takes a LEASE with one atomic UPDATE
+// (lockedUntil in the future); a crashed function simply lets it expire. Session-level advisory locks are not used because
+// a pooled Postgres connection (Neon's pooler) does not keep one session between queries.
+model SyncLock {
+  id                 String    @id // "{chainId}"
+  lockedUntil        DateTime?
+  lockedBy           String?
+  lastStartedAt      DateTime? // when the last sync that took the lock started (spaces out the public status trigger)
+  lastFinishedAt     DateTime?
+  lastOkAt           DateTime? // the last sync that finished without an error
+  lastHousekeepingAt DateTime? // the slow periodic jobs (links, overdue invoices, key cleanup) run at most every few minutes
+  updatedAt          DateTime  @updatedAt
+}
+
+// One row per sync run that did work (the newest few hundred are kept): Hobby keeps runtime logs for about an hour, so
+// this is how a sync is debugged afterwards. Never holds secrets or request bodies.
+model SyncRun {
+  id              String   @id @default(cuid())
+  chainId         Int
+  trigger         String // cron | pinger | status | page | admin
+  startedAt       DateTime
+  durationMs      Int
+  ok              Boolean
+  blocksProcessed BigInt   @default(0)
+  eventsApplied   Int      @default(0)
+  headBlock       BigInt?
+  cursorBlock     BigInt?
+  periodic        Json? // counts from the periodic work (reconciled, expired, overdue ...)
+  error           String? // short and credential-free
+
+  @@index([startedAt])
+}
+
 model ChainEvent {
-  id          String   @id @default(cuid())
-  chainId     Int
-  contract    String
-  eventName   String
-  txHash      String
-  logIndex    Int
-  blockNumber BigInt
-  blockTime   DateTime
-  ref         String?
-  args        Json     // bigint values serialised as strings
-  processedAt DateTime?
-  error       String?
-  createdAt   DateTime @default(now())
+  id                String             @id @default(cuid())
+  chainId           Int
+  contract          String
+  eventName         String
+  txHash            String
+  logIndex          Int
+  blockNumber       BigInt
+  blockTime         DateTime
+  ref               String?
+  args              Json // bigint values serialised as strings
+  processedAt       DateTime?
+  error             String?
+  createdAt         DateTime           @default(now())
   unmatchedIncoming UnmatchedIncoming?
+
   @@unique([chainId, txHash, logIndex])
   @@index([ref])
 }
@@ -672,49 +734,52 @@ model ChainEvent {
 // ───────────────────────── Platform ─────────────────────────
 
 model IdempotencyKey {
-  id           String   @id @default(cuid())
-  scope        String   // "org:{orgId}" or "public:{ipHash}"
+  id           String    @id @default(cuid())
+  scope        String // "org:{orgId}" or "public:{ipHash}"
   key          String
-  requestHash  String   // sha256 of method+path+body
+  requestHash  String // sha256 of method+path+body
   responseCode Int?
   responseBody Json?
   lockedUntil  DateTime?
-  createdAt    DateTime @default(now())
+  createdAt    DateTime  @default(now())
+
   @@unique([scope, key])
   @@index([createdAt])
 }
 
 model Notification {
-  id             String   @id @default(cuid())
+  id             String        @id @default(cuid())
   organizationId String?
   userId         String
-  type           String   // e.g. "payment.completed"
+  type           String // e.g. "payment.completed"
   title          String
   body           String
   href           String?
   readAt         DateTime?
   emailedAt      DateTime?
-  createdAt      DateTime @default(now())
+  createdAt      DateTime      @default(now())
   organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([userId, readAt, createdAt])
 }
 
 model AuditLog {
-  id             String   @id @default(cuid())
+  id             String        @id @default(cuid())
   organizationId String?
   actorUserId    String?
-  actorType      String   // "user" | "system" | "admin"
-  action         String   // e.g. "payout.approved", "org.suspended"
+  actorType      String // "user" | "system" | "admin"
+  action         String // e.g. "payout.approved", "org.suspended"
   targetType     String
   targetId       String
   ip             String?
   userAgent      String?
   metadata       Json?
-  createdAt      DateTime @default(now())
+  createdAt      DateTime      @default(now())
   // Restrict, not the optional-relation default SetNull: SetNull would UPDATE an append-only table.
   organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  actor          User?    @relation("actor", fields: [actorUserId], references: [id], onDelete: Restrict)
+  actor          User?         @relation("actor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
   @@index([organizationId, createdAt])
   @@index([targetType, targetId])
 }

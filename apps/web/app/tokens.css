@@ -14,6 +14,9 @@
   --color-brand-900: #0a2e23; /* sidebar bg (dark surface) */
   --color-accent-400: #e8a04a; /* signal amber: brand mark, highlights (never text on white) */
   --color-accent-50: #fdf5ea;
+  /* Derived tints for the reskin (same hues as the colours above; nothing existing was changed). */
+  --color-brand-950: #061f17; /* darker than brand-900: dark cards inside the hero preview */
+  --color-accent-100: #f6dfbd; /* soft amber: chips and glows */
 
   /* Neutrals (warm stone) */
   --color-bg: #faf9f6;
@@ -42,9 +45,10 @@
    * variable on <html> (see app/layout.tsx), so the stack starts from those variables; the named families after
    * them are the spec's own fallbacks.
    */
-  --font-sans: var(--font-geist-sans), 'Geist', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), 'Geist Mono', ui-monospace, monospace;
-  --font-display: var(--font-instrument-serif), 'Instrument Serif', Georgia, serif;
+  --font-sans: var(--font-inter-tight), 'Inter Tight', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), 'IBM Plex Mono', ui-monospace, monospace;
+  /* The display face is the sans face now (the landing headline is Inter Tight 600); the name is kept for the spec. */
+  --font-display: var(--font-sans);
 
   /* Radius, shadows */
   --radius-xs: 4px;
@@ -53,6 +57,19 @@
   --radius-lg: 14px;
   --radius-xl: 20px;
   --radius-full: 9999px;
+  /* The reskin's scale: 12 (inputs), 20, 28 to 32 (cards), full (pills, buttons, chips). */
+  --radius-input: 12px;
+  --radius-card: 20px;
+  --radius-card-lg: 28px;
+  --radius-card-xl: 32px;
+  --radius-button: 9999px;
+  --shadow-soft: 0 1px 2px rgba(28, 26, 23, 0.04), 0 14px 36px -14px rgba(28, 26, 23, 0.14);
+  --shadow-glow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 36px 90px -32px rgba(0, 0, 0, 0.6);
+  --shadow-pill: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 10px 30px -10px rgba(10, 46, 35, 0.35);
+  /* Hover shadows (derived, phase 3): a card that lifts, a dark card that lifts, a white pill on a dark surface. */
+  --shadow-lift: 0 2px 4px rgba(28, 26, 23, 0.05), 0 26px 50px -16px rgba(28, 26, 23, 0.24);
+  --shadow-lift-dark: 0 28px 54px -18px rgba(0, 0, 0, 0.6);
+  --shadow-pill-lift: 0 14px 30px -10px rgba(0, 0, 0, 0.55);
   --shadow-xs: 0 1px 2px rgba(28, 26, 23, 0.05);
   --shadow-sm: 0 1px 3px rgba(28, 26, 23, 0.08), 0 1px 2px rgba(28, 26, 23, 0.04);
   --shadow-md: 0 6px 16px -4px rgba(28, 26, 23, 0.1), 0 2px 4px rgba(28, 26, 23, 0.04);
@@ -90,6 +107,34 @@
   --control-h-sm: 32px;
   --control-h-md: 40px;
   --control-h-lg: 48px;
+
+  /* Motion (every animation below respects prefers-reduced-motion, see globals.css) */
+  --motion-fast: 150ms;
+  --motion-base: 200ms;
+  --motion-reveal: 560ms;
+  /* Hover (phase 3): cards and icon tiles 220ms; the lift is 3px, the icon tile scales 1.06, the arrow nudges 3px. */
+  --motion-hover: 220ms;
+  --hover-lift: -3px;
+  --hover-tile-scale: 1.06;
+  --hover-nudge: 3px;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --reveal-distance: 20px;
+  --reveal-stagger: 90ms;
+
+  /* Landing type scale: hero 84px (fluid down to 44px), section headings 36 to 56px */
+  --text-hero: clamp(44px, 6.6vw, 84px);
+  --text-section: clamp(36px, 4.4vw, 56px);
+  --tracking-hero: -0.045em;
+  --tracking-section: -0.04em;
+  --tracking-eyebrow: 0.12em;
+
+  /* The hero photo treatment (applied in CSS; the file is never edited) */
+  --hero-blur: 2px;
+  --hero-brightness: 0.45;
+  --hero-saturate: 0.7;
+  --hero-scale: 1.04;
+  --hero-overlay-top: 88%;
+  --hero-overlay-bottom: 68%;
 }
 
 /* Every number is tabular (§2 "All numbers use font-variant-numeric: tabular-nums"). */
@@ -97,26 +142,29 @@ html {
   font-variant-numeric: tabular-nums;
 }
 
-/* Amounts: Geist Mono, medium weight, right-aligned in tables (the table component aligns the cell). */
+/* Amounts: Inter Tight, tight tracking, tabular numerals. Big amounts are 600; table-size amounts stay 500. */
 .t-amount-xl {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: var(--text-amount-xl);
   line-height: var(--text-amount-xl--line-height);
-  font-weight: 500;
+  font-weight: 600;
+  letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
 }
 .t-amount-lg {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: var(--text-amount-lg);
   line-height: var(--text-amount-lg--line-height);
-  font-weight: 500;
+  font-weight: 600;
+  letter-spacing: -0.025em;
   font-variant-numeric: tabular-nums;
 }
 .t-amount {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: var(--text-amount);
   line-height: var(--text-amount--line-height);
   font-weight: 500;
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
 
@@ -129,17 +177,49 @@ html {
   text-transform: uppercase;
 }
 
-/* The landing hero headline only: Instrument Serif 56/60 (mobile 40/44). */
+/* Display text (Inter Tight 600, tight tracking). The landing hero uses .t-hero below. */
 .t-display {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 600;
   font-size: 40px;
   line-height: 44px;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.035em;
 }
 @media (min-width: 768px) {
   .t-display {
     font-size: var(--text-display);
     line-height: var(--text-display--line-height);
   }
+}
+
+/* Landing hero headline: 84px desktop, 600, -0.045em, line height 1.0, fluid down to 44px. */
+.t-hero {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: var(--text-hero);
+  line-height: 1;
+  letter-spacing: var(--tracking-hero);
+}
+/* Section headings: 36 to 56px, 600, -0.04em. */
+.t-section {
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: var(--text-section);
+  line-height: 1.08;
+  letter-spacing: var(--tracking-section);
+}
+/* Eyebrow and stat labels: IBM Plex Mono, uppercase, 11 to 12px, +0.12em. */
+.t-eyebrow {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: var(--tracking-eyebrow);
+  text-transform: uppercase;
+}
+/* The hero's supporting text: 19px, 1.55, centred, at most 640px. */
+.t-hero-sub {
+  font-size: 19px;
+  line-height: 1.55;
+  max-width: 640px;
 }

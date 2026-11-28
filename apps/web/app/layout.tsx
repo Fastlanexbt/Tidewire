@@ -1,18 +1,23 @@
-import { GeistMono } from 'geist/font/mono';
-import { GeistSans } from 'geist/font/sans';
 import type { Metadata, Viewport } from 'next';
-import { Instrument_Serif } from 'next/font/google';
+import { IBM_Plex_Mono, Inter_Tight } from 'next/font/google';
 import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
 import { ToastProvider } from '@/components/ui/toast';
 import './globals.css';
 
-// Instrument Serif is for the landing headline only (DESIGN_SYSTEM §2); it is self-hosted at build time.
-const display = Instrument_Serif({
-  weight: '400',
+// Inter Tight (400, 500, 600) for text and amounts, IBM Plex Mono (400, 500) for labels. Both are self-hosted at build
+// time by next/font and exposed as the CSS variables tokens.css builds --font-sans and --font-mono from.
+const sans = Inter_Tight({
+  weight: ['400', '500', '600'],
   subsets: ['latin'],
   display: 'swap',
-  variable: '--font-instrument-serif',
+  variable: '--font-inter-tight',
+});
+const mono = IBM_Plex_Mono({
+  weight: ['400', '500'],
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-plex-mono',
 });
 
 export const metadata: Metadata = {
@@ -28,7 +33,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // Content-Security-Policy (SECURITY_AND_COMPLIANCE §6). A prerendered page would carry scripts the CSP blocks.
   await headers();
   return (
-    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable} ${display.variable}`}>
+    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body>
         <a
           href="#main"

@@ -1,0 +1,47 @@
+# What `vercel deploy` must NOT upload. The CLI uploads the working directory (this file is read in addition to
+# .gitignore behaviour on Vercel's side), so secrets and bulky local output are excluded explicitly.
+
+# Secrets: never uploaded, whatever they are called.
+.env
+.env.*
+**/.env
+**/.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Git and local tooling
+.git
+.github
+.vercel
+.railway
+.turbo
+**/.turbo
+*.tsbuildinfo
+*.log
+
+# Dependencies and build output (Vercel installs and builds by itself)
+node_modules
+**/node_modules
+.next
+**/.next
+dist
+coverage
+**/coverage
+packages/contracts/artifacts
+packages/contracts/cache
+packages/contracts/typechain-types
+packages/contracts/coverage.json
+packages/contracts/feasibility-report-*
+packages/contracts/deployments/31337.json
+
+# Not needed to build the web app
+docs/screenshots
+reference-contracts
+reference-scripts
+tools
+scratch
+.scratch
+tmp
+.tmp

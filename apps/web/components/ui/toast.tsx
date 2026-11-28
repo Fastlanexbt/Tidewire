@@ -67,12 +67,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         role="status"
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-4 bottom-4 z-50 flex flex-col items-end gap-2 sm:left-auto sm:w-96"
+        className="pointer-events-none fixed inset-x-4 top-4 z-50 flex flex-col items-end gap-2 sm:inset-x-auto sm:bottom-4 sm:right-4 sm:top-auto sm:w-96"
       >
         {items.map((t) => (
           <div
             key={t.id}
-            className={`pointer-events-auto flex w-full items-start justify-between gap-3 rounded-md border px-4 py-3 text-body shadow-md ${tones[t.tone]}`}
+            className={`pointer-events-auto flex w-full items-start justify-between gap-3 rounded-card border px-4 py-3 text-body shadow-md ${tones[t.tone]}`}
           >
             <span>{t.message}</span>
             <button

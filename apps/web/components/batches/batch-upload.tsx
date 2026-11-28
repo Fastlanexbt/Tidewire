@@ -81,7 +81,7 @@ export function BatchUpload({
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={drop}
-        className={`flex min-h-40 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-4 py-8 text-center focus-within:ring-2 focus-within:ring-brand-600 ${
+        className={`flex min-h-40 cursor-pointer flex-col items-center justify-center gap-2 rounded-card border-2 border-dashed px-4 py-8 text-center focus-within:ring-2 focus-within:ring-brand-600 ${
           dragging ? 'border-brand-600 bg-brand-50' : 'border-border-strong bg-surface-2'
         }`}
       >

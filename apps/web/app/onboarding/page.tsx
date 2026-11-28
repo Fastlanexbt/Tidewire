@@ -12,6 +12,7 @@ export default async function OnboardingPage() {
   const wallets = await walletsFor(signedIn);
   return (
     <AuthCard
+      step={4}
       title="One last step"
       subtitle={`Account created for ${signedIn.active?.org.name ?? signedIn.me.user.email}.`}
     >

@@ -91,7 +91,7 @@ export function OnboardingWallets({ wallets }: { wallets: WalletRow[] }) {
           <h2 id="mine" className="text-h3 font-semibold text-text">
             Your wallets
           </h2>
-          <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
+          <ul className="divide-y divide-border rounded-card border border-border bg-surface">
             {wallets.map((w) => (
               <li
                 key={w.id}

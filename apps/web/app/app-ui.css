@@ -1,0 +1,113 @@
+/*
+ * Shared styles of the signed-in app and the public payment pages (phase 2 of the reskin). Tokens only, no hex colours.
+ * Functional UI stays flat: no gradients, no glass, no photos here.
+ */
+
+/* ── Tables become stacked cards below 1024px, where the sidebar appears (no sideways scrolling) ───────── */
+@media (max-width: 1023px) {
+  .tw-stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .tw-stack,
+  .tw-stack tbody {
+    display: block;
+  }
+  .tw-stack tr {
+    display: flex;
+    flex-direction: column;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .tw-stack tr:last-child {
+    border-bottom: 0;
+  }
+  .tw-stack td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 4px 0;
+    text-align: right;
+  }
+  .tw-stack td[data-label]::before {
+    content: attr(data-label);
+    flex: none;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 16px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+    text-align: left;
+  }
+  /* the cell marked primary (the row's name or number) is the card's title: first, full width, no label */
+  .tw-stack td[data-primary] {
+    order: -1;
+    display: block;
+    padding-bottom: 8px;
+    text-align: left;
+  }
+  .tw-stack td[data-primary]::before {
+    display: none;
+  }
+}
+
+/* ── A bottom sheet (the mobile "More" menu) ─────────────────────────────────────────────────────────── */
+@keyframes tw-sheet-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* ── Bottom tab bar: sits above the page content, with room for the phone's home indicator ───────────── */
+.tw-tabbar {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* ── Toast placement: top on phones (the tab bar owns the bottom), bottom right from sm up ───────────── */
+
+/* ── Printing (the receipt, and an invoice from its page) ─────────────────────────────────────────────── */
+@media print {
+  @page {
+    size: A4;
+    margin: 16mm;
+  }
+  html,
+  body {
+    background: var(--color-surface) !important;
+    color: var(--color-text) !important;
+  }
+  .tw-no-print,
+  .tw-tabbar,
+  [role='status'][aria-live] {
+    display: none !important;
+  }
+  .tw-print-sheet {
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    max-width: none !important;
+  }
+  .tw-print-sheet * {
+    break-inside: avoid;
+  }
+  a {
+    color: inherit !important;
+    text-decoration: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog[open] {
+    animation: none !important;
+  }
+}
