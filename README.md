@@ -431,11 +431,6 @@ After the hackathon:
 - **Remaining pages.** Clients, ledger views and reports, organisation settings, team roles and approvals, API keys and webhooks.
 - **More chains.** The router and indexer already track a router address per chain; further QIE-compatible networks are the next step.
 
-## Built for QIE Hackathon 3.0
-
-Track: **Commerce & Real World**. First commit: 2026-11-24.
-
-AI disclosure: Tidewire was built by Godwin (git: fastlane) using Claude Code (Anthropic) as an AI-assisted development tool; product decisions, architecture and review are the founder's.
 
 Libraries (the versions installed in this repository):
 
@@ -462,8 +457,6 @@ Libraries (the versions installed in this repository):
 | Playwright (`playwright-core`) | 1.65.1 | Real-browser check scripts |
 | axe-core | 4.14.1 | Accessibility checks in those scripts |
 | Turborepo | 2.11.13 | Monorepo task runner |
-
-Hero photo: Vitaly Gariev on Unsplash, ID BmsI7XzQHkc (Unsplash License).
 
 ## License
 
