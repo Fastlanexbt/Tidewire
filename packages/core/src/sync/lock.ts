@@ -47,7 +47,15 @@ export async function acquireSyncLease(
     return { acquired: false, reason: 'locked' };
   }
   const held = row.lockedUntil !== null && row.lockedUntil.getTime() >= input.now.getTime();
-  return { acquired: false, reason: held ? 'locked' : 'too_soon' };
+  // "too_soon" only when a spacing interval was asked for and the last start is inside it. Anything else is a lease
+  // someone else holds or is taking at this very moment (a first-ever race can read the row before its winner has
+  // written the lease), which is "locked".
+  const tooSoon =
+    !held &&
+    (input.minIntervalMs ?? 0) > 0 &&
+    row.lastStartedAt !== null &&
+    row.lastStartedAt.getTime() > earliestStart.getTime();
+  return { acquired: false, reason: tooSoon ? 'too_soon' : 'locked' };
 }
 
 /** Gives the lease back (only if this caller still holds it) and records when the sync finished. */

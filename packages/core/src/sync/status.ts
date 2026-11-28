@@ -4,11 +4,12 @@ import { lockId } from './lock';
 /**
  * What `/api/health` and the opportunistic trigger need to know about the sync, from three small reads.
  *
- * "Stale" means the sync has not succeeded for `STALE_AFTER_MS` (the free 5-minute pinger can be late, GitHub schedules
- * often are, so 20 minutes is the point where something is really wrong) or the cursor is `STALE_LAG_BLOCKS` behind the head.
+ * "Stale" means the sync has not succeeded for `STALE_AFTER_MS` (the free 15-minute pinger can be late, GitHub schedules
+ * often are, so 45 minutes, three missed runs, is the point where something is really wrong) or the cursor is
+ * `STALE_LAG_BLOCKS` behind the head.
  */
 
-export const STALE_AFTER_MS = 20 * 60_000;
+export const STALE_AFTER_MS = 45 * 60_000;
 export const STALE_LAG_BLOCKS = 5_000n;
 
 export interface SyncStatus {

@@ -9,7 +9,7 @@ Rules (CLAUDE.md "Deployment commands"): the founder does all git work and sets 
 ```
 Browser ──▶ Vercel (Next.js, region iad1) ──▶ Neon Postgres (same region)
                 │  ▲
-                │  └── /api/internal/sync   (Bearer CRON_SECRET)  ◀── GitHub pinger every 5 min,  Vercel cron once a day
+                │  └── /api/internal/sync   (Bearer CRON_SECRET)  ◀── GitHub pinger every 15 min,  Vercel cron once a day
                 ▼
          QIE Mainnet (read-only RPC) ◀── syncOnce: indexer + reconcile + expiries
 ```
@@ -20,7 +20,7 @@ Who calls it, with which budget:
 
 | Caller | When | Budget | Notes |
 |---|---|---|---|
-| `GET /api/internal/sync` | GitHub pinger every 5 min; Vercel cron once a day (04:00 UTC); any external scheduler | 50 s, 100,000 blocks | Needs `Authorization: Bearer <CRON_SECRET>` (constant-time compare). 401 without it, 503 if `CRON_SECRET` is not set |
+| `GET /api/internal/sync` | GitHub pinger every 15 min; Vercel cron once a day (04:00 UTC); any external scheduler | 50 s, 100,000 blocks | Needs `Authorization: Bearer <CRON_SECRET>` (constant-time compare). 401 without it, 503 if `CRON_SECRET` is not set |
 | `GET /api/v1/public/payments/{id}?ref=` (the checkout's status poll, every 3 s) | only while that payment is `AWAITING_FUNDING` or `SETTLING` | 6 s, 5,000 blocks, no periodic work | **At most one sync per ~3 s across all callers** (the lease's minimum interval), so strangers cannot hammer the RPC or the database |
 | Any signed-in `/app` page | when the last good sync is older than 60 s | 20 s, in the background after the page is sent (`after()`) | The page never waits for it |
 | `pnpm dev` worker (local only) | continuous | n/a | Same indexer code; not used in production |
@@ -31,9 +31,9 @@ Every run that did work writes one row to `SyncRun` (time, trigger, blocks, even
 
 ## 2. What a payer and an owner will notice (worst cases, plainly)
 
-- **Checkout page open (the payer):** the page confirms within seconds of the transaction being final: block inclusion, plus `CONFIRMATIONS` (3) blocks, plus up to 3 s until the next poll, plus a few seconds for the sync. Typical **10 to 30 s** (the live mainnet test completed in about 30 s). If many checkouts poll at once, each still sees a sync at least every ~3 s.
-- **No page open anywhere:** a payment is applied by the next pinger run: normally **within 5 minutes**. GitHub starts scheduled runs late and sometimes skips them; in a bad stretch it can be **10 to 30 minutes**, and if the pinger is not set up at all the only backstop is the **daily** Vercel cron (up to 24 hours, anywhere within the 04:00 hour). The owner who opens any signed-in page triggers a catch-up in the background, so refreshing the page a few seconds later shows it.
-- `/api/health` reports `stale: true` when the last successful sync is older than **20 minutes** or the cursor is more than **5,000 blocks** behind. Use the free external scheduler (section 7) for every-minute calls if you want tighter than 5 minutes.
+- **Checkout page open (the payer):** the page confirms within seconds of the transaction being final: block inclusion, plus `CONFIRMATIONS` (3) blocks, plus up to 3 s until the next poll, plus a few seconds for the sync. Typical **10 to 30 seconds** (the live mainnet test completed in about 30 s). If many checkouts poll at once, each still sees a sync at least every ~3 s.
+- **No page open anywhere:** a payment is applied by the next pinger run: normally **within about 15 minutes in the worst case** when nobody has the app open (the pinger runs every 15 minutes). GitHub starts scheduled runs late and sometimes skips them; in a bad stretch it can be **30 minutes or more**, and if the pinger is not set up at all the only backstop is the **daily** Vercel cron (up to 24 hours, anywhere within the 04:00 hour). The owner who opens any signed-in page triggers a catch-up in the background, so refreshing the page a few seconds later shows it.
+- `/api/health` reports `stale: true` when the last successful sync is older than **45 minutes** (three missed 15-minute runs) or the cursor is more than **5,000 blocks** behind. Use the free external scheduler (section 7) for every-minute calls if you want tighter than 15 minutes.
 - **Stuck `SETTLING` payments** (the payer signed, the transaction failed or never mined) are cleaned up by the reconcile step: after 60 s a receipt that says "reverted" fails the payment; a transaction that never appears is failed after 30 minutes.
 - A first sync on a new deployment catches up from the router's deployment block (block 12,188,993 on mainnet) at up to 100,000 blocks per call; several calls may be needed, which the pinger provides within minutes.
 
@@ -112,7 +112,7 @@ The script reads `PROD_DATABASE_URL` from the git-ignored `.env.mainnet` inside 
 
 ## 7. The sync pinger (free)
 
-**GitHub (default).** `.github/workflows/sync.yml` calls `/api/internal/sync` every 5 minutes. After you push, add two repository secrets (GitHub > Settings > Secrets and variables > Actions): `APP_URL` (e.g. `https://tidewire.vercel.app`, no trailing slash) and `CRON_SECRET` (the same value as in Vercel). Until both exist the job exits quietly. To test it, run the workflow manually (Actions > sync > Run workflow). GitHub may start runs late or skip some, and disables scheduled workflows after 60 days without repository activity.
+**GitHub (default).** `.github/workflows/sync.yml` calls `/api/internal/sync` every 15 minutes. After you push, add two repository secrets (GitHub > Settings > Secrets and variables > Actions): `APP_URL` (e.g. `https://tidewire.vercel.app`, no trailing slash) and `CRON_SECRET` (the same value as in Vercel). Until both exist the job exits quietly. To test it, run the workflow manually (Actions > sync > Run workflow). GitHub may start runs late or skip some, and disables scheduled workflows after 60 days without repository activity.
 
 **Every minute (optional): cron-job.org or any free external scheduler.** Create a job with: URL `https://YOUR-APP/api/internal/sync`; method `GET`; schedule every 1 minute; one request header `Authorization` with the value `Bearer YOUR_CRON_SECRET`; optional header `x-sync-trigger: pinger` (a label for the run log); timeout 60 s. A call that finds another sync running answers `{"ok":true,"skipped":"locked"}`, which is normal. Neon's free compute suspends after about 5 idle minutes; a frequent pinger keeps it awake (and uses more of the free compute hours), and the app tolerates a cold start (the database client waits up to 30 s).
 
@@ -163,3 +163,28 @@ node scripts/smoke-prod.mjs http://localhost:3000                # read-only smo
 - **RPC rate limits:** every sync costs a few RPC calls (head, logs, block times only for blocks with events). The status trigger is spaced to one per ~3 s overall. `QIE_RPC_URLS` fails over across QIE's five endpoints.
 - **Logs:** Hobby keeps runtime logs for about an hour. Use `SyncRun` (shown in `/api/health` as `lastRun`, and in the table for the last 300 runs) to see what happened earlier.
 - **After a response:** background work uses `after()`, which keeps the function alive for the sync; if Vercel ever cut it short, the lease expires by itself and the next call resumes from the saved cursor.
+
+## 12. The live deployment (28 Nov 2026)
+
+- **Live address:** https://tidewire-pay.vercel.app (Vercel account `ucdynamic4-4307`, project `tidewire`, Hobby plan, function region `iad1`).
+- **First production deployment:** `dpl_6vf2weSHoFJ6LbPCrW7JnVWciSzv` (`tidewire-atsjmsxnr-ucdynamic4-4307.vercel.app`), built and READY on the first attempt, aliased to the live address.
+- `APP_URL` = `NEXT_PUBLIC_APP_URL` = `https://tidewire-pay.vercel.app`. Email: `EMAIL_TRANSPORT=resend` with Resend's test sender `onboarding@resend.dev`, which only delivers to the owner's own Resend address until a domain is verified (section 8). `SUPPORT_EMAIL` in `apps/web/lib/brand.ts` is set, so the footer's "Report a problem" opens a mail window.
+
+**The exact steps that worked, in order**
+1. `vercel login` in the terminal (browser login), then `vercel whoami`.
+2. `vercel link --yes --project tidewire` from the repo root (creates the project and `.vercel/`, git-ignored; no Git connection). In the dashboard (Settings > General): **Root Directory** `apps/web` with "Include source files outside of the Root Directory" on, and **Node.js** 24.x. The CLI deletes nothing, but it also writes a `.env.local` with a Vercel token: delete that file.
+3. Put the two secrets only you have in the git-ignored `.env.vercel-secrets` (`DATABASE_URL`: Neon **pooled** string for the database `tidewire_prod`, no angle brackets; `RESEND_API_KEY`), then `powershell -ExecutionPolicy Bypass -File .\scripts\set-vercel-env.ps1 -DryRun`, then the same without `-DryRun`. It sets the 11 production variables (secrets as Sensitive) through stdin and shows the three generated secrets once: save them in the password manager (`CRON_SECRET` is needed again as a GitHub secret).
+4. `vercel env ls production` shows exactly: APP_URL, NEXT_PUBLIC_APP_URL, CHAIN_ID, NEXT_PUBLIC_CHAIN_ID, DATABASE_URL, BETTER_AUTH_SECRET, DATA_ENCRYPTION_KEY, CRON_SECRET, EMAIL_TRANSPORT, RESEND_API_KEY, EMAIL_FROM.
+5. `node scripts/migrate-prod.mjs`, then `--apply`, then `--verify` (the founder's step; production database `tidewire_prod`).
+6. `vercel deploy --prod --yes` from the repo root.
+7. `node scripts/smoke-prod.mjs https://tidewire-pay.vercel.app`.
+
+**Result of the first smoke test:** 24 of 25 checks passed. The one failure is "the payment sync is not stale": no sync has completed on production yet (`/api/health` shows `lastSuccessfulSyncAt: null`). It clears after the first successful run of the sync workflow (or the first signed-in page load). Everything else passed: the eight public pages, health 200 with the database reachable, a real 404, the CSP (no `unsafe-eval`, QIE hosts only), HSTS, nosniff, X-Frame-Options, Referrer-Policy, no `x-powered-by`, no source maps, `/app` redirects to `/login`, `/api/v1/me` 401 and `/api/internal/sync` 401 without the Bearer token.
+
+**Things to know**
+- The sign-in page is `/login` (200); `/sign-in` does not exist (404).
+- `/favicon.ico` and `/favicon.png` return 404 (the app ships `/icon.svg` only); harmless noise in the logs.
+- `/api/health` shows `commit: "dev"`: a CLI deploy does not carry a Git commit hash to Vercel.
+- The deployment's own `*.vercel.app` URL has Vercel Authentication on; the live address above is public. Other aliases (for example `tidewire-phi.vercel.app`) can be removed in Settings > Domains.
+- Hobby runtime logs are kept for about 30 minutes: `vercel logs --since 25m` shows console output; `vercel logs function-invocations --since 25m --json` shows every request with its status and duration. In the first minutes after the deploy there were no function errors; cold starts were about 0.4 s; the only non-2xx answers were the expected 401s and 404s.
+- The sync workflow runs every **15 minutes** (`*/15 * * * *`). Worst case with nobody on the app: about 15 minutes (30 or more if GitHub skips runs). While someone is on the checkout page: 10 to 30 seconds. `/api/health` turns `stale` only after **45 minutes** without a good sync (`STALE_AFTER_MS` in `packages/core/src/sync/status.ts`), so a skipped or late GitHub run does not raise the flag.

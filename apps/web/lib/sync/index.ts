@@ -14,7 +14,7 @@ import { webEnv } from '../env';
  * The serverless payment sync (docs/DEPLOY.md). In production there is no always-on worker: `syncOnce` (in
  * @tidewire/core/sync, the same indexer code the local worker runs) is called from four places, each with its own budget:
  *
- *   /api/internal/sync   cron (once a day), the GitHub pinger (every 5 minutes) or an external scheduler: the big budget
+ *   /api/internal/sync   cron (once a day), the GitHub pinger (every 15 minutes) or an external scheduler: the big budget
  *   the status route     while a checkout waits for its payment: a few seconds, at most one sync per ~3 s in total
  *   signed-in pages      when the last good sync is older than a minute: in the background, after the page is sent
  *   (tests and scripts   call `syncOnce` directly)

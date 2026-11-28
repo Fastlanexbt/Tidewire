@@ -858,3 +858,46 @@ No visual redesign. Production no longer needs the always-on worker (`apps/worke
 - Chrome only. The housekeeping branch (links, overdue invoices, key cleanup) is exercised by the e2e runs but has no dedicated assertion.
 
 Nothing is committed or pushed.
+
+## Production deployment: tidewire-pay.vercel.app — 28 Nov 2026
+
+Nothing was committed or pushed by Claude Code (the founder commits). No `.env*` file was read or touched; no secret value was printed.
+
+### Done
+- Set `SUPPORT_EMAIL` to the support address (`REPO_URL` stays empty) and made two tests follow the configured value instead of assuming it is empty.
+- Confirmed `vercel env ls production` has exactly the 11 expected names.
+- **`vercel deploy --prod`** succeeded on the first attempt: `dpl_6vf2weSHoFJ6LbPCrW7JnVWciSzv`, live at https://tidewire-pay.vercel.app (region `iad1`).
+- Changed the sync pinger to every 15 minutes and updated the delay figures in `docs/DEPLOY.md` (about 15 minutes worst case with nobody on the app; 10 to 30 seconds on the checkout page).
+- Added section 12 of `docs/DEPLOY.md`: the live address and the exact steps that worked.
+
+### Commands run (actual results)
+- `node scripts/smoke-prod.mjs https://tidewire-pay.vercel.app`: **24 of 25 passed**; the failure is "the payment sync is not stale" because no sync has run on production yet (expected until the first workflow run).
+- Individual checks: `/api/health` 200, database reachable; `/`, `/docs`, `/evidence`, `/security`, `/privacy`, `/terms`, `/login` all 200; `/sign-in` 404 (the route is `/login`); `/api/internal/sync` without the token 401; CSP, HSTS, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, Permissions-Policy all present.
+- Runtime logs (`vercel logs function-invocations`, last 25 minutes): no errors; only expected 401s and 404s; cold starts about 0.4 s.
+- **Full web suite** (local chain stopped): 31 files, **335 passed, 0 failed**.
+
+### Found and fixed
+- My own scripted text replacement collapsed single replacement pairs into a string and swapped single characters across `CLAUDE.md`, `apps/web/lib/sync/index.ts` and `packages/core/src/sync/status.ts`. The damage was exactly that substitution (verified against the committed versions), so the three files were restored from `HEAD` and the three one-line edits redone. `git diff` now shows only the intended changes.
+
+### Open (founder)
+- Run the sync workflow once by hand after adding the GitHub secrets; the smoke test's sync check passes after that.
+- `STALE_AFTER_MS` is 20 minutes while the pinger is every 15: one skipped GitHub run shows `stale`. Raise it if that is too noisy.
+## Production redeploy: stale threshold 45 minutes and a favicon — 28 Nov 2026
+
+Nothing was committed or pushed by Claude Code. No `.env*` file was read or touched; no secret value was printed.
+
+### Done
+- **`STALE_AFTER_MS` is now 45 minutes** (`packages/core/src/sync/status.ts`; three missed 15-minute pinger runs). `docs/DEPLOY.md` (the health description and the section 12 note) and the code comment now say 45 minutes. The tests import the constant, so no test needed a number change. Earlier entries of this log that say 20 minutes are history and were left as written.
+- **Favicon:** `apps/web/app/favicon.ico` (16, 32 and 48 px, rendered from the existing `icon.svg` design with Chrome, packed as PNG-in-ICO, 3,651 bytes). Next serves it at `/favicon.ico`; a new test checks it is a valid icon file, and `scripts/smoke-prod.mjs` now checks `/favicon.ico` returns 200 with an image type.
+- **Redeployed to production:** `dpl_GcazHHVZvioRDhWvcDDHXkaiuG78`, READY, aliased to https://tidewire-pay.vercel.app. `/api/health` now shows the commit hash (the deploy carried the git metadata this time).
+
+### Found and fixed
+- `acquireSyncLease` could tell the loser of a first-ever race "too_soon" instead of "locked" (the lock itself stayed exclusive). "too_soon" is now returned only when a minimum interval was requested and the last start is inside it.
+- A test in `packages/core/src/sync/sync.test.ts` used a hard-coded date (27 Nov 12:00) against the real clock, so it started failing once real time passed that moment. The test clock now starts at the real current time.
+
+### Commands run (actual results)
+- `pnpm lint` exit 0; `prettier --check .` clean; `tsc --noEmit` clean for core and web.
+- Core sync tests 15/15 (after the two fixes above); health route and public-pages tests 28/28; sync route and status-poll tests 17/17.
+- **`node scripts/smoke-prod.mjs https://tidewire-pay.vercel.app`: 25 of 26 passed.** The failure is "the payment sync is not stale": no sync has ever completed on production, so health is stale by definition until the first successful run (the founder runs the sync workflow once after adding the GitHub secrets).
+- `/favicon.ico` on the live site: 200, `image/x-icon`.
+- The full web suite was not rerun end to end for this change (it passed 335/335 earlier today; only the tests above were rerun).

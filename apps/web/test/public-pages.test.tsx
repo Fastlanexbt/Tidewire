@@ -300,6 +300,28 @@ describe('the evidence log is copied from docs/MAINNET_LIVE_TEST.md and invents 
   });
 });
 
+describe('the favicon', () => {
+  const file = path.join(web, 'app/favicon.ico');
+
+  it('apps/web/app/favicon.ico is a real icon file (Next serves it at /favicon.ico) made from the same design as icon.svg', () => {
+    expect(existsSync(file)).toBe(true);
+    const bytes = readFileSync(file);
+    // ICO header: reserved 0, type 1 (icon), then the number of images.
+    expect([...bytes.subarray(0, 4)]).toEqual([0, 0, 1, 0]);
+    const count = bytes.readUInt16LE(4);
+    expect(count).toBeGreaterThanOrEqual(1);
+    // Each image here is an embedded PNG.
+    for (let i = 0; i < count; i += 1) {
+      const entry = 6 + i * 16;
+      const size = bytes.readUInt32LE(entry + 8);
+      const offset = bytes.readUInt32LE(entry + 12);
+      expect(offset + size).toBeLessThanOrEqual(bytes.length);
+      expect(bytes.subarray(offset + 1, offset + 4).toString()).toBe('PNG');
+    }
+    expect(existsSync(path.join(web, 'app/icon.svg'))).toBe(true);
+  });
+});
+
 describe('honesty on the new pages', () => {
   it('no page claims an audit, a certification, a licence, insurance or a regulator', () => {
     for (const [route, html] of Object.entries(pages)) {

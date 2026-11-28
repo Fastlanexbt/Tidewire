@@ -44,7 +44,9 @@ const wipe = async () => {
 beforeEach(wipe);
 
 class TestClock implements Clock {
-  constructor(private t = Date.UTC(2026, 10, 27, 12, 0, 0)) {}
+  // Relative to the real clock, never a fixed date: some tests mix this clock with the real one, and a fixed date in
+  // the past would make a "later" call look like it came earlier.
+  constructor(private t = Date.now()) {}
   now() {
     return new Date(this.t);
   }
@@ -244,7 +246,7 @@ describe('syncOnce', () => {
     const state = { head: 100n };
     await syncOnce(depsFor(state), OPTS);
     state.head = 5_000n; // "hours later"
-    const clock = new TestClock();
+    const clock = new TestClock(Date.now() + 3 * 3_600_000); // "hours later", by the clock the second call uses
     const result = await syncOnce(depsFor(state, { clock }), { ...OPTS, minIntervalMs: 0 });
     expect(result).toMatchObject({ status: 'ok', cursorBlock: 4_997n, behind: false });
     if (result.status === 'skipped') throw new Error('unreachable');

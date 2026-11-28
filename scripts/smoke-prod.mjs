@@ -89,6 +89,17 @@ try {
   check('/api/health', false, String(error?.message ?? error).slice(0, 80));
 }
 
+// ── the favicon ───────────────────────────────────────────────────────────────────────────────────────────
+{
+  const { res } = await get('/favicon.ico');
+  const type = res.headers.get('content-type') ?? '';
+  check(
+    '/favicon.ico is served (200, an image)',
+    res.status === 200 && /image\//.test(type),
+    `${res.status} ${type}`,
+  );
+}
+
 // ── a real 404 ────────────────────────────────────────────────────────────────────────────────────────────
 {
   const { res } = await get(`/this-page-does-not-exist-${Date.now().toString(36)}`);
