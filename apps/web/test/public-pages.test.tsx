@@ -136,9 +136,9 @@ describe('footer config (apps/web/lib/footer-config.ts)', () => {
 describe('the footer', () => {
   const html = renderToStaticMarkup(<SiteFooter />);
 
-  it('shows the logo, tagline, white "Open your account" pill, three headed columns and the bottom bar', () => {
-    expect(html).toContain('Invoice global clients and pay your team anywhere');
-    expect(html).toMatch(/<a [^>]*href="\/register"[^>]*>Open your account<\/a>/);
+  it('shows the logo, tagline, white "Get started" pill, three headed columns and the bottom bar', () => {
+    expect(html).toContain('Invoice global clients and pay your team anywhere, in QUSDC on QIE.');
+    expect(html).toMatch(/<a [^>]*href="\/register"[^>]*>Get started<\/a>/);
     for (const heading of ['Product', 'Resources', 'Company']) {
       expect(html).toMatch(new RegExp(`<h2[^>]*>${heading}</h2>`));
     }
@@ -170,11 +170,13 @@ describe('the phone menu (data and closed markup; open, Escape and focus run in 
       'The problem',
       'How it works',
       'Features',
-      'One month',
+      'In practice',
       'FAQ',
       'Docs',
       'Evidence',
     ]);
+    // The renamed item still points at the same section (the id did not change).
+    expect(onLanding.find((l) => l.label === 'In practice')?.href).toBe('#story');
     expect(onLanding.slice(0, 5).every((l) => l.href.startsWith('#'))).toBe(true);
     expect(
       menuLinks(false)

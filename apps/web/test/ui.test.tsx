@@ -198,8 +198,15 @@ describe('landing page', () => {
     // The headline is two centred lines (the second one amber), so each line is checked on its own.
     expect(html).toContain('Get paid across borders.');
     expect(html).toContain('Pay your team the same day.');
-    expect(html).toContain('Open your account');
+    expect(html).toContain('Get started');
     expect(html).toContain('See how it works');
+    // The hero paragraph, word for word.
+    expect(html.replace(/\s+/g, ' ')).toContain(
+      'Invoice global clients and pay your team anywhere, in QUSDC on QIE. Payments settle in seconds, you see every fee before you confirm and Tidewire never holds your money.',
+    );
+    // No "digital dollars" and no "Open your account" left on the landing page or in the footer.
+    expect(html).not.toContain('digital dollars');
+    expect(html).not.toContain('Open your account');
     for (const section of [
       'problem',
       'solution',

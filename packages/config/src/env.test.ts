@@ -304,3 +304,74 @@ describe('production configuration (fails at start, naming the variable, never p
     expect(() => parseWebEnv({ ...raw, NEXT_PUBLIC_APP_URL: good.APP_URL })).not.toThrow();
   });
 });
+
+describe('smtp email configuration (for example Gmail)', () => {
+  const smtp = {
+    EMAIL_TRANSPORT: 'smtp',
+    SMTP_HOST: 'smtp.gmail.com',
+    SMTP_PORT: '465',
+    SMTP_USER: 'sender@gmail.com',
+    SMTP_PASSWORD: 'abcd efgh ijkl mnop',
+    EMAIL_FROM: 'Tidewire <sender@gmail.com>',
+  };
+  const names = (overrides: Record<string, string | undefined>) =>
+    failureOf(() => parseWebServerEnv(fakeDevEnv({ ...smtp, ...overrides }))).issues.map(
+      (i) => i.name,
+    );
+
+  it('accepts a complete smtp setup and reads the port as a number', () => {
+    const env = parseWebServerEnv(fakeDevEnv(smtp));
+    expect(env.EMAIL_TRANSPORT).toBe('smtp');
+    expect(env.SMTP_PORT).toBe(465);
+  });
+
+  it('names every missing variable', () => {
+    for (const name of ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASSWORD', 'EMAIL_FROM']) {
+      expect(names({ [name]: undefined }), name).toContain(name);
+    }
+  });
+
+  it('rejects a port that is not a port', () => {
+    expect(names({ SMTP_PORT: '70000' })).toContain('SMTP_PORT');
+    expect(names({ SMTP_PORT: 'abc' })).toContain('SMTP_PORT');
+  });
+
+  it('Gmail only sends from the account that logged in, so EMAIL_FROM must match SMTP_USER', () => {
+    expect(names({ EMAIL_FROM: 'Tidewire <someone-else@gmail.com>' })).toContain('EMAIL_FROM');
+    expect(() =>
+      parseWebServerEnv(fakeDevEnv({ ...smtp, EMAIL_FROM: 'sender@gmail.com' })),
+    ).not.toThrow();
+    // Another server is not held to that rule.
+    expect(() =>
+      parseWebServerEnv(
+        fakeDevEnv({
+          ...smtp,
+          SMTP_HOST: 'smtp.example.test',
+          EMAIL_FROM: 'Tidewire <other@example.test>',
+        }),
+      ),
+    ).not.toThrow();
+  });
+
+  it('production accepts smtp instead of resend, still refuses console, and never prints the password', () => {
+    const production = {
+      ...smtp,
+      NODE_ENV: 'production',
+      CHAIN_ID: '1990',
+      APP_URL: 'https://app.example.test',
+      DATABASE_URL: 'postgresql://user:pass@db.prod.example.test/tidewire_prod',
+      BETTER_AUTH_SECRET: 'Kq8vZ2mXr4TnB7yLc1WdPf6HsJ9aEu3G0oIiVx5N',
+      DATA_ENCRYPTION_KEY: Buffer.from(
+        Array.from({ length: 32 }, (_, i) => (i * 37 + 11) % 256),
+      ).toString('base64'),
+      CRON_SECRET: 'cron-secret-'.padEnd(48, 'x7Q'),
+    };
+    expect(() => parseWebServerEnv(fakeDevEnv(production))).not.toThrow();
+    const err = failureOf(() =>
+      parseWebServerEnv(fakeDevEnv({ ...production, EMAIL_TRANSPORT: 'console' })),
+    );
+    expect(err.issues.map((i) => i.name)).toContain('EMAIL_TRANSPORT');
+    const bad = failureOf(() => parseWebServerEnv(fakeDevEnv({ ...production, SMTP_PORT: 'abc' })));
+    expect(bad.message).not.toContain(smtp.SMTP_PASSWORD);
+  });
+});

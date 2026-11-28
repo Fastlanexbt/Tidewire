@@ -16,8 +16,7 @@ export type FooterLink = {
 
 export type FooterColumn = { heading: string; links: readonly FooterLink[] };
 
-export const FOOTER_TAGLINE =
-  'Invoice global clients and pay your team anywhere, in digital dollars on QIE.';
+export const FOOTER_TAGLINE = 'Invoice global clients and pay your team anywhere, in QUSDC on QIE.';
 
 export const FOOTER_COPYRIGHT = '© 2026 Tidewire.';
 

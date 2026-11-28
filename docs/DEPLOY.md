@@ -71,9 +71,13 @@ Set in the Vercel dashboard (Project > Settings > Environment Variables) or with
 | `DATABASE_URL` | **yes** | `postgresql://USER:PASSWORD@ep-xxxx-pooler.REGION.aws.neon.tech/tidewire_prod?sslmode=require` | The production database. For Vercel use Neon's **pooled** host (contains `-pooler`). Migrations use the direct host (section 6) |
 | `CHAIN_ID` | **yes** | `1990` | Production refuses anything but QIE Mainnet |
 | `NEXT_PUBLIC_CHAIN_ID` | **yes** | `1990` | Must equal `CHAIN_ID` |
-| `EMAIL_TRANSPORT` | **yes** | `resend` | Production refuses `console` |
-| `RESEND_API_KEY` | **yes** | `re_...` | Resend API key (see section 8) |
-| `EMAIL_FROM` | **yes** | `Tidewire <no-reply@yourdomain>` | Sender shown on emails |
+| `EMAIL_TRANSPORT` | **yes** | `smtp` or `resend` | How email is sent. Production refuses `console`. `smtp` uses an ordinary mail server (for example Gmail); `resend` uses the Resend API (section 8) |
+| `SMTP_HOST` | if `smtp` | `smtp.gmail.com` | The mail server |
+| `SMTP_PORT` | if `smtp` | `465` | 465 is implicit TLS (secure); another port starts plain and upgrades with STARTTLS |
+| `SMTP_USER` | if `smtp` | `you@gmail.com` | The login. Set it as **Sensitive** |
+| `SMTP_PASSWORD` | if `smtp` | 16 letters, for example `abcd efgh ijkl mnop` | For Gmail an **App Password** (not the account password). Set it as **Sensitive** |
+| `RESEND_API_KEY` | if `resend` | `re_...` | Resend API key (section 8); not needed, and best removed, when the transport is `smtp` |
+| `EMAIL_FROM` | **yes** | `Tidewire <you@gmail.com>` | Sender shown on emails. With Gmail it must be the same address as `SMTP_USER` (the app refuses to start otherwise) |
 | `CRON_SECRET` | **yes** | 48+ random characters | Protects `/api/internal/sync`. Vercel's cron sends it automatically as `Authorization: Bearer ...`. Use the **same value** as the GitHub secret (section 7) |
 | `QIE_RPC_URLS` | optional | `https://rpc5mainnet.qie.digital/,https://rpc1mainnet.qie.digital/` | Comma-separated RPCs; default is QIE's list in the measured order (rpc5, rpc1, rpc2, rpc3, rpc4). Production refuses a local node |
 | `CONFIRMATIONS` | optional | `3` | Blocks to wait before a payment is final. Keep 3 |
@@ -116,9 +120,15 @@ The script reads `PROD_DATABASE_URL` from the git-ignored `.env.mainnet` inside 
 
 **Every minute (optional): cron-job.org or any free external scheduler.** Create a job with: URL `https://YOUR-APP/api/internal/sync`; method `GET`; schedule every 1 minute; one request header `Authorization` with the value `Bearer YOUR_CRON_SECRET`; optional header `x-sync-trigger: pinger` (a label for the run log); timeout 60 s. A call that finds another sync running answers `{"ok":true,"skipped":"locked"}`, which is normal. Neon's free compute suspends after about 5 idle minutes; a frequent pinger keeps it awake (and uses more of the free compute hours), and the app tolerates a cold start (the database client waits up to 30 s).
 
-## 8. Real email (Resend)
+## 8. Real email (Gmail SMTP, or Resend)
 
-The Resend transport already exists (`packages/email/src/transport.ts`), chosen by `EMAIL_TRANSPORT=resend`; verification, password-reset and invoice emails have an HTML and a plain-text part, are built from `APP_URL`, and never log bodies or tokens (the console transport, which prints links, is refused in production).
+### 8a. Gmail SMTP (`EMAIL_TRANSPORT=smtp`)
+
+`packages/email/src/transport.ts` has an SMTP transport (nodemailer). For Gmail: turn on 2-Step Verification for the sending Google account, create an **App Password** (Google Account > Security > 2-Step Verification > App passwords; 16 letters shown in groups of four, spaces are ignored), and set `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_USER=<that account>`, `SMTP_PASSWORD=<the app password>` and `EMAIL_FROM=Tidewire <that same address>`. Gmail only sends mail whose From address is the account that logged in, and the app checks this at start. Limits: a personal Gmail account may send about 500 messages a day, and mail from a free address can land in spam folders; a verified domain (8b) is better for real users. A login problem shows as `EAUTH` / reply 535 (wrong user or password, or the app password belongs to another account).
+
+### 8b. Resend (`EMAIL_TRANSPORT=resend`)
+
+The Resend transport already exists (`packages/email/src/transport.ts`), chosen by `EMAIL_TRANSPORT=resend` (the SMTP transport above is the other option); verification, password-reset and invoice emails have an HTML and a plain-text part, are built from `APP_URL`, and never log bodies or tokens (the console transport, which prints links, is refused in production).
 
 1. Create a Resend account, then an **API key** (Resend dashboard > API Keys) and set `RESEND_API_KEY`.
 2. **With a domain (recommended):** Resend > Domains > Add Domain, then add the DNS records it shows at your DNS host (SPF and DKIM, plus optionally DMARC), wait until it says Verified, and set `EMAIL_FROM` to `Tidewire <no-reply@yourdomain>`.

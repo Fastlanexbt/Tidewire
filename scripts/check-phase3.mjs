@@ -245,7 +245,7 @@ for (const [label, width, height] of [
   check(panel.belowPill && panel.inside, 'the panel sits under the pill and inside the screen');
   check(
     panel.links.map((l) => l.text).join('|') ===
-      'The problem|How it works|Features|One month|FAQ|Docs|Evidence',
+      'The problem|How it works|Features|In practice|FAQ|Docs|Evidence',
     `the links are stacked in order: ${panel.links.map((l) => l.text).join(', ')}`,
   );
   check(
@@ -253,8 +253,8 @@ for (const [label, width, height] of [
     `every link is at least 44px tall (${panel.links.map((l) => l.h)})`,
   );
   check(
-    panel.cta.text === 'Open your account' && panel.cta.w > panel.cta.panelW - 40,
-    'a full-width primary "Open your account"',
+    panel.cta.text === 'Get started' && panel.cta.w > panel.cta.panelW - 40,
+    'a full-width primary "Get started"',
   );
   check(panel.focusInside, `focus moved into the panel (on "${panel.active}")`);
   check(
@@ -298,8 +298,8 @@ for (const [label, width, height] of [
   }
   check(
     seen.join('|') ===
-      'The problem|How it works|Features|One month|FAQ|Docs|Evidence|Open your account',
-    `keyboard: Tab walks every link in order, then the "Open your account" button (${seen.join(', ')})`,
+      'The problem|How it works|Features|In practice|FAQ|Docs|Evidence|Get started',
+    `keyboard: Tab walks every link in order, then the "Get started" button (${seen.join(', ')})`,
   );
   // Tabbing out of the panel closes it.
   await sleep(250);

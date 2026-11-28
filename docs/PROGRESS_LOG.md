@@ -901,3 +901,26 @@ Nothing was committed or pushed by Claude Code. No `.env*` file was read or touc
 - **`node scripts/smoke-prod.mjs https://tidewire-pay.vercel.app`: 25 of 26 passed.** The failure is "the payment sync is not stale": no sync has ever completed on production, so health is stale by definition until the first successful run (the founder runs the sync workflow once after adding the GitHub secrets).
 - `/favicon.ico` on the live site: 200, `image/x-icon`.
 - The full web suite was not rerun end to end for this change (it passed 335/335 earlier today; only the tests above were rerun).
+## Landing copy and the SMTP email transport — 28 Nov 2026
+
+Nothing was committed or pushed by Claude Code. No `.env*` file other than the git-ignored `docs/.env.vercel-secrets` was read, and no secret value was printed.
+
+### Landing page copy (copy only, no layout or style change) — deployed
+- **Hero paragraph** is now exactly: "Invoice global clients and pay your team anywhere, in QUSDC on QIE. Payments settle in seconds, you see every fee before you confirm and Tidewire never holds your money." The headline is unchanged ("Get paid across borders." / "Pay your team the same day.").
+- **Primary hero button** "Open your account" is now "Get started"; the secondary link is still "See how it works".
+- **Nav item** "One month" is now "In practice" in the desktop pill and the phone menu; the anchor `#story` is unchanged and still works.
+- **Made consistent:** every other "Open your account" on the landing page and footer is now "Get started" (the phone menu button, the closing card, the footer pill). "digital dollars" is now "QUSDC" in the footer tagline, the page description in `app/layout.tsx`, and the "How it works" step 3. Left as they were: the singular explanatory "QUSDC is QIE's digital dollar" lines (FAQ, solution card, "Built on QIE"), the section title "One month with Tidewire" and its footer link, and the app-internal and invoice-document text that says "digital dollars" (register screen, setup checklist, invoices, invoice PDF and email).
+- **Tests and checks updated:** `ui.test.tsx` (hero paragraph word for word, no "digital dollars" or "Open your account" left), `public-pages.test.tsx` (footer pill, tagline, menu labels, `#story` anchor) and the browser scripts `check-phase3.mjs` and `check-hover.mjs`.
+
+### SMTP email transport (code deployed, NOT switched on): blocked on the Gmail login
+- **Built:** `EMAIL_TRANSPORT=smtp` with `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` (`packages/email`, nodemailer; `packages/config` validation). Port 465 is implicit TLS; a Gmail app password loses the spaces Google shows; errors name only the step and reply code (never the login or password); with Gmail the app refuses to start unless `EMAIL_FROM` is the same address as `SMTP_USER`; production accepts `smtp` or `resend` and still refuses `console`. The Resend transport is unchanged. `docs/DEPLOY.md` (variable table and the email section) and `CLAUDE.md` are updated.
+- **The login check FAILED:** with the values in `docs/.env.vercel-secrets`, `transporter.verify()` against smtp.gmail.com:465 returned `EAUTH, reply 535` (Gmail rejected the credentials), so no test email was sent and **no SMTP variable was set in Vercel**. Shape facts only: `SMTP_PASSWORD` has the right form for a Google app password (4 groups of 4 lowercase letters); `SMTP_USER` is a Gmail address but is NOT `notificationtidewir@gmail.com`: its local part is 29 characters against 19, that is, the expected address plus 10 extra characters (a different or mistyped address). Gmail requires the login and the From address to be the same account.
+- **Production is unchanged:** `EMAIL_TRANSPORT=resend` with `RESEND_API_KEY` stays (the code still needs it for resend, so it was not removed).
+
+### Commands run (actual results)
+- `pnpm lint` exit 0; `prettier` clean; `tsc --noEmit` clean for web, email, config and core.
+- Tests: web landing, footer, menu, scope and boot 80/80 (5 files); config 4 files and email 2 files, 81/81 (32 env tests including the new SMTP and production cases; 16 email tests including 5 new SMTP ones).
+- `pnpm build` exit 0 (one older Better Auth/jose edge-runtime warning, unrelated); `pnpm check:bundle` nothing found.
+- **Deployed:** `dpl_2wGsKg4UrLrvu8wdhzV6bAp9ojb1`, READY, https://tidewire-pay.vercel.app.
+- **`node scripts/smoke-prod.mjs https://tidewire-pay.vercel.app`: 26 of 26 passed.** The live landing page shows the new hero paragraph, "Get started", "See how it works" and "In practice" (anchor works), and contains no "digital dollars" or "Open your account".
+- Not rerun: the full web suite and the browser scripts against the new copy (only the affected tests above).

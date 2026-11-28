@@ -184,8 +184,9 @@ NODE_ENV, APP_URL
 DATABASE_URL                          (hosted Neon dev DB; production DB in production)
 TEST_DATABASE_URL                     (separate Neon test DB; must differ from DATABASE_URL; tests only)
 BETTER_AUTH_SECRET, BETTER_AUTH_URL
-EMAIL_TRANSPORT=console|resend        (dev: console prints emails to the terminal; production: resend)
-RESEND_API_KEY, EMAIL_FROM            (production only)
+EMAIL_TRANSPORT=console|resend|smtp   (dev: console prints emails to the terminal; production: resend or smtp)
+RESEND_API_KEY, EMAIL_FROM            (production only; RESEND_API_KEY only for resend)
+SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD   (EMAIL_TRANSPORT=smtp, for example Gmail smtp.gmail.com:465 with an app password; with Gmail EMAIL_FROM must be the SMTP_USER address)
 GAS_DRIP_PRIVATE_KEY                  (WORKER ONLY, QIE-only key, see rule 7 exception; never in the web app env)
 DEV_TEST_WALLET_ENABLED=false         (dev-only injected Hardhat test wallet; boot MUST fail if true in production or on chain 1990)
 DATA_ENCRYPTION_KEY                   (32-byte base64)

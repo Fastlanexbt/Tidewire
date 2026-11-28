@@ -8,7 +8,7 @@ export const NAV_SECTIONS = [
   { id: 'problem', label: 'The problem' },
   { id: 'how-it-works', label: 'How it works' },
   { id: 'features', label: 'Features' },
-  { id: 'story', label: 'One month' },
+  { id: 'story', label: 'In practice' },
   { id: 'faq', label: 'FAQ' },
 ] as const;
 

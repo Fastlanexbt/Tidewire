@@ -49,16 +49,15 @@ export function Hero() {
             </span>
           </h1>
           <p className="tw-rise t-hero-sub mx-auto mt-8 text-brand-100" style={step(3)}>
-            Invoice global clients and pay your team anywhere, in digital dollars on QIE. Payments
-            settle in seconds, you see every fee before you confirm, and Tidewire never holds your
-            money.
+            Invoice global clients and pay your team anywhere, in QUSDC on QIE. Payments settle in
+            seconds, you see every fee before you confirm and Tidewire never holds your money.
           </p>
           <div
             className="tw-rise mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-3"
             style={step(4)}
           >
             <ButtonLink href="/register" variant="white" size="lg">
-              Open your account
+              Get started
             </ButtonLink>
             <a href="#how-it-works" className="tw-arrow-link">
               See how it works <span aria-hidden="true">↓</span>

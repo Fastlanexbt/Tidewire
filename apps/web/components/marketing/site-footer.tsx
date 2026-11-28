@@ -58,7 +58,7 @@ export function SiteFooter() {
             <Logo tone="light" />
             <p className="text-body-lg text-brand-100">{FOOTER_TAGLINE}</p>
             <ButtonLink href="/register" variant="white" size="lg">
-              Open your account
+              Get started
             </ButtonLink>
           </div>
 

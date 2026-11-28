@@ -77,10 +77,20 @@ const sharedShape = {
   BETTER_AUTH_SECRET: z.string(req).min(32, 'must be at least 32 characters (see .env.example)'),
   BETTER_AUTH_URL: z.url().optional(),
   EMAIL_TRANSPORT: z
-    .enum(['console', 'resend'], { error: 'must be "console" or "resend"' })
+    .enum(['console', 'resend', 'smtp'], { error: 'must be "console", "resend" or "smtp"' })
     .default('console'),
   RESEND_API_KEY: z.string().min(1).optional(),
   EMAIL_FROM: z.string().min(3).optional(),
+  /** EMAIL_TRANSPORT=smtp: the mail server (for example smtp.gmail.com), its port (465 = implicit TLS), and the login. */
+  SMTP_HOST: z.string().min(1).optional(),
+  SMTP_PORT: z.coerce
+    .number({ error: 'must be a number' })
+    .int()
+    .min(1)
+    .max(65535, 'must be a port number (1 to 65535)')
+    .optional(),
+  SMTP_USER: z.string().min(1).optional(),
+  SMTP_PASSWORD: z.string().min(1).optional(),
   DEV_TEST_WALLET_ENABLED: boolFlag('false'),
   DATA_ENCRYPTION_KEY: base32Bytes,
   CHAIN_ID: chainIdSchema,
@@ -144,13 +154,36 @@ function crossChecks(env: SharedOutput, ctx: z.RefinementCtx) {
   if (env.EMAIL_TRANSPORT === 'resend' && (!env.RESEND_API_KEY || !env.EMAIL_FROM)) {
     fail('EMAIL_TRANSPORT', 'resend requires RESEND_API_KEY and EMAIL_FROM to be set');
   }
+  if (env.EMAIL_TRANSPORT === 'smtp') {
+    for (const name of [
+      'SMTP_HOST',
+      'SMTP_PORT',
+      'SMTP_USER',
+      'SMTP_PASSWORD',
+      'EMAIL_FROM',
+    ] as const) {
+      if (env[name] === undefined) fail(name, 'is required when EMAIL_TRANSPORT is smtp');
+    }
+    // Gmail only sends mail whose From address is the account that logged in.
+    if (
+      env.SMTP_HOST &&
+      /(^|\.)gmail\.com$/i.test(env.SMTP_HOST) &&
+      env.SMTP_USER &&
+      env.EMAIL_FROM
+    ) {
+      const address = /<([^>]+)>/.exec(env.EMAIL_FROM)?.[1] ?? env.EMAIL_FROM;
+      if (address.trim().toLowerCase() !== env.SMTP_USER.trim().toLowerCase()) {
+        fail('EMAIL_FROM', 'must use the same address as SMTP_USER when the server is Gmail');
+      }
+    }
+  }
   // Console emails would print verification/reset tokens into production logs.
   if (
     env.EMAIL_TRANSPORT === 'console' &&
     env.NODE_ENV === 'production' &&
     env.CHAIN_ID === QIE_MAINNET_CHAIN_ID
   ) {
-    fail('EMAIL_TRANSPORT', 'must be "resend" in production on QIE Mainnet');
+    fail('EMAIL_TRANSPORT', 'must be "resend" or "smtp" in production on QIE Mainnet');
   }
   if (Boolean(env.UPSTASH_REDIS_REST_URL) !== Boolean(env.UPSTASH_REDIS_REST_TOKEN)) {
     fail(
@@ -227,8 +260,8 @@ function productionChecks(env: SharedOutput, fail: (path: string, message: strin
   if (!env.CRON_SECRET) {
     fail('CRON_SECRET', 'is required in production (it protects /api/internal/sync)');
   }
-  if (env.EMAIL_TRANSPORT !== 'resend') {
-    fail('EMAIL_TRANSPORT', 'must be "resend" in production');
+  if (env.EMAIL_TRANSPORT === 'console') {
+    fail('EMAIL_TRANSPORT', 'must be "resend" or "smtp" in production');
   }
 }
 

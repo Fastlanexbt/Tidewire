@@ -7,8 +7,11 @@ import {
   resendTransport,
   sendInvitationEmail,
   sendResetPasswordEmail,
+  sendTestEmail,
   sendVerifyEmail,
+  smtpTransport,
 } from './index';
+import type { SmtpClient } from './index';
 
 const URL_ = 'http://localhost:3000/api/auth/verify-email?token=abc.def&callbackURL=%2Fonboarding';
 
@@ -121,7 +124,128 @@ describe('resend transport (production)', () => {
   });
 });
 
+describe('smtp transport (production, for example Gmail)', () => {
+  const PASSWORD = 'abcd efgh ijkl mnop'; // a fake app password, shown by Google in groups of four
+  function fakeClient(over: Partial<SmtpClient> = {}) {
+    const sent: Parameters<SmtpClient['sendMail']>[0][] = [];
+    const settings: Record<string, unknown>[] = [];
+    const client: SmtpClient = {
+      sendMail: async (m) => void sent.push(m),
+      verify: async () => undefined,
+      ...over,
+    };
+    return {
+      sent,
+      settings,
+      createClient: (s: Record<string, unknown>) => (settings.push(s), client),
+    };
+  }
+  const base = {
+    host: 'smtp.gmail.com',
+    port: 465,
+    user: 'sender@gmail.test',
+    password: PASSWORD,
+    from: 'Tidewire <sender@gmail.test>',
+  };
+
+  it('sends from the configured address, with the HTML and the plain-text part', async () => {
+    const f = fakeClient();
+    const transport = smtpTransport({ ...base, createClient: f.createClient });
+    await sendTestEmail(transport, 'me@example.test', {
+      transport: 'smtp',
+      appUrl: 'https://app.example.test',
+      sentAt: 'now',
+    });
+    expect(transport.name).toBe('smtp');
+    expect(f.sent).toHaveLength(1);
+    expect(f.sent[0]).toMatchObject({
+      from: 'Tidewire <sender@gmail.test>',
+      to: 'me@example.test',
+      subject: 'Tidewire test email',
+    });
+    expect(f.sent[0]?.html).toContain('Email delivery works');
+    expect(f.sent[0]?.text.length).toBeGreaterThan(20);
+  });
+
+  it('port 465 is implicit TLS, another port is not; the connection never hangs forever', () => {
+    const f = fakeClient();
+    smtpTransport({ ...base, createClient: f.createClient });
+    smtpTransport({ ...base, port: 587, createClient: f.createClient });
+    expect(f.settings.map((s) => s.secure)).toEqual([true, false]);
+    expect(f.settings[0]).toMatchObject({ host: 'smtp.gmail.com', port: 465 });
+    expect(Number(f.settings[0]?.socketTimeout)).toBeGreaterThan(0);
+  });
+
+  it('a Gmail app password loses the spaces Google shows in it; another server gets it unchanged', () => {
+    const f = fakeClient();
+    smtpTransport({ ...base, createClient: f.createClient });
+    smtpTransport({ ...base, host: 'smtp.example.test', createClient: f.createClient });
+    expect((f.settings[0]?.auth as { pass: string }).pass).toBe('abcdefghijklmnop');
+    expect((f.settings[1]?.auth as { pass: string }).pass).toBe(PASSWORD);
+  });
+
+  it('a failure names the step and reply code, never the login or the password', async () => {
+    const failing = fakeClient({
+      sendMail: async () => {
+        throw Object.assign(new Error(`Invalid login for ${base.user} with ${PASSWORD}`), {
+          code: 'EAUTH',
+          responseCode: 535,
+        });
+      },
+      verify: async () => {
+        throw Object.assign(new Error(`535 bad credentials ${PASSWORD}`), {
+          code: 'EAUTH',
+          responseCode: 535,
+        });
+      },
+    });
+    const transport = smtpTransport({ ...base, createClient: failing.createClient });
+    const sendError = await transport
+      .send({ to: 'a@b.test', subject: 's', html: 'h', text: 't' })
+      .catch((e: Error) => e);
+    expect(sendError).toBeInstanceOf(Error);
+    expect((sendError as Error).message).toContain('EAUTH');
+    expect((sendError as Error).message).toContain('535');
+    const verifyError = await transport.verify?.().catch((e: Error) => e);
+    for (const e of [sendError, verifyError] as Error[]) {
+      expect(e.message).not.toContain(PASSWORD);
+      expect(e.message).not.toContain('abcdefghijklmnop');
+      expect(e.message).not.toContain(base.user);
+    }
+  });
+
+  it('verify() succeeds when the login works and sends nothing', async () => {
+    const f = fakeClient();
+    const transport = smtpTransport({ ...base, createClient: f.createClient });
+    await expect(transport.verify?.()).resolves.toBeUndefined();
+    expect(f.sent).toHaveLength(0);
+  });
+});
+
 describe('createTransport', () => {
+  it('smtp needs host, port, user, password and sender', () => {
+    const smtp = {
+      EMAIL_TRANSPORT: 'smtp',
+      SMTP_HOST: 'smtp.gmail.com',
+      SMTP_PORT: 465,
+      SMTP_USER: 'a@gmail.test',
+      SMTP_PASSWORD: 'p',
+      EMAIL_FROM: 'Tidewire <a@gmail.test>',
+    } as const;
+    expect(createTransport(smtp).name).toBe('smtp');
+    for (const missing of [
+      'SMTP_HOST',
+      'SMTP_PORT',
+      'SMTP_USER',
+      'SMTP_PASSWORD',
+      'EMAIL_FROM',
+    ] as const) {
+      const { [missing]: _omit, ...rest } = smtp;
+      void _omit;
+      expect(() => createTransport(rest), missing).toThrow(/EMAIL_TRANSPORT=smtp requires/);
+    }
+  });
+
   it('console needs nothing; resend needs its key and sender', () => {
     expect(createTransport({ EMAIL_TRANSPORT: 'console' }).name).toBe('console');
     expect(

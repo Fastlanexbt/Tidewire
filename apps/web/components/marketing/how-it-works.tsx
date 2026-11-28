@@ -12,7 +12,7 @@ const STEPS = [
   },
   {
     title: 'Your client pays',
-    body: 'They open the link on their phone and pay in digital dollars from their own wallet. No account needed.',
+    body: 'They open the link on their phone and pay in QUSDC from their own wallet. No account needed.',
   },
   {
     title: 'Funds reach your wallet',

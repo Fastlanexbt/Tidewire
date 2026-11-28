@@ -85,7 +85,7 @@ step('hover effects on the landing page (mouse, 1280px)');
   );
 
   // The white pill on dark lifts and gains a stronger shadow.
-  const white = page.locator('.tw-hero a', { hasText: 'Open your account' });
+  const white = page.locator('.tw-hero a', { hasText: 'Get started' });
   const whiteShadow = await white.evaluate((el) => getComputedStyle(el).boxShadow);
   check(
     (await white.evaluate((el) => getComputedStyle(el).translate)) === 'none',

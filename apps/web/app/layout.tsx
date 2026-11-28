@@ -23,7 +23,7 @@ const mono = IBM_Plex_Mono({
 export const metadata: Metadata = {
   title: { default: 'Tidewire: borderless payments on QIE', template: '%s · Tidewire' },
   description:
-    'Invoice global clients and pay your team anywhere, in digital dollars on QIE. Non-custodial: Tidewire never holds your money.',
+    'Invoice global clients and pay your team anywhere, in QUSDC on QIE. Non-custodial: Tidewire never holds your money.',
 };
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1 };

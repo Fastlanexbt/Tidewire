@@ -169,7 +169,7 @@ export function SiteNav() {
             ))}
           </ul>
           <ButtonLink href="/register" variant="primary" size="lg" full className="mt-3">
-            Open your account
+            Get started
           </ButtonLink>
         </nav>
       ) : null}
