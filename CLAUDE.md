@@ -146,7 +146,7 @@ node scripts/oracle-check.mjs              # READ-ONLY: the QIE price feed on ma
 node scripts/acceptance-m7-m8.mjs            # M7+M8 acceptance through the real UI (needs chain:node, contracts:deploy:local, `pnpm dev` WITH the worker, seeded dev DB): invoice → send → pay at 390px → receipt, single-use / reusable / expiring links, axe on checkout and receipt; screenshots to docs/screenshots/m7-m8/
 pnpm test:e2e                # playwright (M14)
 pnpm chain:node              # hardhat node on :8545, mining every ~1 s so CONFIRMATIONS=3 works
-pnpm contracts:test          # hardhat tests (77)
+pnpm contracts:test          # hardhat tests (84)
 pnpm contracts:coverage      # solidity-coverage; fails unless TidewireRouter.sol is 100% lines + branches
 pnpm contracts:deploy:local  # deploy MockUSDC + router to the running local node, write addresses.ts
 pnpm contracts:export-abi    # artifacts → packages/chain/src/abi.ts (CI checks it is up to date)

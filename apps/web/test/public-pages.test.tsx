@@ -259,6 +259,14 @@ describe('the five content pages', () => {
     expect(pages['/docs']).toContain('3 confirmations');
     expect(pages['/docs']).toContain('never marks a payment complete');
   });
+
+  it('no public page describes a background worker, an always-on process or Railway (production syncs in serverless passes)', () => {
+    for (const [route, html] of Object.entries({ ...pages, '/': landing })) {
+      expect(html, route).not.toMatch(/chain watcher|background worker|always-on|Railway/i);
+    }
+    expect(pages['/docs']).toContain('The payment sync.');
+    expect(pages['/docs']).toContain('every 15 minutes from a GitHub Actions workflow');
+  });
 });
 
 describe('the evidence log is copied from docs/MAINNET_LIVE_TEST.md and invents nothing', () => {

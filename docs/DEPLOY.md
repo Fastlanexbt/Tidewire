@@ -178,13 +178,13 @@ node scripts/smoke-prod.mjs http://localhost:3000                # read-only smo
 
 - **Live address:** https://tidewire-pay.vercel.app (Vercel account `ucdynamic4-4307`, project `tidewire`, Hobby plan, function region `iad1`).
 - **First production deployment:** `dpl_6vf2weSHoFJ6LbPCrW7JnVWciSzv` (`tidewire-atsjmsxnr-ucdynamic4-4307.vercel.app`), built and READY on the first attempt, aliased to the live address.
-- `APP_URL` = `NEXT_PUBLIC_APP_URL` = `https://tidewire-pay.vercel.app`. Email: `EMAIL_TRANSPORT=resend` with Resend's test sender `onboarding@resend.dev`, which only delivers to the owner's own Resend address until a domain is verified (section 8). `SUPPORT_EMAIL` in `apps/web/lib/brand.ts` is set, so the footer's "Report a problem" opens a mail window.
+- `APP_URL` = `NEXT_PUBLIC_APP_URL` = `https://tidewire-pay.vercel.app`. Email: since 28 Nov 2026 production sends through **Gmail SMTP** (`EMAIL_TRANSPORT=smtp`, `smtp.gmail.com:465`, sender `Tidewire <notificationtidewir@gmail.com>`, section 8a); the Resend variable `RESEND_API_KEY` was removed from production (its credential still has to be revoked at Resend if it is no longer wanted). `SUPPORT_EMAIL` in `apps/web/lib/brand.ts` is set, so the footer's "Report a problem" opens a mail window.
 
 **The exact steps that worked, in order**
 1. `vercel login` in the terminal (browser login), then `vercel whoami`.
 2. `vercel link --yes --project tidewire` from the repo root (creates the project and `.vercel/`, git-ignored; no Git connection). In the dashboard (Settings > General): **Root Directory** `apps/web` with "Include source files outside of the Root Directory" on, and **Node.js** 24.x. The CLI deletes nothing, but it also writes a `.env.local` with a Vercel token: delete that file.
 3. Put the two secrets only you have in the git-ignored `.env.vercel-secrets` (`DATABASE_URL`: Neon **pooled** string for the database `tidewire_prod`, no angle brackets; `RESEND_API_KEY`), then `powershell -ExecutionPolicy Bypass -File .\scripts\set-vercel-env.ps1 -DryRun`, then the same without `-DryRun`. It sets the 11 production variables (secrets as Sensitive) through stdin and shows the three generated secrets once: save them in the password manager (`CRON_SECRET` is needed again as a GitHub secret).
-4. `vercel env ls production` shows exactly: APP_URL, NEXT_PUBLIC_APP_URL, CHAIN_ID, NEXT_PUBLIC_CHAIN_ID, DATABASE_URL, BETTER_AUTH_SECRET, DATA_ENCRYPTION_KEY, CRON_SECRET, EMAIL_TRANSPORT, RESEND_API_KEY, EMAIL_FROM.
+4. `vercel env ls production` shows exactly: APP_URL, NEXT_PUBLIC_APP_URL, CHAIN_ID, NEXT_PUBLIC_CHAIN_ID, DATABASE_URL, BETTER_AUTH_SECRET, DATA_ENCRYPTION_KEY, CRON_SECRET, EMAIL_TRANSPORT, RESEND_API_KEY, EMAIL_FROM (that was the first deployment; production now has `EMAIL_TRANSPORT=smtp` with SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and EMAIL_FROM instead of `RESEND_API_KEY`).
 5. `node scripts/migrate-prod.mjs`, then `--apply`, then `--verify` (the founder's step; production database `tidewire_prod`).
 6. `vercel deploy --prod --yes` from the repo root.
 7. `node scripts/smoke-prod.mjs https://tidewire-pay.vercel.app`.

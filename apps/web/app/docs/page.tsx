@@ -37,8 +37,13 @@ export default function DocsPage() {
           recipient in one transaction, and keeps no balance of its own.
         </li>
         <li>
-          <strong>The chain watcher.</strong> A background worker that reads the router’s events
-          from QIE and is the only part that can mark a payment complete.
+          <strong>The payment sync.</strong> The indexer that reads the router’s events from QIE
+          and is the only part that can mark a payment complete. It runs as a short pass on the
+          web app’s own servers, so no separate server has to stay on. A pass starts while a
+          payment is waiting on its checkout page, in the background when you use the app, once a
+          day from a Vercel cron, and every 15 minutes from a GitHub Actions workflow. Each pass
+          takes a database lease so only one runs at a time, and carries on from the last block it
+          read.
         </li>
         <li>
           <strong>The database.</strong> PostgreSQL holds invoices, links, recipients and a
@@ -71,7 +76,7 @@ export default function DocsPage() {
           report from the browser never marks a payment complete.
         </li>
         <li>
-          The chain watcher sees the router’s settlement event on QIE, waits for 3 confirmations,
+          The payment sync sees the router’s settlement event on QIE, waits for 3 confirmations,
           and only then marks the payment Completed and posts the ledger entries.
         </li>
       </ol>

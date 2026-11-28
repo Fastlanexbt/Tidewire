@@ -924,3 +924,13 @@ Nothing was committed or pushed by Claude Code. No `.env*` file other than the g
 - **Deployed:** `dpl_2wGsKg4UrLrvu8wdhzV6bAp9ojb1`, READY, https://tidewire-pay.vercel.app.
 - **`node scripts/smoke-prod.mjs https://tidewire-pay.vercel.app`: 26 of 26 passed.** The live landing page shows the new hero paragraph, "Get started", "See how it works" and "In practice" (anchor works), and contains no "digital dollars" or "Open your account".
 - Not rerun: the full web suite and the browser scripts against the new copy (only the affected tests above).
+## Production email switched to Gmail SMTP — 28 Nov 2026
+
+Nothing was committed or pushed by Claude Code. The only secrets file read was the git-ignored `docs/.env.vercel-secrets`, in-process; no value was printed.
+
+- **Login check:** after `SMTP_USER` was corrected to `notificationtidewir@gmail.com`, `transporter.verify()` against smtp.gmail.com:465 returned OK.
+- **Test email:** one message through the new transport to ucdynamic4@gmail.com was **accepted** by the SMTP server (subject "Tidewire test email"). It was sent from this machine with the same code and credentials production now uses; no email was sent from the live site itself.
+- **Production variables set** (stdin, no BOM, no newline): `EMAIL_TRANSPORT=smtp`, `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=465`, `SMTP_USER` and `SMTP_PASSWORD` (Sensitive), `EMAIL_FROM=Tidewire <notificationtidewir@gmail.com>`. `RESEND_API_KEY` was removed from production (with the smtp transport nothing reads it); the credential itself is not revoked and should be rotated or disabled at Resend if no longer wanted.
+- **Redeployed:** `dpl_4XG8eSKWaDgfE1syt9y2AzAJtb7P`, READY, https://tidewire-pay.vercel.app; the app starts with the smtp configuration (`/api/health` 200).
+- **`node scripts/smoke-prod.mjs`: 25 of 26.** The one miss is "the payment sync is not stale": the only completed sync is the one-time manual run from earlier today (55 minutes old, past the 45-minute limit) because the GitHub pinger is not running yet. It clears with the first run of the sync workflow.
+- `docs/DEPLOY.md` section 12 now describes the SMTP setup.

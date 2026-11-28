@@ -42,7 +42,7 @@ export default function SecurityPage() {
           Move your money, or sign anything for you. Every payment is signed in your own wallet.
         </li>
         <li>
-          Mark a payment complete because a browser said so. Only the chain watcher can, after 3
+          Mark a payment complete because a browser said so. Only the payment sync can, after 3
           confirmations.
         </li>
         <li>Change what the router contract does.</li>

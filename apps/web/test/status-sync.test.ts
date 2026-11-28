@@ -86,7 +86,7 @@ describe('GET /api/v1/public/payments/{id} and the sync', () => {
     }
   });
 
-  it('without a sync hook (tests, local development with the worker) the poll just reads the status', async () => {
+  it('without a sync hook (tests, local development with the local worker) the poll just reads the status', async () => {
     const original = h.deps.syncForStatus;
     delete h.deps.syncForStatus;
     try {

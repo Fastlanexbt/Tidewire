@@ -19,6 +19,7 @@
     "test:chain": "pnpm --filter @tidewire/worker run test:chain",
     "test:e2e": "node scripts/not-available.mjs M14 test:e2e",
     "check:bundle": "node scripts/check-client-bundle.mjs",
+    "verify:evidence": "node scripts/verify-evidence.mjs",
     "check:a11y": "node scripts/browser-checks.mjs",
     "check:lighthouse": "node scripts/lighthouse.mjs",
     "db:generate": "pnpm --filter @tidewire/db run generate",
