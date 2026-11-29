@@ -1,19 +1,39 @@
-// READ-ONLY production smoke test:  node scripts/smoke-prod.mjs <baseUrl> [publicInvoiceUrl]
+// READ-ONLY production smoke test:
+//   node scripts/smoke-prod.mjs <baseUrl> [--invoice <url>] [--link <url>] [--receipt <url>]
+// (the three page addresses can also come from SMOKE_INVOICE_URL / SMOKE_LINK_URL / SMOKE_RECEIPT_URL or scripts/smoke-targets.json)
 //
 // GET requests only. It never submits a form, never signs in, never sends a transaction and never sends a secret: the one
 // protected endpoint is probed WITHOUT credentials and must refuse. Exit code 0 only if every check passes.
 // Checks: the public pages, /api/health (database reachable, sync not stale, no secrets or versions), a real 404, the
 // security headers (CSP without unsafe-eval, HSTS, nosniff, frame protection, no x-powered-by), no source maps, protected
 // routes refusing anonymous callers, the sync endpoint refusing without its secret, and an optional public invoice page.
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import process from 'node:process';
 
-const [, , baseArg, invoiceArg] = process.argv;
+const argv = process.argv.slice(2);
+const baseArg = argv.find((a) => !a.startsWith('--'));
+// `--invoice <url>`; a bare second argument is the invoice address (the earlier usage).
+const flag = (name) => {
+  const i = argv.indexOf(name);
+  return i >= 0 ? argv[i + 1] : undefined;
+};
+const bare = argv.filter((a, i) => !a.startsWith('--') && !(argv[i - 1] ?? '').startsWith('--'));
+const invoiceArg = bare[1];
 if (!baseArg) {
-  console.error('Usage: node scripts/smoke-prod.mjs <baseUrl> [publicInvoiceUrl]');
+  console.error(
+    'Usage: node scripts/smoke-prod.mjs <baseUrl> [--invoice <url>] [--link <url>] [--receipt <url>]',
+  );
   process.exit(2);
 }
 const base = baseArg.replace(/\/+$/, '');
 const results = [];
+const skipped = [];
+// scripts/smoke-targets.json: { "invoice": "/i/…", "link": "/p/…", "receipt": "/r/…" } (public page addresses, no secrets).
+const targetsFile = path.join(import.meta.dirname, 'smoke-targets.json');
+const targets = existsSync(targetsFile) ? JSON.parse(readFileSync(targetsFile, 'utf8')) : {};
+const fromTargets = (key) =>
+  typeof targets[key] === 'string' && targets[key].trim() ? targets[key].trim() : undefined;
 const check = (name, ok, detail = '') => {
   results.push({ name, ok });
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
@@ -175,23 +195,72 @@ if (home) {
   );
 }
 
-// ── an optional public invoice page ───────────────────────────────────────────────────────────────────────
-if (invoiceArg) {
+// ── the three public money pages: one real invoice, one real payment link, one real receipt ───────────────
+// These are the pages a customer actually uses. Their addresses are real records only the founder has (this script cannot
+// make one: it never signs in or writes). Give them with --invoice/--link/--receipt, SMOKE_INVOICE_URL/SMOKE_LINK_URL/
+// SMOKE_RECEIPT_URL, or once in scripts/smoke-targets.json. A page that is not given is reported as SKIPPED, never as passed.
+// Only this site's own pages are opened: a full address on another host is refused.
+const pageTargets = {
+  invoice:
+    flag('--invoice') ?? invoiceArg ?? process.env.SMOKE_INVOICE_URL ?? fromTargets('invoice'),
+  link: flag('--link') ?? process.env.SMOKE_LINK_URL ?? fromTargets('link'),
+  receipt: flag('--receipt') ?? process.env.SMOKE_RECEIPT_URL ?? fromTargets('receipt'),
+};
+const pageChecks = {
+  invoice: { label: 'invoice', path: /^\/i\/[A-Za-z0-9_-]+\/?$/, content: /Invoice|Pay/i },
+  link: { label: 'payment link', path: /^\/p\/[A-Za-z0-9_-]+\/?$/, content: /Pay/i },
+  receipt: {
+    label: 'receipt',
+    path: /^\/r\/[A-Za-z0-9_-]+\/?$/,
+    content: /Verified on QIE|Receipt/i,
+  },
+};
+for (const [kind, spec] of Object.entries(pageChecks)) {
+  const given = pageTargets[kind];
+  const name = `the public ${spec.label} page opens`;
+  if (!given) {
+    skipped.push(name);
+    console.log(
+      `SKIP  ${name}  (no address given: --${kind} <url>, SMOKE_${kind.toUpperCase()}_URL or scripts/smoke-targets.json)`,
+    );
+    continue;
+  }
+  let url;
   try {
-    const { res } = await get(invoiceArg);
+    url = new URL(given, `${base}/`);
+  } catch {
+    check(name, false, 'not a valid address');
+    continue;
+  }
+  if (url.origin !== new URL(base).origin) {
+    check(name, false, `refused: ${url.origin} is not ${new URL(base).origin}`);
+    continue;
+  }
+  if (!spec.path.test(url.pathname)) {
+    check(name, false, `unexpected path ${url.pathname}`);
+    continue;
+  }
+  try {
+    const { res, ms } = await get(url.href);
     const html = await res.text();
     check(
-      'the public invoice page opens',
-      res.status === 200 && /Tidewire|Pay|Invoice/i.test(html),
-      `${res.status}`,
+      name,
+      res.status === 200 &&
+        html.includes('Tidewire') &&
+        spec.content.test(html) &&
+        !/This page could not be found/i.test(html),
+      `${res.status}, ${ms} ms`,
     );
   } catch (error) {
-    check('the public invoice page opens', false, String(error?.message ?? error).slice(0, 80));
+    check(name, false, String(error?.message ?? error).slice(0, 80));
   }
 }
 
 const failed = results.filter((r) => !r.ok);
 console.log(`\n${results.length - failed.length} of ${results.length} checks passed.`);
+if (skipped.length > 0) {
+  console.log(`${skipped.length} check(s) SKIPPED, not passed: ${skipped.join('; ')}`);
+}
 if (failed.length > 0) {
   console.log('FAILED:');
   for (const f of failed) console.log(`  - ${f.name}`);

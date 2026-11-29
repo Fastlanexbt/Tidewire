@@ -17,7 +17,7 @@ import type { ButtonSize, ButtonVariant } from './button-styles';
  */
 
 export const controlClass =
-  'block w-full rounded-input border border-border-strong bg-surface px-3.5 h-10 text-body text-text placeholder:text-text-subtle transition-colors duration-150 hover:border-text-subtle focus-visible:border-brand-500 disabled:bg-surface-2 disabled:text-text-subtle aria-[invalid=true]:border-danger-600';
+  'block w-full rounded-input border border-border-strong bg-surface px-3.5 h-11 lg:h-10 text-body text-text placeholder:text-text-subtle transition-colors duration-150 hover:border-text-subtle focus-visible:border-brand-500 disabled:bg-surface-2 disabled:text-text-subtle aria-[invalid=true]:border-danger-600';
 
 export function Field({
   label,

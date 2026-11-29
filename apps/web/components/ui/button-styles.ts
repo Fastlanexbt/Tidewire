@@ -8,7 +8,8 @@
  *   secondary  light pill with a border
  *   ghost, destructive, link as before
  *
- * Touch targets: the md and lg sizes are at least 40px tall; public pages use lg (48px).
+ * Touch targets: every size is at least 44px tall below 1024px (phones and tablets); on a desktop sm is 32px and md 40px; public
+ * pages use lg (48px).
  */
 export type ButtonVariant =
   'primary' | 'dark' | 'white' | 'secondary' | 'ghost' | 'destructive' | 'link';
@@ -27,9 +28,11 @@ const variants: Record<ButtonVariant, string> = {
   link: 'bg-transparent text-brand-600 underline underline-offset-4 hover:text-brand-700',
 };
 
+// On phones and tablets (below 1024px) the small and medium buttons are 44px tall, the minimum comfortable touch target; on a
+// desktop (lg and up) they keep their compact heights. The large size is 48px everywhere.
 const sizes: Record<ButtonSize, string> = {
-  sm: 'h-8 px-3 text-caption',
-  md: 'h-10 px-4 text-body',
+  sm: 'h-11 px-3.5 text-caption lg:h-8 lg:px-3',
+  md: 'h-11 px-4 text-body lg:h-10',
   lg: 'h-12 px-6 text-body-lg',
 };
 

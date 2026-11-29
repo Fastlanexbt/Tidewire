@@ -32,7 +32,7 @@ Supporting pages that the 15 need to function but that are not separate product 
 
 1. `/home`: Individual home (balance, **Send** and **Receive**). Milestone **M5b**.
 2. `/home/swap`: swap through QIEDEX.
-3. Individual activity page (`/home/activity`).
+3. Individual activity page. **Built at `/app/history`** (founder request, 29 Nov 2026; it replaces the earlier `/home/activity` name): tabs All / Sent / Received / Requests, 20 per page with "Load more", reads the person's own organization only. The Individual navigation is Home and History.
 
 ## 4. Also in scope (not pages)
 

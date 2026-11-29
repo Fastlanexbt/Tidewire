@@ -10,6 +10,7 @@ import { WalletConnectButton } from '@/components/wallet/wallet-connect-button';
 import { api } from '@/lib/api-client';
 import type { PaymentDetailView, PaymentView, TxParamsView } from '@/lib/api';
 import { shortAddress } from '@/lib/format';
+import { useWalletNetwork } from '@/lib/wallet/use-wallet-network';
 import { createPayoutChain } from '@/lib/wallet/payout-chain';
 import { runPayout } from '@/lib/wallet/payout-flow';
 import type { PayoutStep } from '@/lib/wallet/payout-flow';
@@ -53,6 +54,7 @@ export function SignStep({
   const [running, setRunning] = useState<PayoutStep | null>(null);
   const [failure, setFailure] = useState<FriendlyError | null>(null);
   const networkFee = useNetworkFee('payout');
+  const net = useWalletNetwork();
 
   const ready = status === 'connected' && address !== undefined && chainId === tx.chainId;
   const linked =
@@ -112,7 +114,18 @@ export function SignStep({
         networkFeeSource={networkFee?.source}
       />
 
-      {!ready ? (
+      {!ready && net.wrongNetwork ? (
+        <div className="space-y-3">
+          <Alert tone="warning">
+            Your wallet is on a different network. Payments are made on {net.networkName}. Switch
+            networks to continue; nothing has been sent.
+          </Alert>
+          {net.error ? <Alert>{net.error}</Alert> : null}
+          <Button full={false} busy={net.switching} onClick={() => void net.switchNetwork()}>
+            Switch to {net.networkName}
+          </Button>
+        </div>
+      ) : !ready ? (
         <div className="space-y-2">
           <p className="text-body text-text-muted">
             Connect the wallet you pay from. We switch it to the QIE network if needed.
@@ -137,7 +150,7 @@ export function SignStep({
           Paying from {shortAddress(address)}.{' '}
           <button
             type="button"
-            className="underline underline-offset-2"
+            className="inline-flex min-h-11 items-center underline underline-offset-2"
             onClick={() => disconnect()}
           >
             Use a different wallet

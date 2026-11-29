@@ -20,5 +20,7 @@ export type {
   TxParamsView,
   WalletView,
 } from './views';
+export * from './history-view';
+export * from './wallet-home';
 export * from './commerce-views';
 export * from './batch-views';

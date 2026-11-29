@@ -5,9 +5,12 @@
 export function Logo({
   tone = 'dark',
   className = '',
+  iconOnlyOnPhone = false,
 }: {
   tone?: 'dark' | 'light';
   className?: string;
+  /** Below 400px only the mark shows (the name stays for screen readers), so a crowded top bar fits a 320px screen. */
+  iconOnlyOnPhone?: boolean;
 }) {
   return (
     <span
@@ -26,7 +29,7 @@ export function Logo({
         <path d="M2 9c3.3-4 6.7-4 10 0s6.7 4 10 0" strokeLinecap="round" />
         <path d="M2 16c3.3-4 6.7-4 10 0s6.7 4 10 0" strokeLinecap="round" opacity="0.55" />
       </svg>
-      <span>
+      <span className={iconOnlyOnPhone ? 'max-[400px]:sr-only' : undefined}>
         Tidewire<span className="text-accent-400">.</span>
       </span>
     </span>

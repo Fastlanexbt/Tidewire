@@ -55,16 +55,23 @@ describe('securityHeaders', () => {
 });
 
 describe('route gate', () => {
-  it.each(['/app', '/app/invoices', '/home', '/onboarding', '/continue'])(
-    '%s needs a session',
-    (pathname) => {
-      expect(gate({ pathname, hasSessionCookie: false })).toEqual({
-        action: 'redirect',
-        location: `/login?next=${encodeURIComponent(pathname)}`,
-      });
-      expect(gate({ pathname, hasSessionCookie: true })).toEqual({ action: 'next' });
-    },
-  );
+  it.each([
+    '/app',
+    '/app/invoices',
+    '/app/history',
+    '/home',
+    '/send',
+    '/receive',
+    '/swap',
+    '/onboarding',
+    '/continue',
+  ])('%s needs a session', (pathname) => {
+    expect(gate({ pathname, hasSessionCookie: false })).toEqual({
+      action: 'redirect',
+      location: `/login?next=${encodeURIComponent(pathname)}`,
+    });
+    expect(gate({ pathname, hasSessionCookie: true })).toEqual({ action: 'next' });
+  });
 
   it('does not match look-alike paths', () => {
     for (const pathname of [
@@ -118,11 +125,25 @@ describe('route gate', () => {
       '//evil.test',
       '/\\evil.test',
       'javascript:alert(1)',
+      '/\t/evil.test', // a browser drops the tab, leaving //evil.test
+      '/\n/evil.test',
+      '/\r/evil.test',
       '',
       null,
       undefined,
     ]) {
       expect(safeNext(bad as string | null | undefined), String(bad)).toBeNull();
+    }
+  });
+
+  it('a signed-in verified user sent off /login keeps a safe ?next= for /continue to use', () => {
+    const signedIn = { pathname: '/login', hasSessionCookie: true, cachedEmailVerified: true };
+    expect(gate({ ...signedIn, next: '/app/history' })).toEqual({
+      action: 'redirect',
+      location: '/continue?next=%2Fapp%2Fhistory',
+    });
+    for (const next of ['//evil.test', 'https://evil.test', null, undefined]) {
+      expect(gate({ ...signedIn, next })).toEqual({ action: 'redirect', location: '/continue' });
     }
   });
 });

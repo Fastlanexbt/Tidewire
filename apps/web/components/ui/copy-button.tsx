@@ -4,7 +4,16 @@ import { useState } from 'react';
 import { useToast } from './toast';
 
 /** Copies `value` to the clipboard and confirms with a toast. `label` says what is copied, for screen readers. */
-export function CopyButton({ value, label }: { value: string; label: string }) {
+export function CopyButton({
+  value,
+  label,
+  touch = false,
+}: {
+  value: string;
+  label: string;
+  /** A 44px target, for rows people tap on a phone. */
+  touch?: boolean;
+}) {
   const toast = useToast();
   const [copied, setCopied] = useState(false);
   async function copy() {
@@ -22,7 +31,9 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
       type="button"
       onClick={() => void copy()}
       aria-label={`Copy ${label}`}
-      className="inline-flex size-7 items-center justify-center rounded-input text-text-muted hover:bg-surface-2 hover:text-text"
+      className={`inline-flex shrink-0 items-center justify-center rounded-input text-text-muted hover:bg-surface-2 hover:text-text ${
+        touch ? 'size-11' : 'size-7'
+      }`}
     >
       <svg
         aria-hidden="true"

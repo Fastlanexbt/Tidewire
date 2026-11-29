@@ -6,6 +6,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Alert, Button, TextField } from '@/components/ui/primitives';
 import { authClient } from '@/lib/auth/client';
+import { continueUrl } from '@/lib/home-path';
 import { AuthCard, Divider } from './auth-card';
 import { WalletLogin } from './wallet-login';
 
@@ -21,16 +22,18 @@ export function LoginForm({ next }: { next?: string }) {
     event.preventDefault();
     setBusy(true);
     setError(null);
-    // callbackURL matters only for an unverified person: Better Auth then emails a fresh verification link
-    // that lands on the wallet setup step, exactly like the one sent at signup.
+    // callbackURL is where Better Auth itself sends the browser after sign-in, and what the fresh verification link of an
+    // unverified person lands on (the wallet setup step, exactly like the one sent at signup). It must carry the same safe
+    // ?next= as the router push below, or whichever navigation wins would drop it.
+    const destination = continueUrl(next);
     const { error: failure } = await authClient.signIn.email({
       email,
       password,
-      callbackURL: '/continue',
+      callbackURL: destination,
     });
     setBusy(false);
     if (!failure) {
-      router.push(next ?? '/continue');
+      router.push(destination); // /continue picks the home (or the wallet step) on the server
       router.refresh();
       return;
     }

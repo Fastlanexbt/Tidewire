@@ -133,7 +133,7 @@ node scripts/mock-qiedex.mjs               # LOCAL ONLY: deploys the mock QIE/mQ
 node scripts/acceptance-m8b.mjs            # M8b acceptance through the real checkout UI (chain:node, contracts:deploy:local, mock-qiedex, `pnpm dev` WITH the worker and QIEDEX_API_URL/QIEDEX_ROUTER set, seeded dev DB): short of QUSDC → offer → exact swap → pay; >3% impact blocked; enough QUSDC → no offer; too little QIE; axe; screenshots to docs/screenshots/m8b/
 node scripts/check-landing.mjs             # real-browser check of the landing page (needs `pnpm dev` on :3000): 375 / 768 / 1280px, no overflow, fonts loaded, hero treatment, nav highlight, mobile menu, reduced motion, axe, console errors; screenshots to docs/screenshots/reskin/
 node scripts/check-wallet-order.mjs        # real-browser check that QIE Wallet is listed first on /login (needs `pnpm dev`)
-node scripts/smoke-prod.mjs <baseUrl> [publicInvoiceUrl]   # READ-ONLY production smoke test (GETs only): public pages, /api/health (db reachable, sync not stale), 404, security headers, no source maps, protected routes refuse anonymous callers
+node scripts/smoke-prod.mjs <baseUrl> [--invoice <url>] [--link <url>] [--receipt <url>]   # READ-ONLY production smoke test (GETs only): public pages, /api/health (db reachable, sync not stale), 404, security headers, no source maps, protected routes refuse anonymous callers, and one real invoice, payment link and receipt page. Their addresses come from the flags, SMOKE_INVOICE_URL / SMOKE_LINK_URL / SMOKE_RECEIPT_URL, or scripts/smoke-targets.json (real public page addresses only the founder has); a page with no address is reported SKIPPED, never passed
 powershell -File scripts/set-vercel-env.ps1 [-DryRun]   # FOUNDER ONLY: sets every PRODUCTION variable on the linked Vercel project (asks for APP_URL, DATABASE_URL, RESEND_API_KEY, EMAIL_FROM; generates the three secrets; values go to `vercel env add` through stdin, never to disk or the screen). Claude Code never runs it with real values
 node scripts/migrate-prod.mjs [--apply|--verify]   # FOUNDER ONLY, against tidewire_prod (reads PROD_DATABASE_URL from .env.mainnet in-process, never prints it): status / migrate deploy / read-only verification
 node scripts/check-sync-trigger.mjs        # LOCAL real-browser check with the WORKER STOPPED: an invoice paid in QUSDC reaches "Payment received" through the status-poll sync alone (needs chain:node, contracts:deploy:local, `pnpm --filter @tidewire/web dev`, seeded dev DB)
@@ -155,6 +155,8 @@ pnpm contracts:export-abi    # artifacts → packages/chain/src/abi.ts (CI check
 #   pnpm --filter @tidewire/contracts exec hardhat verify-token <address> --network qieMainnet   (read-only)
 pnpm typecheck && pnpm lint
 ```
+
+**After ANY browser or acceptance script run (founder decision, 29 Nov 2026):** the scripts overwrite tracked screenshots under `docs/screenshots/`. Run `git status --short docs/screenshots` and restore what the run changed with `git restore -- docs/screenshots/<folder>` (only those paths; the git rule above is unchanged), so no tracked screenshot stays overwritten.
 
 ## Deployment commands (founder decisions, 27 Nov 2026)
 

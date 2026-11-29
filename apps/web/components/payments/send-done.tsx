@@ -19,9 +19,16 @@ const POLL_MS = 3000;
 export function SendDone({
   initial,
   onAnother,
+  viewHref = '/app/payments',
+  viewLabel = 'View in payments',
+  anotherLabel = 'Send another payment',
 }: {
   initial: PaymentDetailView;
   onAnother: () => void;
+  /** Where "view" goes: the Business payments list by default; an Individual's history for the Send page. */
+  viewHref?: string;
+  viewLabel?: string;
+  anotherLabel?: string;
 }) {
   const [payment, setPayment] = useState(initial);
   const settling = payment.status === 'SETTLING';
@@ -57,11 +64,11 @@ export function SendDone({
       <PaymentTimeline steps={stepsForStatus(status, payment.times)} />
       {payment.txHash ? <TxLink hash={payment.txHash} /> : null}
       <div className="flex flex-wrap gap-3 pt-2">
-        <ButtonLink href="/app/payments" variant="secondary">
-          View in payments
+        <ButtonLink href={viewHref} variant="secondary" className="w-full sm:w-auto">
+          {viewLabel}
         </ButtonLink>
-        <Button full={false} onClick={onAnother}>
-          Send another payment
+        <Button full={false} className="w-full sm:w-auto" onClick={onAnother}>
+          {anotherLabel}
         </Button>
       </div>
     </div>

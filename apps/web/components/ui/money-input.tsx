@@ -81,7 +81,7 @@ export function MoneyInput({
               if (value.trim() !== '') check(value);
               else if (required) setFormatError('Enter an amount');
             }}
-            className="t-amount block h-10 w-full rounded-input border border-border-strong bg-surface pr-14 pl-3 text-right text-text placeholder:text-text-subtle disabled:bg-surface-2 disabled:text-text-subtle aria-[invalid=true]:border-danger-600"
+            className="t-amount block h-11 w-full rounded-input lg:h-10 border border-border-strong bg-surface pr-14 pl-3 text-right text-text placeholder:text-text-subtle disabled:bg-surface-2 disabled:text-text-subtle aria-[invalid=true]:border-danger-600"
           />
           <span
             aria-hidden="true"

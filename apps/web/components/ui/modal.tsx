@@ -44,7 +44,7 @@ function CloseButton({ onClose }: { onClose: () => void }) {
       type="button"
       onClick={onClose}
       aria-label="Close"
-      className="flex size-8 shrink-0 items-center justify-center rounded-input text-text-muted hover:bg-surface-2 hover:text-text"
+      className="flex size-11 shrink-0 items-center justify-center rounded-input text-text-muted hover:bg-surface-2 hover:text-text lg:size-8"
     >
       <svg
         aria-hidden="true"
@@ -60,7 +60,18 @@ function CloseButton({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function Dialog({ open, onClose, title, description, children, footer }: BaseProps) {
+export function Dialog({
+  open,
+  onClose,
+  title,
+  description,
+  children,
+  footer,
+  fullScreenOnPhone = false,
+}: BaseProps & {
+  /** Below 768px the dialog fills the screen (a full-screen sheet) and scrolls inside; from md up it is the centered dialog. */
+  fullScreenOnPhone?: boolean;
+}) {
   const { ref, handleClose, handleBackdrop } = useNativeDialog(open, onClose);
   const titleId = useId();
   const descriptionId = useId();
@@ -73,22 +84,32 @@ export function Dialog({ open, onClose, title, description, children, footer }: 
       aria-describedby={description ? descriptionId : undefined}
       onClose={handleClose}
       onClick={handleBackdrop}
-      className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-xl border border-border bg-surface p-0 text-text shadow-lg"
+      className={`m-auto w-[calc(100%-2rem)] max-w-lg rounded-xl border border-border bg-surface p-0 text-text shadow-lg ${
+        fullScreenOnPhone
+          ? 'max-md:m-0 max-md:h-dvh max-md:max-h-none max-md:w-full max-md:max-w-none max-md:rounded-none max-md:border-0'
+          : ''
+      }`}
     >
-      <div className="flex items-start justify-between gap-4 border-b border-border px-6 py-4">
-        <div>
-          <h2 id={titleId} className="text-h2 font-semibold">
-            {title}
-          </h2>
-          {description ? (
-            <p id={descriptionId} className="mt-0.5 text-body text-text-muted">
-              {description}
-            </p>
-          ) : null}
+      <div className={fullScreenOnPhone ? 'flex h-full flex-col md:block' : undefined}>
+        <div className="flex items-start justify-between gap-4 border-b border-border px-4 py-4 md:px-6">
+          <div className="min-w-0">
+            <h2 id={titleId} className="text-h2 font-semibold">
+              {title}
+            </h2>
+            {description ? (
+              <p id={descriptionId} className="mt-0.5 text-body text-text-muted">
+                {description}
+              </p>
+            ) : null}
+          </div>
+          <CloseButton onClose={onClose} />
         </div>
-        <CloseButton onClose={onClose} />
+        <div
+          className={`px-4 py-5 md:px-6 ${fullScreenOnPhone ? 'max-md:flex-1 max-md:overflow-y-auto' : ''}`}
+        >
+          {children}
+        </div>
       </div>
-      <div className="px-6 py-5">{children}</div>
       {footer ? (
         <div className="flex justify-end gap-3 border-t border-border bg-surface-2 px-6 py-3">
           {footer}

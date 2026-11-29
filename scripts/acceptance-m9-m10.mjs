@@ -9,7 +9,10 @@
 //   pnpm dev                               (terminal 2: web + the WORKER; the dev DB seeded: pnpm db:seed)
 //   DEV_LOG=<file the dev output goes to> node scripts/acceptance-m9-m10.mjs     (terminal 3)
 //
-// DEV_LOG is only used to read the verification email (the dev transport prints it to the terminal) for the new organization.
+// DEV_LOG is only used to read the verification email (the dev transport prints it to the terminal) for the new organization,
+// which then goes through the wallet step with "Skip for now" (the post-sign-in routing: an unfinished wallet step comes first).
+// This script overwrites the screenshots under docs/screenshots/m9-m10/. After running it, restore them:
+//   git restore -- docs/screenshots/m9-m10     (CLAUDE.md "after any script run")
 // The "wallet" is a TEST-ONLY EIP-6963 provider injected by this script (never shipped): it forwards to the Hardhat node.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -613,8 +616,25 @@ if (logFile) {
 }
 check(link !== null, 'the verification email (console transport) was found in the dev log');
 if (link) {
+  // The verification link signs the new person in and lands on the wallet step. Until it is finished (a wallet linked, or
+  // "Skip for now") every app page sends them back to it, so the script goes through it the way a person does.
   await fresh.goto(link, { waitUntil: 'networkidle' });
+  check(
+    new URL(fresh.url()).pathname === '/onboarding',
+    'the verification link lands on the wallet step (/onboarding), not on the dashboard',
+  );
   await fresh.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
+  check(
+    new URL(fresh.url()).pathname === '/onboarding',
+    'until the wallet step is finished, /app sends the new organization back to it',
+  );
+  await fresh.getByRole('button', { name: 'Skip for now' }).click();
+  await fresh.waitForURL((u) => u.pathname === '/app', { timeout: 120000 });
+  await fresh.waitForLoadState('networkidle');
+  check(
+    new URL(fresh.url()).pathname === '/app',
+    '"Skip for now" finishes the wallet step and opens the dashboard (/app)',
+  );
   const text = await bodyText(fresh);
   check(
     text.includes('Get set up') && text.includes('0 of 3 done'),

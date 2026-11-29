@@ -37,7 +37,7 @@ export function QrCode({
       width={size}
       height={size}
       shapeRendering="crispEdges"
-      className="rounded-input border border-border bg-surface"
+      className="h-auto max-w-full rounded-input border border-border bg-surface"
     >
       <rect width={dimension} height={dimension} fill="var(--color-surface)" />
       <path d={path} fill="var(--color-text)" />

@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { formatBps } from '@/components/app/fee-breakdown';
 import { PageShell } from '@/components/marketing/page-shell';
+import { SecurityContact } from '@/components/marketing/security-contact';
 import { MAINNET_ROUTER, SUPPORT_EMAIL } from '@/lib/brand';
 import { PUBLISHED_FEES } from '@/lib/fees';
 
@@ -156,16 +157,7 @@ export default function SecurityPage() {
       <p>
         <strong>Never send your seed phrase, private key or password.</strong> We never need them.
       </p>
-      {email ? (
-        <p>
-          Write to <a href={`mailto:${email}`}>{email}</a>.
-        </p>
-      ) : (
-        <div className="tw-note">
-          <strong>Contact address coming soon</strong>
-          The address for reports will be published on this page soon.
-        </div>
-      )}
+      <SecurityContact email={email} />
     </PageShell>
   );
 }

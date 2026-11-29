@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { WalletConnectButton } from '@/components/wallet/wallet-connect-button';
+import { continueUrl } from '@/lib/home-path';
 import { loginWithWallet } from '@/lib/wallet/flows';
 
 /**
@@ -17,7 +18,7 @@ export function WalletLogin({ next }: { next?: string }) {
         label: (name) => `Continue with ${name}`,
         async run(args) {
           await loginWithWallet(args);
-          router.push(next ?? '/continue');
+          router.push(continueUrl(next));
           router.refresh();
         },
       }}

@@ -32,6 +32,7 @@ export async function middleware(req: NextRequest) {
     hasSessionCookie,
     cachedEmailVerified,
     devShowcase: !isProd,
+    next: req.nextUrl.searchParams.get('next'),
   });
   const response =
     decision.action === 'redirect'

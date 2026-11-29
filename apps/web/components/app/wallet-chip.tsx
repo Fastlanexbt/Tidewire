@@ -51,16 +51,20 @@ export function WalletChip() {
       <Popover
         label="connect a wallet"
         align="right"
+        sheetOnPhone
         triggerClassName="!border !border-border-strong !bg-surface whitespace-nowrap"
         trigger={
           <span className="flex items-center gap-2">
             <span aria-hidden="true" className="size-2 rounded-full bg-border-strong" />
-            Connect wallet
+            {/* "Connect" alone on the narrowest phones; the full name is the accessible name from the label below. */}
+            <span>
+              Connect<span className="max-[400px]:sr-only"> wallet</span>
+            </span>
           </span>
         }
       >
         {(close) => (
-          <div className="w-72 space-y-1">
+          <div className="w-full space-y-1 sm:w-72">
             <p className="t-eyebrow px-2 py-1 text-text-muted">Connect a wallet</p>
             {wallets.length === 0 ? (
               <p className="px-2 py-2 text-body text-text-muted">
@@ -111,6 +115,7 @@ export function WalletChip() {
     <Popover
       label="wallet"
       align="right"
+      sheetOnPhone
       triggerClassName="!border !border-border-strong !bg-surface whitespace-nowrap"
       trigger={
         <span className="flex items-center gap-2">
@@ -126,7 +131,7 @@ export function WalletChip() {
       }
     >
       {(close) => (
-        <div className="w-72 space-y-3 p-1">
+        <div className="w-full space-y-3 p-1 sm:w-72">
           <div>
             <p className="t-eyebrow text-text-muted">Connected wallet</p>
             <p className="mt-1 flex items-center gap-1 font-mono text-caption text-text">

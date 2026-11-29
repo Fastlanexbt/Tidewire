@@ -26,7 +26,7 @@ export const FOOTER_DISCLAIMER =
 
 /**
  * "Report a problem" opens a mail window when SUPPORT_EMAIL is set; otherwise it opens the instructions on the Security
- * page, which say the address will be published soon.
+ * page (what to include in a report), which then show no contact line.
  */
 export function reportProblemHref(email: string = SUPPORT_EMAIL): string {
   const trimmed = email.trim();

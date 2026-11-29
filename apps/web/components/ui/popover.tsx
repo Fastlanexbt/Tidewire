@@ -66,7 +66,7 @@ export function Popover({
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={() => setOpenedOn(open ? null : pathname)}
-        className={`inline-flex h-10 items-center gap-2 rounded-full px-3 text-body font-medium text-text hover:bg-surface-2 ${triggerClassName}`}
+        className={`inline-flex h-11 items-center gap-1.5 rounded-full px-2.5 text-body font-medium text-text hover:bg-surface-2 sm:gap-2 sm:px-3 ${triggerClassName}`}
       >
         {trigger}
         <span className="sr-only">, {label}</span>

@@ -9,6 +9,7 @@ import { ButtonLink } from '@/components/ui/button-link';
 import { Drawer } from '@/components/ui/modal';
 import { isActive, MORE_ITEMS, NAV_ITEMS, sectionTitle, TAB_ITEMS } from './nav';
 import type { NavItem } from './nav';
+import { NavIcon } from './nav-icon';
 import { NetworkBanner } from './network-banner';
 import { OrgSwitcher } from './org-switcher';
 import type { OrgOption } from './org-switcher';
@@ -22,22 +23,7 @@ import { WalletChip } from './wallet-chip';
  * logo, wallet chip and account menu. Only the core /app routes are listed (HACKATHON_SCOPE.md). Flat: no glass, no photos.
  */
 
-function Icon({ path }: { path: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className="size-5 shrink-0"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d={path} />
-    </svg>
-  );
-}
+const Icon = NavIcon;
 
 function SideLink({
   item,
@@ -115,14 +101,18 @@ export function AppShell({
       </aside>
 
       <header className="sticky top-0 z-20 flex h-header items-center gap-3 border-b border-border bg-bg px-4 lg:px-8">
-        <Link href="/app" aria-label="Tidewire overview" className="lg:hidden">
-          <Logo className="!text-body-lg" />
+        <Link
+          href="/app"
+          aria-label="Tidewire overview"
+          className="inline-flex min-h-11 min-w-11 shrink-0 items-center lg:hidden"
+        >
+          <Logo className="!text-body-lg" iconOnlyOnPhone />
         </Link>
         <p className="t-eyebrow hidden truncate text-text-muted lg:block">
           {active ? `${active.name} / ` : ''}
           {sectionTitle(pathname)}
         </p>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex min-w-0 items-center gap-1.5 sm:gap-2">
           {/* A wrapper hides it on phones: the button's own inline-flex would otherwise win over a `hidden` class. */}
           {/* Not on the Send payment page itself: the button would point at the page you are already on. */}
           {isActive(pathname, '/app/payments/new') ? null : (

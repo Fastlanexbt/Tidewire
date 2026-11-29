@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { LoginForm } from '@/components/auth/login-form';
+import { redirectIfSignedIn } from '@/lib/server/require-session';
 import { safeNext } from '@/lib/security/route-gate';
 
 export const metadata: Metadata = { title: 'Sign in' };
@@ -10,6 +11,7 @@ export default async function LoginPage({
   searchParams: Promise<{ next?: string; reset?: string }>;
 }) {
   const { next, reset } = await searchParams;
+  await redirectIfSignedIn(next); // already signed in: straight to their home
   return (
     <>
       {reset ? (

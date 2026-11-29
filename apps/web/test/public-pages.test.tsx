@@ -21,6 +21,7 @@ import {
   repoHref,
   reportProblemHref,
 } from '@/lib/footer-config';
+import { SecurityContact } from '@/components/marketing/security-contact';
 import { isMenuOpen, LANDING_SECTION_IDS, menuLinks, NAV_SECTIONS } from '@/lib/nav-menu';
 
 /** Phase 3 of the reskin: the footer, the phone menu's data and the five public content pages. */
@@ -243,15 +244,20 @@ describe('the five content pages', () => {
     expect(pages['/docs']).not.toContain(notice);
   });
 
-  it('the security page has the #report anchor, and shows the configured address (or says it is coming while none is set)', () => {
+  it('the security page has the #report anchor and shows the configured support address', () => {
     expect(pages['/security']).toContain('id="report"');
-    if (SUPPORT_EMAIL.trim()) {
-      expect(pages['/security']).toContain(`href="mailto:${SUPPORT_EMAIL.trim()}"`);
-      expect(pages['/security']).not.toContain('Contact address coming soon');
-    } else {
-      expect(pages['/security']).toContain('Contact address coming soon');
-      expect(pages['/security']).not.toContain('mailto:');
+    expect(SUPPORT_EMAIL.trim(), 'SUPPORT_EMAIL is set in apps/web/lib/brand.ts').not.toBe('');
+    expect(pages['/security']).toContain(`href="mailto:${SUPPORT_EMAIL.trim()}"`);
+    expect(pages['/security']).not.toContain('coming soon');
+  });
+
+  it('with no support address the contact line is simply absent: no placeholder, no mail link', () => {
+    for (const none of ['', '   ']) {
+      expect(renderToStaticMarkup(<SecurityContact email={none} />)).toBe('');
     }
+    const html = renderToStaticMarkup(<SecurityContact email=" help@example.test " />);
+    expect(html).toContain('href="mailto:help@example.test"');
+    expect(html).toContain('Write to');
   });
 
   it('the docs page links the verified contract and describes the indexer as the only source of truth', () => {

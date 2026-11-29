@@ -5,7 +5,15 @@
  */
 
 /** Pages that need a signed-in, email-verified user. */
-const PROTECTED = [/^\/app(\/|$)/, /^\/home(\/|$)/, /^\/onboarding(\/|$)/, /^\/continue(\/|$)/];
+const PROTECTED = [
+  /^\/app(\/|$)/,
+  /^\/home(\/|$)/,
+  /^\/send(\/|$)/,
+  /^\/receive(\/|$)/,
+  /^\/swap(\/|$)/,
+  /^\/onboarding(\/|$)/,
+  /^\/continue(\/|$)/,
+];
 
 /** Pages a signed-in, verified user has no reason to see. */
 const GUEST_ONLY = [/^\/login(\/|$)/, /^\/register(\/|$)/, /^\/forgot-password(\/|$)/];
@@ -24,6 +32,8 @@ export interface GateInput {
    * itself also returns 404, so this flag is never the only guard.
    */
   devShowcase?: boolean;
+  /** The `?next=` value of the request, carried through the redirect of a signed-in visitor off /login. */
+  next?: string | null;
 }
 
 const DESIGN_SHOWCASE = /^\/app\/_design\/?$/;
@@ -34,6 +44,9 @@ export type GateDecision = { action: 'next' } | { action: 'redirect'; location: 
 export function safeNext(value: string | null | undefined): string | null {
   if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\\'))
     return null;
+  // Browsers drop tabs and line breaks inside a URL, so "/\t/host" would become "//host".
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001f\u007f]/.test(value)) return null;
   return value;
 }
 
@@ -42,6 +55,7 @@ export function gate({
   hasSessionCookie,
   cachedEmailVerified,
   devShowcase = false,
+  next,
 }: GateInput): GateDecision {
   if (devShowcase && DESIGN_SHOWCASE.test(pathname)) return { action: 'next' };
   if (PROTECTED.some((re) => re.test(pathname))) {
@@ -56,7 +70,12 @@ export function gate({
     hasSessionCookie &&
     cachedEmailVerified === true
   ) {
-    return { action: 'redirect', location: '/continue' };
+    // /continue picks the person's home (or the wallet step) on the server; the safe ?next= rides along.
+    const safe = safeNext(next);
+    return {
+      action: 'redirect',
+      location: safe ? `/continue?next=${encodeURIComponent(safe)}` : '/continue',
+    };
   }
   return { action: 'next' };
 }
