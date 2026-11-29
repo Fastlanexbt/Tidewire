@@ -199,7 +199,7 @@ describe('the checkout checks are computed from real values', () => {
 describe('navigation: the phone tab bar and the More sheet', () => {
   it('has four tabs (Overview, Payments, Invoices, Links) and everything else under More', () => {
     expect(TAB_ITEMS.map((i) => i.label)).toEqual(['Overview', 'Payments', 'Invoices', 'Links']);
-    expect(MORE_ITEMS.map((i) => i.label)).toEqual(['Batch payouts', 'Recipients']);
+    expect(MORE_ITEMS.map((i) => i.label)).toEqual(['Batch payouts', 'Recipients', 'Swap']);
     expect([...TAB_ITEMS, ...MORE_ITEMS].map((i) => i.href).sort()).toEqual(
       NAV_ITEMS.map((i) => i.href).sort(),
     );

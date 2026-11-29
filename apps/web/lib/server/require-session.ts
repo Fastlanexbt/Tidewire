@@ -1,11 +1,12 @@
 import { getMe, listWallets } from '@tidewire/core';
 import type { Ctx, MeView } from '@tidewire/core';
 import { serviceCtx } from '@tidewire/core/system';
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getApiDeps, readSession } from '@/lib/api';
 import type { ApiDeps, SessionInfo } from '@/lib/api';
 import { getHomePath, postAuthPath, START_PATH } from '@/lib/home-path';
+import { LAST_ACCOUNT_COOKIE } from './last-account';
 
 /**
  * Server components: the AUTHORITATIVE session check (the middleware only gates optimistically from the cookie).
@@ -20,6 +21,25 @@ export interface SignedIn {
   active: MeView['memberships'][number] | null;
 }
 
+/**
+ * The person's profile and accounts, with the ACTIVE account decided in one place for pages and API alike: the session's own
+ * choice, else the account used last in this browser (cookie), else on another device (their latest session), else the first.
+ * When the session had not chosen yet, the answer is stored on it, so the API (which reads the session) agrees with the page.
+ */
+async function resolveMe(deps: ApiDeps, session: SessionInfo): Promise<MeView> {
+  const remembered = (await cookies()).get(LAST_ACCOUNT_COOKIE)?.value ?? null;
+  const own = session.session.activeOrganizationId;
+  const me = await getMe(deps.db, session.user.id, own ?? remembered);
+  if (me.activeOrgId && me.activeOrgId !== own) {
+    await deps.db.session
+      .updateMany({
+        where: { id: session.session.id, userId: session.user.id },
+        data: { activeOrganizationId: me.activeOrgId },
+      })
+      .catch(() => undefined); // best effort: the page still renders for the right account
+  }
+  return me;
+}
 export async function requireUser(): Promise<SignedIn> {
   // Read the request headers FIRST: that is what tells Next this page is dynamic (per request). Anything that
   // could throw before it, such as reading the environment, would be taken as a prerender failure at build time.
@@ -29,7 +49,7 @@ export async function requireUser(): Promise<SignedIn> {
   if (!session) redirect('/login');
   if (!session.user.emailVerified) redirect('/verify-email');
 
-  const me = await getMe(deps.db, session.user.id, session.session.activeOrganizationId);
+  const me = await resolveMe(deps, session);
   const active = me.memberships.find((m) => m.org.id === me.activeOrgId) ?? null;
   const ctx = active
     ? serviceCtx(
@@ -68,7 +88,7 @@ export async function redirectIfSignedIn(next?: string | null): Promise<void> {
   const deps = getApiDeps();
   const session = await readSession(deps.auth, requestHeaders);
   if (!session?.user.emailVerified) return;
-  const me = await getMe(deps.db, session.user.id, session.session.activeOrganizationId);
+  const me = await resolveMe(deps, session);
   const active = me.memberships.find((m) => m.org.id === me.activeOrgId) ?? null;
   if (!active) redirect(START_PATH);
   redirect(postAuthPath({ accountType: active.org.accountType, next }));

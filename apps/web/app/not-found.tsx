@@ -13,10 +13,11 @@ export default function NotFound() {
       actions={
         <>
           <ButtonLink href="/" variant="dark" size="lg">
-            Go to the home page
+            Go to home
           </ButtonLink>
-          <ButtonLink href="/app" variant="secondary" size="lg">
-            Open your overview
+          {/* /continue sends a signed-in person to their own home (Individual or Business) and a visitor to sign in. */}
+          <ButtonLink href="/continue" variant="secondary" size="lg">
+            Open my account
           </ButtonLink>
         </>
       }

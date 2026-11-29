@@ -129,6 +129,7 @@ export function BatchSign({
             Connect the wallet you pay from. We switch it to the QIE network if needed.
           </p>
           <WalletConnectButton
+            allowCreate
             action={{ label: (name) => `Connect ${name}`, run: async () => undefined }}
           />
         </div>

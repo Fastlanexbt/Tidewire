@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ExternalButtonLink } from '@/components/ui/button-link';
 import { Alert, Button } from '@/components/ui/primitives';
 import type { ConnectState } from '@/lib/wallet/button-state';
@@ -20,6 +21,7 @@ export function WalletConnectView({
   label,
   onPick,
   onDisconnect,
+  startOptions,
 }: {
   state: ConnectViewState;
   /** Wallets to offer in the states that do not carry their own list (connected, wrong network). */
@@ -28,6 +30,8 @@ export function WalletConnectView({
   label: (walletName: string) => string;
   onPick: (walletId: string) => void;
   onDisconnect: () => void;
+  /** For a person with no wallet: \"Create a wallet for me\" and \"Import with recovery phrase\" (the connect button supplies them where they are offered). */
+  startOptions?: ReactNode;
 }) {
   if (state.kind === 'no-wallet') {
     return (
@@ -38,6 +42,7 @@ export function WalletConnectView({
         <p className="text-caption text-text-muted">
           No wallet found in this browser. Install QIE Wallet (or MetaMask), then reload this page.
         </p>
+        {startOptions}
       </div>
     );
   }
@@ -72,6 +77,9 @@ export function WalletConnectView({
       {state.kind === 'wrong-network' ? (
         <Alert tone="info">Your wallet is on another network. We will switch it for you.</Alert>
       ) : null}
+      {startOptions && (state.kind === 'idle' || state.kind === 'error') ? (
+        <p className="t-eyebrow text-text-muted">Connect existing wallet</p>
+      ) : null}
       {list.map((w) => (
         <Button
           key={w.id}
@@ -82,6 +90,7 @@ export function WalletConnectView({
           {label(w.id === 'injected' ? 'browser wallet' : w.name)}
         </Button>
       ))}
+      {state.kind === 'idle' || state.kind === 'error' ? startOptions : null}
       {state.kind === 'connected' || state.kind === 'wrong-network' ? (
         <p className="flex items-center justify-center gap-2 text-center text-caption text-text-muted">
           <span

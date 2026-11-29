@@ -259,7 +259,7 @@ export function handler<B = undefined, Q = undefined, P = undefined>(
       const problem = toProblem(error, requestId, deps?.appUrl);
       if (problem.status >= 500) {
         // The message only: an unexpected error is logged with its request id, never with request data.
-        const line = `[api] ${spec.name} ${problem.status} ${requestId} ${error instanceof Error ? error.name : 'error'}: ${
+        const line = `[api] ${spec.name} ${problem.status} ${requestId} ref=${problem.body.error.ref} ${error instanceof Error ? error.name : 'error'}: ${
           error instanceof Error ? error.message.slice(0, 300) : ''
         }`;
         (deps?.logger ?? console).error(line.replace(/postgres(ql)?:\/\/\S+/g, '<url>'));

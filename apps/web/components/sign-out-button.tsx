@@ -25,7 +25,7 @@ export function SignOutButton({
       onClick={async () => {
         setBusy(true);
         await authClient.signOut();
-        router.push('/login');
+        router.replace('/login');
         router.refresh();
       }}
     >

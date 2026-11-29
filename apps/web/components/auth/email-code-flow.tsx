@@ -80,7 +80,7 @@ export function EmailCodeFlow({ mode, next }: { mode: 'login' | 'register'; next
     setError(null);
     const { error: failure } = await authClient.signIn.emailOtp({ email, otp: value });
     if (!failure) {
-      router.push(continueUrl(next)); // /continue picks the home, or the setup step for a first-time address
+      router.replace(continueUrl(next)); // /continue picks the home, or the setup step for a first-time address
       router.refresh();
       return; // stay busy while the page changes
     }

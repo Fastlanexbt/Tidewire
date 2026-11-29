@@ -1,12 +1,15 @@
 'use client';
 
-import { useState } from 'react';
-import { useAccount, useConnect, useConnectors, useDisconnect, useSignMessage } from 'wagmi';
+import { useEffect, useRef, useState } from 'react';
+import { useAccount, useConnect, useDisconnect, useSignMessage } from 'wagmi';
 import { connectState, walletErrorMessage } from '@/lib/wallet/button-state';
 import { appChainId, appChainParams } from '@/lib/wallet/app-chain';
 import { parseChainId, switchToChain } from '@/lib/wallet/switch-chain';
 import type { Eip1193Provider } from '@/lib/wallet/switch-chain';
 import { errorMessage } from '@/lib/api-client';
+import { onWalletReady } from '@/lib/wallet/local/dialogs';
+import { WalletStartOptions } from './local/wallet-start-options';
+import { useWalletConnectors } from '@/lib/wallet/use-wallet-connectors';
 import { WalletConnectView } from './wallet-connect-view';
 import type { ConnectViewState } from './wallet-connect-view';
 
@@ -25,8 +28,18 @@ export interface WalletAction {
 
 type Phase = 'idle' | 'switching' | 'signing';
 
-export function WalletConnectButton({ action }: { action: WalletAction }) {
-  const wallets = useConnectors();
+export function WalletConnectButton({
+  action,
+  allowCreate = false,
+}: {
+  action: WalletAction;
+  /**
+   * Also offer "Create a wallet for me" and "Import with recovery phrase" (non-custodial, in this browser) for a person who has no
+   * wallet. Off on the sign-in page and the public checkout, where the person is expected to bring a wallet.
+   */
+  allowCreate?: boolean;
+}) {
+  const wallets = useWalletConnectors();
   const { connectAsync, status } = useConnect();
   const { address, chainId, status: accountStatus } = useAccount();
   const { disconnect } = useDisconnect();
@@ -34,6 +47,17 @@ export function WalletConnectButton({ action }: { action: WalletAction }) {
   const [phase, setPhase] = useState<Phase>('idle');
   const [error, setError] = useState<string | undefined>();
   const [connectingWallet, setConnectingWallet] = useState<string | undefined>();
+  // A wallet was just created or imported on this page: carry on with it (connect, then the same action) once it is listed.
+  const autoId = useRef<string | null>(null);
+  const [waiting, setWaiting] = useState(0);
+  useEffect(() => {
+    if (!allowCreate) return;
+    return onWalletReady((id) => {
+      autoId.current = id;
+      setWaiting((n) => n + 1); // a render, so the effect below looks again once the wallet is listed
+      return true;
+    });
+  }, [allowCreate]);
 
   const options = wallets.map((w) => ({ id: w.id, name: w.name }));
   const state = connectState({
@@ -88,6 +112,14 @@ export function WalletConnectButton({ action }: { action: WalletAction }) {
     }
   }
 
+  useEffect(() => {
+    const id = autoId.current;
+    if (id === null || !wallets.some((w) => w.id === id)) return;
+    autoId.current = null;
+    void go(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once when the new wallet shows up in the list
+  }, [wallets, waiting]);
+
   return (
     <WalletConnectView
       state={view}
@@ -95,6 +127,7 @@ export function WalletConnectButton({ action }: { action: WalletAction }) {
       label={action.label}
       onPick={(id) => void go(id)}
       onDisconnect={() => disconnect()}
+      startOptions={allowCreate ? <WalletStartOptions /> : undefined}
     />
   );
 }

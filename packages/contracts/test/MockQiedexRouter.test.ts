@@ -85,4 +85,71 @@ describe('MockQiedexRouter (the test stand-in for QIEDEX)', () => {
     expect(big > small).to.equal(true);
     expect(usdc.address).to.match(/^0x/);
   });
+
+  it('exact-input QIE to token: sells exactly msg.value and enforces the minimum received', async () => {
+    const { payer, usdc, dex } = await loadFixture(pool);
+    const amountIn = parseEther('10');
+    const out = await dex.read.getAmountOut([amountIn, parseEther('5000'), 800n * ONE]);
+    expect(out).to.equal(
+      (amountIn * 997n * 800n * ONE) / (parseEther('5000') * 1000n + amountIn * 997n),
+    );
+    await dex.write.swapExactETHForTokens([out, path(usdc.address), payer.account.address, FAR], {
+      value: amountIn,
+      account: payer.account,
+    });
+    expect(await usdc.read.balanceOf([payer.account.address])).to.equal(out);
+    expect(
+      await reasonOf(() =>
+        dex.write.swapExactETHForTokens(
+          [out * 2n, path(usdc.address), payer.account.address, FAR],
+          {
+            value: amountIn,
+            account: payer.account,
+          },
+        ),
+      ),
+    ).to.include('INSUFFICIENT_OUTPUT_AMOUNT');
+    expect(
+      await reasonOf(() =>
+        dex.write.swapExactETHForTokens([1n, path(usdc.address), payer.account.address, 1n], {
+          value: amountIn,
+          account: payer.account,
+        }),
+      ),
+    ).to.include('EXPIRED');
+  });
+
+  it('exact-input token to QIE: pulls exactly amountIn after an approval, pays QIE to the recipient, honours the minimum', async () => {
+    const { payer, publicClient, usdc, dex } = await loadFixture(pool);
+    await usdc.write.mint([payer.account.address, 50n * ONE]);
+    const amountIn = 20n * ONE;
+    const out = await dex.read.getAmountOut([amountIn, 800n * ONE, parseEther('5000')]);
+    // Without an approval the pull fails; with exactly the amount it works.
+    const swap = (min: bigint) =>
+      dex.write.swapExactTokensForETH(
+        [amountIn, min, [usdc.address, addr(900)], payer.account.address, FAR],
+        {
+          account: payer.account,
+        },
+      );
+    expect(await reasonOf(() => swap(out))).to.not.equal('');
+    await usdc.write.approve([dex.address, amountIn], { account: payer.account });
+    expect(await reasonOf(() => swap(out * 2n))).to.include('INSUFFICIENT_OUTPUT_AMOUNT');
+    expect(
+      await reasonOf(() =>
+        dex.write.swapExactTokensForETH(
+          [amountIn, 1n, [addr(900), usdc.address], payer.account.address, FAR],
+          {
+            account: payer.account,
+          },
+        ),
+      ),
+    ).to.include('INVALID_PATH');
+    const before = await publicClient.getBalance({ address: payer.account.address });
+    const hash = await swap(out);
+    const receipt = await publicClient.waitForTransactionReceipt({ hash });
+    const after = await publicClient.getBalance({ address: payer.account.address });
+    expect(await usdc.read.balanceOf([payer.account.address])).to.equal(30n * ONE);
+    expect(after - before).to.equal(out - receipt.gasUsed * receipt.effectiveGasPrice);
+  });
 });

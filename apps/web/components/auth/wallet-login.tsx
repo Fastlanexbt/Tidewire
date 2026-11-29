@@ -18,7 +18,7 @@ export function WalletLogin({ next }: { next?: string }) {
         label: (name) => `Continue with ${name}`,
         async run(args) {
           await loginWithWallet(args);
-          router.push(continueUrl(next));
+          router.replace(continueUrl(next));
           router.refresh();
         },
       }}

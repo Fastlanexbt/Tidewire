@@ -33,13 +33,13 @@ export function LoginForm({ next }: { next?: string }) {
     });
     setBusy(false);
     if (!failure) {
-      router.push(destination); // /continue picks the home (or the wallet step) on the server
+      router.replace(destination); // /continue picks the home (or the wallet step) on the server
       router.refresh();
       return;
     }
     if (failure.status === 403) {
       // Better Auth sent a fresh verification link: send them to the page that explains it.
-      router.push(`/verify-email?email=${encodeURIComponent(email)}`);
+      router.replace(`/verify-email?email=${encodeURIComponent(email)}`);
       return;
     }
     setError(

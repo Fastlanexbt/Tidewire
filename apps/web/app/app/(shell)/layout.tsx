@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { AppShell } from '@/components/app/app-shell';
 import { Providers } from '@/components/providers';
+import { accountOptions } from '@/lib/server/account-options';
 import { requireAccount } from '@/lib/server/require-session';
 import { syncInBackgroundIfStale } from '@/lib/sync';
 
@@ -22,6 +23,7 @@ export default async function ShellLayout({ children }: { children: ReactNode })
         user={{ name: me.user.name, email: me.user.email }}
         orgs={me.memberships.map((m) => ({ id: m.org.id, name: m.org.name, role: m.role }))}
         activeOrgId={me.activeOrgId}
+        accounts={accountOptions(me)}
       >
         {children}
       </AppShell>

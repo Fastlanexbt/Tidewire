@@ -15,6 +15,8 @@ export interface ProblemBody {
   detail: string;
   errors?: { path: string; message: string }[];
   requestId: string;
+  /** The same error in the short shape clients and people read: a code, a safe message and a short reference ("Ref: ab12cd"). */
+  error: { code: string; message: string; ref: string };
 }
 
 export interface ProblemResponse {
@@ -76,14 +78,19 @@ export function toProblem(error: unknown, requestId: string, appUrl?: string): P
     if (error instanceof RateLimitedError) headers['retry-after'] = String(error.retryAfterSeconds);
     return build(error.status, error.code, error.message, requestId, { headers, typeBase });
   }
-  // Unknown: say nothing about what went wrong.
-  return build(
-    500,
-    'internal',
-    'Something went wrong on our side. Quote the request id if you contact support.',
-    requestId,
-    { typeBase },
-  );
+  // Unknown: say nothing about what went wrong. The short reference matches the start of the request id in the server log.
+  return build(500, 'internal', `Something went wrong. Ref: ${refOf(requestId)}`, requestId, {
+    typeBase,
+  });
+}
+
+/** The first six letters or digits of the request id ("req_ab12cd34..." gives "ab12cd"): short enough to read out, long enough to search the log. */
+export function refOf(requestId: string): string {
+  return requestId
+    .replace(/^req_/, '')
+    .replace(/[^a-z0-9]/gi, '')
+    .slice(0, 6)
+    .toLowerCase();
 }
 
 function build(
@@ -107,6 +114,7 @@ function build(
       detail,
       ...(extra.errors ? { errors: extra.errors } : {}),
       requestId,
+      error: { code, message: detail, ref: refOf(requestId) },
     },
     headers: { 'content-type': 'application/problem+json', ...(extra.headers ?? {}) },
   };

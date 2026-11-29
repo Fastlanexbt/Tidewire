@@ -35,7 +35,7 @@ export function StatusPage({
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">{actions}</div>
       {errorId ? (
         <p className="t-eyebrow mt-8 text-text-muted">
-          Error id <span className="font-mono normal-case tracking-normal">{errorId}</span>
+          Ref: <span className="font-mono normal-case tracking-normal">{errorId}</span>
         </p>
       ) : null}
     </main>

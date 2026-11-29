@@ -65,6 +65,11 @@ export function createHarness(overrides: Partial<ApiDeps> = {}): Harness {
       reason: 'not_configured',
       message: 'not configured in tests',
     }),
+    swapPlan: async () => ({
+      available: false,
+      reason: 'not_configured',
+      message: 'not configured in tests',
+    }),
     ...overrides,
   };
   overrideApiDeps(deps);

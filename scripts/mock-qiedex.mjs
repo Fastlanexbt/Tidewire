@@ -1,7 +1,7 @@
 // A LOCAL stand-in for QIEDEX, for development and the Pay with QIE acceptance run. There is no QIEDEX on the local chain,
 // so this deploys a mock QIE/mQUSDC pair (MockQiedexRouter, a Uniswap V2-style constant-product pool) to the running
 // Hardhat node and serves the same API shapes the real https://api.dex.qie.digital does for /health, /tokens,
-// /tokens/verified, /quote and /swap (exact-output swaps of native QIE, which is all Pay with QIE uses). NEVER for mainnet.
+// /tokens/verified, /quote and /swap: exact-OUTPUT swaps of native QIE (Pay with QIE) and exact-INPUT swaps in BOTH directions, QIE to the token\n// and the token to QIE with its exact-amount approval (the swap page). NEVER for mainnet.
 //
 //   pnpm chain:node ; pnpm contracts:deploy:local                 (first)
 //   node scripts/mock-qiedex.mjs                                  (prints the two values below)
@@ -61,10 +61,14 @@ const routerAbi = parseAbi([
   'function reserveToken() view returns (uint256)',
   'function addLiquidity(uint256 tokenAmount) payable',
   'function swapETHForExactTokens(uint256 amountOut, address[] path, address to, uint256 deadline) payable returns (uint256[] amounts)',
+  'function swapExactETHForTokens(uint256 amountOutMin, address[] path, address to, uint256 deadline) payable returns (uint256[] amounts)',
+  'function swapExactTokensForETH(uint256 amountIn, uint256 amountOutMin, address[] path, address to, uint256 deadline) returns (uint256[] amounts)',
 ]);
 const erc20 = parseAbi([
   'function mint(address to, uint256 amount)',
   'function approve(address spender, uint256 amount) returns (bool)',
+  'function allowance(address owner, address spender) view returns (uint256)',
+  'function balanceOf(address owner) view returns (uint256)',
 ]);
 const wait = (hash) => publicClient.waitForTransactionReceipt({ hash });
 
@@ -137,23 +141,44 @@ const dec = (v, d) => {
   return `${s.slice(0, -d)}.${s.slice(-d)}`.replace(/\.?0+$/, '');
 };
 
+const isNativeName = (v) => v?.toUpperCase() === 'QIE' || v?.toLowerCase() === NATIVE;
+
+// Builds a quote for the three shapes the app asks for: QIE -> token exact output (Pay with QIE), QIE -> token exact input and
+// token -> QIE exact input (the swap page). The unsigned transactions are built in the /swap handler below from `_kind`.
 async function build(q) {
-  if (q.get('tokenIn')?.toUpperCase() !== 'QIE' && q.get('tokenIn')?.toLowerCase() !== NATIVE)
-    throw new HttpError(400, 'the mock only quotes native QIE in');
-  if (q.get('tokenOut')?.toLowerCase() !== TOKEN.toLowerCase())
-    throw new HttpError(404, 'unknown tokenOut');
-  if (!q.get('amountOut') || q.get('amountIn'))
-    throw new HttpError(400, 'the mock supports exact output only (amountOut)');
-  const out = BigInt(q.get('amountOut'));
+  const inNative = isNativeName(q.get('tokenIn'));
+  const outNative = isNativeName(q.get('tokenOut'));
+  if (inNative === outNative) throw new HttpError(400, 'the mock quotes QIE against its one token');
+  const other = (inNative ? q.get('tokenOut') : q.get('tokenIn'))?.toLowerCase();
+  if (other !== TOKEN.toLowerCase()) throw new HttpError(404, 'unknown token');
+  const exactIn = Boolean(q.get('amountIn'));
+  if (exactIn === Boolean(q.get('amountOut')))
+    throw new HttpError(400, 'give exactly one of amountIn and amountOut');
+  if (!exactIn && !inNative)
+    throw new HttpError(400, 'the mock supports exact output only for QIE in');
   const slippage = BigInt(q.get('slippageBps') ?? '50');
   const r = await reserves();
-  if (out <= 0n || out >= r.token) throw new HttpError(422, 'insufficient liquidity');
-  const amountIn = (r.qie * out * 1000n) / ((r.token - out) * 997n) + 1n; // Uniswap V2 getAmountIn
-  const maxIn = (amountIn * (10_000n + slippage)) / 10_000n;
-  const impactPct = (Number(out) / Number(r.token - out)) * 100; // excludes the 0.3% pool fee, like QIEDEX
-  const mid = Number(r.qie) / 1e18 / (Number(r.token) / 1e6);
-  const exec = Number(amountIn) / 1e18 / (Number(out) / 1e6);
-  const max3 = (0.03 * Number(r.token)) / 1.03 / 1e6; // the largest output that keeps impact at or below 3%
+  const reserveIn = inNative ? r.qie : r.token;
+  const reserveOut = inNative ? r.token : r.qie;
+  let amountIn;
+  let amountOut;
+  if (exactIn) {
+    amountIn = BigInt(q.get('amountIn'));
+    if (amountIn <= 0n) throw new HttpError(422, 'insufficient input');
+    amountOut = (amountIn * 997n * reserveOut) / (reserveIn * 1000n + amountIn * 997n); // Uniswap V2 getAmountOut
+  } else {
+    amountOut = BigInt(q.get('amountOut'));
+    if (amountOut <= 0n || amountOut >= reserveOut)
+      throw new HttpError(422, 'insufficient liquidity');
+    amountIn = (reserveIn * amountOut * 1000n) / ((reserveOut - amountOut) * 997n) + 1n; // Uniswap V2 getAmountIn
+  }
+  const minOut = exactIn ? (amountOut * (10_000n - slippage)) / 10_000n : amountOut;
+  const maxIn = exactIn ? amountIn : (amountIn * (10_000n + slippage)) / 10_000n;
+  const impactPct = (Number(amountIn) / (Number(reserveIn) + Number(amountIn))) * 100; // excludes the 0.3% pool fee, like QIEDEX
+  const priceQiePerToken = Number(r.qie) / 1e18 / (Number(r.token) / 1e6);
+  const usdIn = inNative ? (Number(amountIn) / 1e18) * 0.16 : Number(amountIn) / 1e6;
+  const usdOut = inNative ? Number(amountOut) / 1e6 : (Number(amountOut) / 1e18) * 0.16;
+  const max3 = (0.03 * Number(r.token)) / 1.03 / 1e6; // the largest QUSDC value that keeps impact at or below 3%
   const warnings =
     impactPct > 3
       ? [
@@ -164,21 +189,35 @@ async function build(q) {
           },
         ]
       : [];
-  // Like the real QIEDEX when it is told who the sender is (`from`): an info note about gas and, if the sender holds
-  // less QIE than the swap can cost, a DANGER warning INSUFFICIENT_BALANCE with requiresConfirmation (captured live,
-  // 26 Nov 2026). Without this the mock hid a real-world case from the acceptance run.
+  // Like the real QIEDEX when it is told who the sender is (`from`): an info note about gas and, if the sender holds less of the
+  // INPUT asset than the swap can use, a DANGER warning INSUFFICIENT_BALANCE with requiresConfirmation (captured live, 26 Nov
+  // 2026). Without this the mock hid a real-world case from the acceptance run.
   let balance = null;
   let requiresConfirmation = false;
+  let allowance = null;
   const sender = q.get('from');
   if (sender) {
-    const held = await publicClient.getBalance({ address: getAddress(sender) });
-    warnings.push({
-      code: 'KEEP_GAS_RESERVE',
-      severity: 'info',
-      message:
-        'Leave native QIE for gas in addition to the swap value. balance.sufficient only checks the swap amount, not gas.',
-    });
-    balance = { token: NATIVE, balance: held.toString(), sufficient: held >= maxIn };
+    const who = getAddress(sender);
+    const held = inNative
+      ? await publicClient.getBalance({ address: who })
+      : await publicClient.readContract({
+          address: TOKEN,
+          abi: erc20,
+          functionName: 'balanceOf',
+          args: [who],
+        });
+    if (inNative)
+      warnings.push({
+        code: 'KEEP_GAS_RESERVE',
+        severity: 'info',
+        message:
+          'Leave native QIE for gas in addition to the swap value. balance.sufficient only checks the swap amount, not gas.',
+      });
+    balance = {
+      token: inNative ? NATIVE : TOKEN.toLowerCase(),
+      balance: held.toString(),
+      sufficient: held >= maxIn,
+    };
     if (held < maxIn) {
       warnings.push({
         code: 'INSUFFICIENT_BALANCE',
@@ -187,46 +226,70 @@ async function build(q) {
       });
       requiresConfirmation = true;
     }
+    if (!inNative)
+      allowance = await publicClient.readContract({
+        address: TOKEN,
+        abi: erc20,
+        functionName: 'allowance',
+        args: [who, ROUTER],
+      });
   }
+  const method = exactIn
+    ? inNative
+      ? 'swapExactETHForTokens'
+      : 'swapExactTokensForETH'
+    : 'swapETHForExactTokens';
   return {
     chainId: CHAIN_ID,
     kind: 'swap',
-    tradeType: 'exactOut',
+    tradeType: exactIn ? 'exactIn' : 'exactOut',
     source: 'mock-qiedex',
-    tokenIn,
-    tokenOut,
+    // The two assets: native QIE (	okenIn above) and the mock token (	okenOut above), in the direction asked.
+    tokenIn: inNative ? tokenIn : tokenOut,
+    tokenOut: inNative ? tokenOut : tokenIn,
     amountIn: amountIn.toString(),
-    amountInDecimal: dec(amountIn, 18),
-    amountOut: out.toString(),
-    amountOutDecimal: dec(out, 6),
-    minAmountOut: out.toString(),
-    minAmountOutDecimal: dec(out, 6),
+    amountInDecimal: dec(amountIn, inNative ? 18 : 6),
+    amountOut: amountOut.toString(),
+    amountOutDecimal: dec(amountOut, inNative ? 6 : 18),
+    minAmountOut: minOut.toString(),
+    minAmountOutDecimal: dec(minOut, inNative ? 6 : 18),
     maxAmountIn: maxIn.toString(),
-    maxAmountInDecimal: dec(maxIn, 18),
+    maxAmountInDecimal: dec(maxIn, inNative ? 18 : 6),
     slippageBps: Number(slippage),
-    path: [WQIE.toLowerCase(), TOKEN.toLowerCase()],
-    pathSymbols: ['QIE', 'mQUSDC'],
+    path: inNative
+      ? [WQIE.toLowerCase(), TOKEN.toLowerCase()]
+      : [TOKEN.toLowerCase(), WQIE.toLowerCase()],
+    pathSymbols: inNative ? ['QIE', 'mQUSDC'] : ['mQUSDC', 'QIE'],
     pools: [],
     priceImpactPct: Math.round(impactPct * 10000) / 10000,
-    totalCostPct: Math.round((exec / mid - 1) * 100 * 10000) / 10000,
-    fee: { bps: 30, percentPerHop: 0.3, hops: 1, totalPercent: 0.3 },
-    executionPrice: exec,
-    midPrice: mid,
+    totalCostPct: Math.round((impactPct + 0.3) * 10000) / 10000,
+    fee: {
+      bps: 30,
+      percentPerHop: 0.3,
+      hops: 1,
+      totalPercent: 0.3,
+      note: 'Paid to liquidity providers, included in amountOut.',
+    },
+    executionPrice: usdOut > 0 ? usdIn / usdOut : null,
+    midPrice: priceQiePerToken,
     sizeGuidance: { maxUsdFor3PctImpact: max3 },
     warnings,
     requiresConfirmation,
     balance,
-    spender: null,
+    spender: inNative ? null : ROUTER.toLowerCase(),
     router: ROUTER.toLowerCase(),
-    method: 'swapETHForExactTokens',
+    method,
     routerCheck: { matches: true },
     alternatives: [],
     quotedAt: Math.floor(Date.now() / 1000),
-    _out: out,
+    _kind: exactIn ? (inNative ? 'exactInQie' : 'exactInToken') : 'exactOutQie',
+    _in: amountIn,
+    _out: amountOut,
+    _minOut: minOut,
     _maxIn: maxIn,
+    _allowance: allowance,
   };
 }
-
 class HttpError extends Error {
   constructor(status, message) {
     super(message);
@@ -272,7 +335,9 @@ http
           tokens: [{ address: WQIE.toLowerCase(), symbol: 'WQIE', priceUsd: 0.16 }],
         });
       if (url.pathname === '/quote' || url.pathname === '/swap') {
-        const { _out, _maxIn, ...quote } = await build(url.searchParams);
+        const { _kind, _in, _out, _minOut, _maxIn, _allowance, ...quote } = await build(
+          url.searchParams,
+        );
         if (url.pathname === '/quote') return send(res, 200, quote);
         const recipient = getAddress(
           url.searchParams.get('recipient') ??
@@ -282,23 +347,55 @@ http
         );
         const asked = Number(url.searchParams.get('deadline') ?? 1200);
         const deadline = asked < 1e9 ? Math.floor(Date.now() / 1000) + asked : asked;
-        const data = encodeFunctionData({
-          abi: routerAbi,
-          functionName: 'swapETHForExactTokens',
-          args: [_out, [WQIE, TOKEN], recipient, BigInt(deadline)],
-        });
+        const from = url.searchParams.get('from')?.toLowerCase() ?? null;
+        let data;
+        let value = '0x0';
+        let approval = null;
+        if (_kind === 'exactOutQie') {
+          data = encodeFunctionData({
+            abi: routerAbi,
+            functionName: 'swapETHForExactTokens',
+            args: [_out, [WQIE, TOKEN], recipient, BigInt(deadline)],
+          });
+          value = `0x${_maxIn.toString(16)}`;
+        } else if (_kind === 'exactInQie') {
+          data = encodeFunctionData({
+            abi: routerAbi,
+            functionName: 'swapExactETHForTokens',
+            args: [_minOut, [WQIE, TOKEN], recipient, BigInt(deadline)],
+          });
+          value = `0x${_in.toString(16)}`;
+        } else {
+          data = encodeFunctionData({
+            abi: routerAbi,
+            functionName: 'swapExactTokensForETH',
+            args: [_in, _minOut, [TOKEN, WQIE], recipient, BigInt(deadline)],
+          });
+          const approveData = encodeFunctionData({
+            abi: erc20,
+            functionName: 'approve',
+            args: [ROUTER, _in],
+          });
+          approval = {
+            needed: _allowance === null ? null : _allowance < _in,
+            spender: ROUTER.toLowerCase(),
+            amount: _in.toString(),
+            tx: {
+              to: TOKEN.toLowerCase(),
+              data: approveData,
+              value: '0x0',
+              chainId: CHAIN_ID,
+              from,
+            },
+          };
+          if (approval.needed === false) approval.tx = null;
+        }
         return send(res, 200, {
           ...quote,
           recipient: recipient.toLowerCase(),
           deadline,
-          tx: {
-            to: ROUTER.toLowerCase(),
-            data,
-            value: `0x${_maxIn.toString(16)}`,
-            chainId: CHAIN_ID,
-            from: url.searchParams.get('from')?.toLowerCase() ?? null,
-          },
-          approval: null,
+          tx: { to: ROUTER.toLowerCase(), data, value, chainId: CHAIN_ID, from },
+          approval,
         });
       }
       send(res, 404, { error: 'not found' });

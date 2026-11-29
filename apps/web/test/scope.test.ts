@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * Standing guards for two founder decisions (HACKATHON_SCOPE.md):
- *  1. the embedded (built-in) wallet is NOT in the hackathon, so no screen may promise one;
+ *  1. no screen may promise a CUSTODIAL or server-made wallet. (29 Nov 2026: a wallet created in the person's own browser is now
+ *     offered, with its key kept only on their device; that is not a built-in wallet, and local-wallet.test.ts guards that no key can
+ *     leave the device. The words below stay banned because they would describe a wallet Tidewire makes or holds.)
  *  2. the production domain is undecided, so product code never hard-codes it: everything derives from APP_URL.
  */
 
@@ -30,7 +32,7 @@ function withoutComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 }
 
-describe('no screen promises a built-in wallet (post-hackathon)', () => {
+describe('no screen promises a custodial or built-in wallet', () => {
   const ui = ['app', 'components']
     .flatMap((d) => walk(path.join(repo, 'apps', 'web', d)))
     .filter((f) => !isTest(f));
@@ -39,9 +41,8 @@ describe('no screen promises a built-in wallet (post-hackathon)', () => {
     expect(ui.length).toBeGreaterThan(25);
   });
 
-  it('has no "built-in wallet", "Tidewire wallet", "embedded wallet" or "wallet is ready" wording in UI text', () => {
-    const banned =
-      /built-in wallet|tidewire wallet|embedded wallet|wallet is ready|created for you automatically/i;
+  it('has no "built-in wallet", "embedded wallet", "wallet is ready" or "created for you automatically" wording in UI text', () => {
+    const banned = /built-in wallet|embedded wallet|wallet is ready|created for you automatically/i;
     const offenders = ui
       .filter((f) => banned.test(withoutComments(readFileSync(f, 'utf8'))))
       .map(rel);

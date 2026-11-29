@@ -23,6 +23,7 @@ describe('toProblem (RFC 9457)', () => {
       code: 'conflict',
       detail: 'That handle is taken',
       requestId: 'req_1',
+      error: { code: 'conflict', message: 'That handle is taken', ref: '1' },
     });
   });
 

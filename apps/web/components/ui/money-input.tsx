@@ -18,6 +18,8 @@ export function MoneyInput({
   allowZero = false,
   disabled,
   required,
+  decimals,
+  unit = 'USD',
 }: {
   label: string;
   value: string;
@@ -29,12 +31,16 @@ export function MoneyInput({
   allowZero?: boolean;
   disabled?: boolean;
   required?: boolean;
+  /** Decimal places of the asset (default: QUSDC's 6). QIE has 18. */
+  decimals?: number;
+  /** The suffix shown inside the field (default "USD"); the swap page shows the asset's symbol. */
+  unit?: string;
 }) {
   const [formatError, setFormatError] = useState<string | null>(null);
 
   function check(text: string): bigint | null {
     try {
-      const units = parseAmount(text);
+      const units = parseAmount(text, decimals);
       if (units === 0n && !allowZero) {
         setFormatError('Enter an amount greater than zero');
         return null;
@@ -50,7 +56,7 @@ export function MoneyInput({
 
   function tryParse(text: string): bigint | null {
     try {
-      const units = parseAmount(text);
+      const units = parseAmount(text, decimals);
       return units === 0n && !allowZero ? null : units;
     } catch {
       return null;
@@ -87,7 +93,7 @@ export function MoneyInput({
             aria-hidden="true"
             className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-caption font-medium text-text-muted"
           >
-            USD
+            {unit}
           </span>
         </div>
       )}

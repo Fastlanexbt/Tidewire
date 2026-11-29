@@ -57,6 +57,8 @@ export interface Quote {
   /** The price impact in PERCENT (0.1098 means 0.11%); the 0.3% pool fee is not included. */
   priceImpactPct: number;
   totalCostPct: number;
+  /** The liquidity providers' fee in PERCENT (0.3), from the quote's fee.totalPercent; null when the API did not say. */
+  poolFeePct: number | null;
   path: string[];
   warnings: QuoteWarning[];
   /** True when any warning is `danger`. */
@@ -171,6 +173,12 @@ export function parseQuote(json: unknown): Quote {
     slippageBps: num(q.slippageBps, 'slippageBps'),
     priceImpactPct: num(q.priceImpactPct, 'priceImpactPct'),
     totalCostPct: num(q.totalCostPct, 'totalCostPct'),
+    poolFeePct: (() => {
+      const fee = q.fee;
+      const total =
+        fee && typeof fee === 'object' ? (fee as Record<string, unknown>).totalPercent : undefined;
+      return typeof total === 'number' && Number.isFinite(total) ? total : null;
+    })(),
     path: (q.path as unknown[]).map((p) => str(p, 'path[]')),
     warnings: (q.warnings as unknown[]).map((w) => {
       const x = obj(w, 'warning');

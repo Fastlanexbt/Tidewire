@@ -21,6 +21,8 @@ import { estimateNetworkFee, realNetworkFeeDeps } from '../chain/network-fee';
 import type { NetworkFeeResult } from '../chain/network-fee';
 import { createPayWithQie } from '../chain/pay-with-qie';
 import type { PayWithQieResult } from '../chain/pay-with-qie';
+import { createSwapPlanner } from '../chain/swap';
+import type { SwapResult } from '../chain/swap';
 import { readPayoutConfig } from '../chain/payout-config';
 import { webEnv } from '../env';
 import { syncForStatusPoll } from '../sync';
@@ -44,6 +46,14 @@ export interface ApiDeps {
   networkFee(input: { action: FeeAction; lines?: number }): Promise<NetworkFeeResult>;
   /** Pay with QIE: the swap a payer short of QUSDC can sign (or why not). The token and router are Tidewire's, never the browser's. */
   payWithQie(input: { amountOutUnits: bigint; payer: string }): Promise<PayWithQieResult>;
+  /** The swap page: QIE to a token or a token to QIE (exact input) for the signed-in person's own wallet, or why not. */
+  swapPlan(input: {
+    from: string;
+    to: string;
+    amountInUnits: bigint;
+    wallet: string;
+    slippageBps?: number | undefined;
+  }): Promise<SwapResult>;
   /**
    * A short payment sync for the public status poll (production has no always-on worker). Never throws; optional so
    * tests that do not exercise it need not provide one.
@@ -108,6 +118,12 @@ export function getApiDeps(): ApiDeps {
       payoutConfig: () => readPayoutConfig(server.CHAIN_ID, server.QIE_RPC_URLS),
       networkFee: (input) => estimateNetworkFee(feeDeps, { chainId: feeChainId, ...input }),
       payWithQie: createPayWithQie({
+        apiUrl: server.QIEDEX_API_URL,
+        routerOverride: server.QIEDEX_ROUTER,
+        chainId: server.CHAIN_ID,
+        token: async () => (await readPayoutConfig(server.CHAIN_ID, server.QIE_RPC_URLS)).token,
+      }),
+      swapPlan: createSwapPlanner({
         apiUrl: server.QIEDEX_API_URL,
         routerOverride: server.QIEDEX_ROUTER,
         chainId: server.CHAIN_ID,

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Providers } from '@/components/providers';
+import { accountOptions } from '@/lib/server/account-options';
 import { requireAccount } from '@/lib/server/require-session';
 import { syncInBackgroundIfStale } from '@/lib/sync';
 import { IndividualShell } from './individual-shell';
@@ -18,6 +19,7 @@ export async function IndividualFrame({ children }: { children: ReactNode }) {
       <IndividualShell
         user={{ name: me.user.name, email: me.user.email }}
         handle={me.user.handle ?? null}
+        accounts={accountOptions(me)}
       >
         {children}
       </IndividualShell>

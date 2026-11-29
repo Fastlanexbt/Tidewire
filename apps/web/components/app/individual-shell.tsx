@@ -9,6 +9,7 @@ import { isActive } from './nav';
 import { NavIcon } from './nav-icon';
 import { NetworkBanner } from './network-banner';
 import { UserMenu } from './user-menu';
+import type { AccountOption } from './user-menu';
 import { WalletChip } from './wallet-chip';
 
 /**
@@ -19,11 +20,14 @@ import { WalletChip } from './wallet-chip';
 export function IndividualShell({
   user,
   handle,
+  accounts,
   children,
 }: {
   user: { name: string; email: string };
   /** The person's @handle (without the @): the top row of Home shows it on the left. */
   handle?: string | null;
+  /** The person's accounts, for the account menu. */
+  accounts?: AccountOption[];
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -82,7 +86,7 @@ export function IndividualShell({
         )}
         <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
           <WalletChip />
-          <UserMenu name={user.name} email={user.email} interactive />
+          <UserMenu name={user.name} email={user.email} interactive accounts={accounts} />
         </div>
       </header>
       <NetworkBanner />

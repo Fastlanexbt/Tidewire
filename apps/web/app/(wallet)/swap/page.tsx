@@ -1,16 +1,16 @@
 import type { Metadata } from 'next';
 import { SubPageHeader } from '@/components/app/sub-page-header';
-import { SwapCard } from '@/components/swap/swap-card';
+import { SwapPanel } from '@/components/swap/swap-panel';
 import { ErrorState } from '@/components/ui/empty-state';
 import { requireUser } from '@/lib/server/require-session';
 
 export const metadata: Metadata = { title: 'Swap' };
 export const dynamic = 'force-dynamic';
 
-/** /swap (Individual): buy QUSDC with QIE through QIEDEX, the same integration the checkout's Pay with QIE uses. */
+/** /swap (Individual): swap QIE and QUSDC in either direction through QIEDEX (the same panel as the Business swap page). */
 export default async function SwapPage() {
   const { deps } = await requireUser();
-  let token: { address: string; symbol: string };
+  let token: { address: string; symbol: string; decimals: number };
   try {
     token = (await deps.payoutConfig()).token;
   } catch {
@@ -28,9 +28,13 @@ export default async function SwapPage() {
     <div className="mx-auto max-w-md">
       <SubPageHeader title="Swap" />
       <p className="mb-6 text-center text-body text-text-muted">
-        {`Swap QIE for ${token.symbol}: buy the ${token.symbol} you need with QIE, through QIEDEX.`}
+        {`Swap QIE and ${token.symbol} in either direction, through QIEDEX.`}
       </p>
-      <SwapCard tokenAddress={token.address} tokenSymbol={token.symbol} />
+      <SwapPanel
+        tokenAddress={token.address}
+        tokenSymbol={token.symbol}
+        tokenDecimals={token.decimals}
+      />
     </div>
   );
 }

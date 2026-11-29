@@ -28,6 +28,7 @@ const CORE_NAV = [
   '/app/recipients',
   '/app/invoices',
   '/app/links',
+  '/app/swap',
 ];
 const CORE_APP_PAGES = [
   '',
@@ -38,6 +39,7 @@ const CORE_APP_PAGES = [
   'invoices',
   'invoices/new',
   'links',
+  'swap',
 ];
 
 describe('AppShell navigation (only the core /app routes)', () => {

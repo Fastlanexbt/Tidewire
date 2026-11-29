@@ -58,7 +58,7 @@ export function ErrorState({
       <p className="mt-1.5 max-w-md text-body-lg text-text-muted">{description}</p>
       {requestId ? (
         <p className="t-eyebrow mt-3 text-text-muted">
-          Error id <span className="font-mono normal-case tracking-normal">{requestId}</span>
+          Ref: <span className="font-mono normal-case tracking-normal">{requestId}</span>
         </p>
       ) : null}
       {action ? <div className="mt-6">{action}</div> : null}

@@ -55,6 +55,26 @@ export function resolveActiveOrgId(
   return members[0]?.organization.id ?? null;
 }
 
+/**
+ * A session that has not chosen an account yet (a new sign-in) starts on the account the person used LAST: the active
+ * organization of their most recently used session, if they still belong to it. Only asked when there is a real choice
+ * (two or more accounts), so a person with one account costs no extra query.
+ */
+async function lastUsedOrgId(
+  db: DbClient,
+  userId: string,
+  members: MemberRow[],
+): Promise<string | null> {
+  if (members.length < 2) return null;
+  const recent = await db.session.findFirst({
+    where: { userId, activeOrganizationId: { not: null } },
+    orderBy: { updatedAt: 'desc' },
+    select: { activeOrganizationId: true },
+  });
+  const id = recent?.activeOrganizationId ?? null;
+  return id && members.some((m) => m.organization.id === id) ? id : null;
+}
+
 export async function getMe(
   db: DbClient,
   userId: string,
@@ -63,7 +83,10 @@ export async function getMe(
   const user = await db.user.findUnique({ where: { id: userId } });
   if (!user) throw new NotFoundError('User not found');
   const members = await membershipsOf(db, userId);
-  return toMe(user, members, resolveActiveOrgId(members, sessionActiveOrgId));
+  const sessionOrg = members.some((m) => m.organization.id === sessionActiveOrgId)
+    ? sessionActiveOrgId
+    : await lastUsedOrgId(db, userId, members);
+  return toMe(user, members, resolveActiveOrgId(members, sessionOrg));
 }
 
 export async function updateMe(

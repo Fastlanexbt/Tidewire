@@ -21,7 +21,8 @@ const TYPES: { type: AccountType; title: string; blurb: string }[] = [
 /** One short step for a first-time address: the account type, the name, and an @handle (Individual) or a business name. */
 export function SetupForm({ email, name: initialName }: { email: string; name: string }) {
   const router = useRouter();
-  const [type, setType] = useState<AccountType>('INDIVIDUAL');
+  // Nothing is preselected: a first-time person chooses. The fields for the choice appear once they have.
+  const [type, setType] = useState<AccountType | null>(null);
   const [name, setName] = useState(initialName);
   const [businessName, setBusinessName] = useState('');
   const [handle, setHandle] = useState(() => suggestHandle(email));
@@ -61,6 +62,7 @@ export function SetupForm({ email, name: initialName }: { email: string; name: s
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (type === null) return;
     setBusy(true);
     setError(null);
     try {
@@ -70,7 +72,7 @@ export function SetupForm({ email, name: initialName }: { email: string; name: s
           ? { accountType: type, name, handle }
           : { accountType: type, name, businessName },
       );
-      router.push('/continue'); // the home of the new account
+      router.replace('/continue'); // the home of the new account
       router.refresh();
     } catch (e) {
       setError(errorMessage(e));
@@ -89,7 +91,7 @@ export function SetupForm({ email, name: initialName }: { email: string; name: s
           className="inline-flex min-h-11 items-center font-medium text-brand-600 underline"
           onClick={async () => {
             await authClient.signOut();
-            router.push('/login');
+            router.replace('/login');
             router.refresh();
           }}
         >
@@ -119,13 +121,19 @@ export function SetupForm({ email, name: initialName }: { email: string; name: s
           ))}
         </div>
 
-        <TextField
-          label="Your name"
-          autoComplete="name"
-          required
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
+        {type === null ? (
+          <p className="text-body text-text-muted">
+            Choose one to continue. You can add a Business account later from your account menu.
+          </p>
+        ) : (
+          <TextField
+            label="Your name"
+            autoComplete="name"
+            required
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        )}
         {type === 'BUSINESS' ? (
           <TextField
             label="Business name"
@@ -134,7 +142,7 @@ export function SetupForm({ email, name: initialName }: { email: string; name: s
             value={businessName}
             onChange={(e) => setBusinessName(e.target.value)}
           />
-        ) : (
+        ) : type === 'INDIVIDUAL' ? (
           <div aria-live="polite" className="space-y-1">
             <TextField
               label="Your @handle"
@@ -163,13 +171,14 @@ export function SetupForm({ email, name: initialName }: { email: string; name: s
               </button>
             ) : null}
           </div>
-        )}
+        ) : null}
 
         <Button
           type="submit"
           size="lg"
           busy={busy}
           disabled={
+            type === null ||
             name.trim().length < 2 ||
             (type === 'BUSINESS'
               ? businessName.trim().length < 2

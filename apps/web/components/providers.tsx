@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { WagmiProvider } from 'wagmi';
+import { LocalWalletHost } from '@/components/wallet/local/local-wallet-host';
 import { bridgeWindowQie } from '@/lib/wallet/qie-provider-bridge';
 import type { BridgeWindow } from '@/lib/wallet/qie-provider-bridge';
 import { createWagmiConfig } from '@/lib/wallet/wagmi-config';
@@ -16,7 +17,11 @@ export function Providers({ children }: { children: ReactNode }) {
   useEffect(() => bridgeWindowQie(window as unknown as BridgeWindow), []);
   return (
     <WagmiProvider config={config}>
-      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      <QueryClientProvider client={queryClient}>
+        {children}
+        {/* The wallet a person created in this browser: lists itself with the other wallets and draws its prompts. */}
+        <LocalWalletHost />
+      </QueryClientProvider>
     </WagmiProvider>
   );
 }

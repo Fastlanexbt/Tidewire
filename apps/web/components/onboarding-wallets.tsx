@@ -46,7 +46,7 @@ export function OnboardingWallets({ wallets }: { wallets: WalletRow[] }) {
     setError(null);
     const result = await finishOnboardingStep({
       post: () => api.post('/api/v1/me/onboarding', {}),
-      navigate: () => window.location.assign('/continue'),
+      navigate: () => window.location.replace('/continue'),
       describeError: errorMessage,
     });
     if (result.ok) {
@@ -72,6 +72,7 @@ export function OnboardingWallets({ wallets }: { wallets: WalletRow[] }) {
           to prove the wallet is yours. Signing is free and sends no money.
         </p>
         <WalletConnectButton
+          allowCreate
           action={{
             label: (name) => `Connect ${name}`,
             async run(args) {

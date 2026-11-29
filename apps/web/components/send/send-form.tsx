@@ -80,6 +80,7 @@ export function SendForm({
       </RowList>
       {status !== 'connected' ? (
         <WalletConnectButton
+          allowCreate
           action={{ label: (name) => `Connect ${name}`, run: async () => undefined }}
         />
       ) : null}

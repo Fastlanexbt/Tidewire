@@ -64,7 +64,7 @@ The **backend and data model** for these may exist already (for example the `EMB
 
 ## 6. What changed in M3 because of these decisions
 
-- The onboarding wallet step is **"Connect your wallet"**: QIE Wallet first, MetaMask second, a clear **"Get QIE Wallet"** link if no wallet is installed, and "Skip for now". No text promises a built-in wallet (`apps/web/test/scope.test.ts` fails the build if one appears).
+- The onboarding wallet step is **"Connect your wallet"**: QIE Wallet first, MetaMask second, a clear **"Get QIE Wallet"** link if no wallet is installed, and "Skip for now". No text promises a built-in or server-made wallet (`apps/web/test/scope.test.ts` fails the build if one appears). **Founder decision, 29 Nov 2026:** a person with no wallet may also choose **"Create a wallet for me"** (or **"Import with recovery phrase"**): a wallet created IN THEIR OWN BROWSER (12 words, encrypted on the device with a passcode and Web Crypto, listed as "Tidewire Wallet"); the server only learns the public address (`apps/web/lib/wallet/local/`). The Business account also has a Swap page (`/app/swap`) and QIE/QUSDC swaps work in both directions through QIEDEX.
 - Embedded wallet, gas drip and the dev-only test wallet are deferred. `EMBEDDED_WALLET_RESEARCH.md` is **kept** for later. The boot guard that forbids `DEV_TEST_WALLET_ENABLED=true` in production stays as a safety net.
 - **Production domain undecided:** `APP_URL` is the only source of absolute URLs (email links, SIWE domain, problem+json `type`). Domains named in the docs (for example `tidewire.app`) are placeholders for `APP_URL`.
 

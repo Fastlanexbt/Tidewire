@@ -1,24 +1,14 @@
 'use client';
 
-import { Button } from '@/components/ui/primitives';
-import { ErrorState } from '@/components/ui/empty-state';
+import { RouteError } from '@/components/ui/route-error';
 
-/** A page threw: say so calmly, offer the retry, and show the digest (an opaque id) for support, never the error. */
-export default function PageError({
+/** A page in this group threw: a calm message, a short Ref that matches the server log, "Try again" and "Go to home". */
+export default function GroupError({
   error,
   reset,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  return (
-    <ErrorState
-      requestId={error.digest}
-      action={
-        <Button full={false} onClick={reset}>
-          Try again
-        </Button>
-      }
-    />
-  );
+  return <RouteError error={error} reset={reset} homeHref="/app" variant="inline" />;
 }

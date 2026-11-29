@@ -14,6 +14,7 @@ import { NetworkBanner } from './network-banner';
 import { OrgSwitcher } from './org-switcher';
 import type { OrgOption } from './org-switcher';
 import { UserMenu } from './user-menu';
+import type { AccountOption } from './user-menu';
 import { WalletChip } from './wallet-chip';
 
 /**
@@ -55,6 +56,7 @@ export function AppShell({
   user,
   orgs,
   activeOrgId,
+  accounts,
   children,
   interactive = true,
   pathnameOverride,
@@ -62,6 +64,8 @@ export function AppShell({
   user: { name: string; email: string };
   orgs: OrgOption[];
   activeOrgId: string | null;
+  /** All the person's accounts, for the account menu's switcher. */
+  accounts?: AccountOption[];
   children: ReactNode;
   /** False in the design showcase: nothing talks to the API. */
   interactive?: boolean;
@@ -123,7 +127,12 @@ export function AppShell({
             </span>
           )}
           {interactive ? <WalletChip /> : null}
-          <UserMenu name={user.name} email={user.email} interactive={interactive} />
+          <UserMenu
+            name={user.name}
+            email={user.email}
+            interactive={interactive}
+            accounts={accounts}
+          />
         </div>
       </header>
       {interactive ? <NetworkBanner /> : null}

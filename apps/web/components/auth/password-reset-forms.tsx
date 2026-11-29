@@ -94,7 +94,7 @@ export function ResetPasswordForm({ token, invalid }: { token: string | null; in
     });
     setBusy(false);
     if (!failure) {
-      router.push('/login/password?reset=1');
+      router.replace('/login/password?reset=1');
       return;
     }
     setError(

@@ -67,7 +67,7 @@ All four are the live site, captured at 1280 px.
 
 | Principle | What it means |
 |---|---|
-| Non-custodial | Money goes from the payer's wallet to the merchant's wallet through the router contract in one transaction. The router keeps no balance between transactions, and the app holds no private key. |
+| Non-custodial | Keys never leave the user's device. Money goes from the payer's wallet to the merchant's wallet through the router contract in one transaction; the router keeps no balance between transactions, and the app holds no private key. A person with no wallet can create one in their own browser (12 recovery words, encrypted on the device with a passcode); the server only ever learns the public address. |
 | Fees shown before you confirm | Every checkout shows the amount, the Tidewire fee and what the merchant receives before the wallet is asked to sign. Published fees: 0.50% on invoices and payment links (taken from what the merchant receives), 0% on payouts, and a hard cap of 1.00% written into the contract. |
 | Paid only on chain proof | Status comes from the indexer reading the router's event, never from a browser report. |
 | QUSDC settlement | Every invoice, link and payout settles in QUSDC on QIE Mainnet (chain 1990). Amounts are whole base units end to end, never floating point. |

@@ -34,6 +34,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'Payment links',
     icon: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
   },
+  { href: '/app/swap', label: 'Swap', icon: 'M7 7h13M16 3l4 4-4 4M17 17H4M8 13l-4 4 4 4' },
 ];
 
 /** The four destinations that get a slot in the phone's bottom tab bar; everything else is under "More". */

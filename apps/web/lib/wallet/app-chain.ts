@@ -15,6 +15,11 @@ export function appChainId(): 1990 | 31337 {
   return value;
 }
 
+/** The viem chain object of the app chain (QIE Mainnet in production, the local node in development). */
+export function appChain() {
+  return chains[appChainId()];
+}
+
 /** The wallet-facing description of the app chain, for `wallet_addEthereumChain`. */
 export function appChainParams(): ChainParams {
   const chain = chains[appChainId()];

@@ -1,14 +1,19 @@
 'use client';
 
 import { useState } from 'react';
-import { useConnect, useConnectors, useDisconnect } from 'wagmi';
+import { useAccount, useConnect, useDisconnect } from 'wagmi';
 import { CopyButton } from '@/components/ui/copy-button';
 import { Popover } from '@/components/ui/popover';
 import { Button } from '@/components/ui/primitives';
 import { shortAddress } from '@/lib/format';
 import { walletErrorMessage } from '@/lib/wallet/button-state';
 import { dedupeWallets, isQieWallet, QIE_WALLET_URL, rankWallets } from '@/lib/wallet/connectors';
+import { LOCAL_WALLET_RDNS } from '@/lib/wallet/local/announce';
+import { openWalletDialog } from '@/lib/wallet/local/dialogs';
+import { lockWallet } from '@/lib/wallet/local/session';
+import { useWalletConnectors } from '@/lib/wallet/use-wallet-connectors';
 import { useWalletNetwork } from '@/lib/wallet/use-wallet-network';
+import { useLocalWallet } from '@/components/wallet/local/local-wallet-host';
 
 const METAMASK_URL = 'https://metamask.io/download/';
 const isMetaMask = (wallet: { name: string }) => wallet.name.toLowerCase().includes('metamask');
@@ -25,9 +30,11 @@ const ROW =
  */
 export function WalletChip() {
   const net = useWalletNetwork();
-  const connectors = useConnectors();
+  const connectors = useWalletConnectors();
   const { connectAsync, isPending } = useConnect();
   const { disconnect } = useDisconnect();
+  const { connector: active } = useAccount();
+  const { stored } = useLocalWallet();
   const [error, setError] = useState<string | null>(null);
 
   // One entry per wallet: ranked (QIE Wallet, MetaMask, the rest), the generic entry dropped when a named wallet exists,
@@ -119,6 +126,32 @@ export function WalletChip() {
                   </button>
                 </li>
               ))}
+              {stored ? null : (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      close();
+                      openWalletDialog('create');
+                    }}
+                    className={ROW}
+                  >
+                    Create a wallet for me
+                  </button>
+                </li>
+              )}
+              <li>
+                <button
+                  type="button"
+                  onClick={() => {
+                    close();
+                    openWalletDialog('import');
+                  }}
+                  className={ROW}
+                >
+                  Import with recovery phrase
+                </button>
+              </li>{' '}
             </ul>
             {error ? (
               <p role="alert" className="px-3 py-1 text-caption text-danger-600">
@@ -180,6 +213,31 @@ export function WalletChip() {
               {net.error}
             </p>
           ) : null}
+          {active?.id === LOCAL_WALLET_RDNS ? (
+            <div className="border-t border-border pt-2">
+              <p className="t-caption px-3 py-1 text-text-muted">Tidewire Wallet</p>
+              <button
+                type="button"
+                onClick={() => {
+                  close();
+                  openWalletDialog('backup');
+                }}
+                className={ROW}
+              >
+                Back up recovery phrase
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  lockWallet();
+                  close();
+                }}
+                className={ROW}
+              >
+                Lock wallet
+              </button>
+            </div>
+          ) : null}{' '}
           <div className="border-t border-border pt-2">
             <Button
               variant="secondary"
