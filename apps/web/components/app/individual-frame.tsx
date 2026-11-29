@@ -15,7 +15,10 @@ export async function IndividualFrame({ children }: { children: ReactNode }) {
   syncInBackgroundIfStale();
   return (
     <Providers>
-      <IndividualShell user={{ name: me.user.name, email: me.user.email }}>
+      <IndividualShell
+        user={{ name: me.user.name, email: me.user.email }}
+        handle={me.user.handle ?? null}
+      >
         {children}
       </IndividualShell>
     </Providers>

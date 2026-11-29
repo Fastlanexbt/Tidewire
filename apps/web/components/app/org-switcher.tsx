@@ -71,7 +71,7 @@ export function OrgSwitcher({
                       type="button"
                       aria-current={current ? 'true' : undefined}
                       onClick={() => void switchTo(org.id, close)}
-                      className="flex w-full items-center justify-between gap-3 rounded-input px-2 py-2 text-left text-body hover:bg-surface-2"
+                      className="flex min-h-11 w-full items-center justify-between gap-3 rounded-input px-3 py-2 text-left text-body hover:bg-surface-2"
                     >
                       <span className="truncate font-medium">{org.name}</span>
                       <span className="shrink-0 text-caption text-text-muted">
@@ -94,7 +94,7 @@ export function OrgSwitcher({
                   close();
                   setCreating(true);
                 }}
-                className="w-full rounded-input px-2 py-2 text-left text-body font-medium text-brand-600 hover:bg-surface-2"
+                className="min-h-11 w-full rounded-input px-3 py-2 text-left text-body font-medium text-brand-600 hover:bg-surface-2"
               >
                 Create organization
               </button>

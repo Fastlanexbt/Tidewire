@@ -73,6 +73,7 @@ const PAGES = [
   ],
   ['receipt', completed ? `/r/${completed.id}` : null, false],
   ['login', '/login', false],
+  ['login-password', '/login/password', false],
   ['register', '/register', false],
   ['forgot-password', '/forgot-password', false],
   ['verify-email', '/verify-email?email=someone%40example.test', false],

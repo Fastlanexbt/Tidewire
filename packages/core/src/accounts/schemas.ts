@@ -26,15 +26,16 @@ export const handleSchema = z
     return check.ok ? check.handle : value;
   });
 
+// The country is optional here: the email-code signup does not ask for one. The password signup (below) still requires it.
 const individual = z.object({
   accountType: z.literal('INDIVIDUAL'),
-  country: countrySchema,
+  country: countrySchema.optional(),
   handle: handleSchema,
 });
 
 const business = z.object({
   accountType: z.literal('BUSINESS'),
-  country: countrySchema,
+  country: countrySchema.optional(),
   businessName: z.string().trim().min(2, 'Enter your business name').max(100),
 });
 
@@ -52,8 +53,8 @@ const credentials = { name: personNameSchema, email: emailSchema, password: pass
 
 /** Body of POST /api/v1/signup: who they are, how they sign in, and what kind of account they want. */
 export const signupBody = z.discriminatedUnion('accountType', [
-  individual.extend(credentials),
-  business.extend(credentials),
+  individual.extend({ ...credentials, country: countrySchema }),
+  business.extend({ ...credentials, country: countrySchema }),
 ]);
 export type SignupBody = z.output<typeof signupBody>;
 
@@ -61,7 +62,11 @@ export type SignupBody = z.output<typeof signupBody>;
 export const signupDetailsSchema = z.discriminatedUnion('accountType', [individual, business]);
 export type SignupDetails = z.output<typeof signupDetailsSchema>;
 
-/** Body of POST /api/v1/signup/complete (the recovery path: signup normally creates the org itself). */
+/**
+ * Body of POST /api/v1/signup/complete: the setup step after the first email code ("How will you use Tidewire?"): the account
+ * type, the person's name, the business name for a Business or the @handle for an Individual. (It is also the recovery path for
+ * a password signup that somehow has no organization.) The name is optional only because those older accounts already have one.
+ */
 export const signupCompleteBody = z.discriminatedUnion('accountType', [
   individual.extend({ name: personNameSchema.optional() }),
   business.extend({ name: personNameSchema.optional() }),

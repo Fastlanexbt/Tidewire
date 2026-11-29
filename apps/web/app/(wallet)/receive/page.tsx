@@ -1,43 +1,28 @@
 import type { Metadata } from 'next';
-import { PageHeader } from '@/components/app/page-header';
-import { ReceiveCard } from '@/components/receive/receive-card';
-import { ButtonLink } from '@/components/ui/button-link';
-import { EmptyState, ErrorState } from '@/components/ui/empty-state';
-import { loadWalletHome } from '@/lib/api';
-import { requireUser } from '@/lib/server/require-session';
+import { LinkRow, RowList } from '@/components/app/list-rows';
+import { SubPageHeader } from '@/components/app/sub-page-header';
 
 export const metadata: Metadata = { title: 'Receive' };
-export const dynamic = 'force-dynamic';
 
-/** /receive (Individual): the @handle, the primary wallet address and a QR code of it, and a way to request an amount. */
-export default async function ReceivePage() {
-  const { ctx, me } = await requireUser();
-  if (!ctx) return <ErrorState title="No account" description="Sign out and register again." />;
-  const wallet = await loadWalletHome(ctx);
+/** /receive (Individual): the hub. Deposit (your address and QR) or request an amount (a payment link). */
+export default function ReceiveHubPage() {
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow="Receive"
-        title="Receive money"
-        description="Share your @handle or wallet address. Anyone can send to it."
-      />
-      {wallet.primary ? (
-        <ReceiveCard
-          handle={me.user.handle ?? null}
-          address={wallet.primary.address}
-          tokenSymbol={wallet.tokenSymbol}
+    <div className="mx-auto max-w-2xl">
+      <SubPageHeader title="Receive" />
+      <RowList label="Receive">
+        <LinkRow
+          href="/receive/deposit"
+          icon="M12 4v11M7 11l5 5 5-5M5 20h14"
+          title="Deposit"
+          subtitle="Receive QUSDC or QIE"
         />
-      ) : (
-        <EmptyState
-          title="Connect a wallet first"
-          description="Your wallet address is where money arrives. Connect QIE Wallet or MetaMask to get yours."
-          action={
-            <ButtonLink href="/onboarding" size="lg">
-              Connect a wallet
-            </ButtonLink>
-          }
+        <LinkRow
+          href="/receive/request"
+          icon="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"
+          title="Request QUSDC"
+          subtitle="Share a payment link"
         />
-      )}
+      </RowList>
     </div>
   );
 }

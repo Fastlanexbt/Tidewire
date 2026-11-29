@@ -1,14 +1,19 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { LinkRow, RowList } from '@/components/app/list-rows';
+import { SubPageHeader } from '@/components/app/sub-page-header';
+import { ActionTiles } from '@/components/home/action-tiles';
 import { AddCash } from '@/components/home/add-cash';
-import { BalanceCard } from '@/components/home/balance-card';
+import { HeroBalance } from '@/components/home/hero-balance';
 import { RecentActivity } from '@/components/home/recent-activity';
 import { shareText } from '@/components/receive/share-text';
-import { RecipientStep } from '@/components/send/recipient-step';
+import { isSendMode, MODE_TEXT } from '@/components/send/send-modes';
 import { ToastProvider } from '@/components/ui/toast';
+import SendHubPage from '@/app/(wallet)/send/page';
+import ReceiveHubPage from '@/app/(wallet)/receive/page';
 import type { HistoryEntryView, WalletHomeView } from '@/lib/api';
 
-/** The Individual home, Add cash and the Send/Receive text, rendered as the person sees them. */
+/** The Individual home, its sub-page pattern, Add cash and the Send/Receive text, rendered as the person sees them. */
 
 const ADDRESS = '0x1234567890abcdef1234567890abcdef12345678';
 const wallet = (over: Partial<WalletHomeView> = {}): WalletHomeView => ({
@@ -21,36 +26,64 @@ const wallet = (over: Partial<WalletHomeView> = {}): WalletHomeView => ({
 });
 const html = (node: React.ReactNode) => renderToStaticMarkup(<ToastProvider>{node}</ToastProvider>);
 
-describe('the balance card', () => {
-  it('shows QUSDC and QIE and the primary wallet address, shortened, with a copy button', () => {
-    const out = html(<BalanceCard view={wallet()} />);
+describe('the hero balance card', () => {
+  it('shows "Total balance", a "USD" figure, an eye button and the Assets pill', () => {
+    const out = html(<HeroBalance view={wallet()} />);
+    expect(out).toContain('Total balance');
+    expect(out).toMatch(/USD<\/span><span[^>]*>12\.50</);
+    expect(out).toContain('aria-label="Hide balance"');
+    expect(out).toMatch(/aria-haspopup="dialog"[^>]*>Assets/);
+  });
+
+  it('the Assets sheet lists QUSDC and QIE with their balances', () => {
+    const out = html(<HeroBalance view={wallet()} />);
+    expect(out).toContain('Assets');
+    expect(out).toContain('What your wallets hold on QIE Mainnet.');
+    expect(out).toContain('>QUSDC<');
     expect(out).toContain('12.50');
+    expect(out).toContain('>QIE<');
     expect(out).toContain('3.2100');
-    expect(out).toContain('QUSDC');
-    expect(out).toContain('0x1234…5678');
-    expect(out).not.toContain(`>${ADDRESS}<`); // only the shortened form is drawn
-    expect(out).toContain('Copy wallet address');
-    expect(out).toContain('size-11'); // a 44px copy target
+    expect(out).toContain('QIE pays the network fee of each transaction.');
   });
 
   it('a balance that could not be read is "Unavailable", never zero', () => {
-    const out = html(<BalanceCard view={wallet({ qusdc: null, qie: null })} />);
-    expect(out.match(/Unavailable/g)).toHaveLength(2);
+    const out = html(<HeroBalance view={wallet({ qusdc: null, qie: null })} />);
+    expect(out.match(/Unavailable/g)?.length).toBeGreaterThanOrEqual(3); // the figure and both sheet rows
     expect(out).not.toContain('0.00');
   });
 
   it('says how many wallets the balances add up across', () => {
-    expect(html(<BalanceCard view={wallet({ walletCount: 2 })} />)).toContain('across 2 wallets');
-    expect(html(<BalanceCard view={wallet()} />)).not.toContain('across 1');
+    expect(html(<HeroBalance view={wallet({ walletCount: 2 })} />)).toContain(
+      'across your 2 wallets',
+    );
+    expect(html(<HeroBalance view={wallet()} />)).not.toContain('across your');
   });
 
-  it('with no wallet it says so and offers to connect one (no balance is invented)', () => {
+  it('with no wallet it shows USD 0.00, says why and offers a clear "Connect a wallet" button (and no Assets pill)', () => {
     const out = html(
-      <BalanceCard view={wallet({ primary: null, walletCount: 0, qusdc: null, qie: null })} />,
+      <HeroBalance view={wallet({ primary: null, walletCount: 0, qusdc: null, qie: null })} />,
     );
-    expect(out).toContain('No wallet connected yet');
-    expect(out).toContain('href="/onboarding"');
+    expect(out).toMatch(/USD<\/span><span[^>]*>0\.00</);
+    expect(out).toContain('Connect QIE Wallet or MetaMask to see your balance');
+    expect(out).toMatch(/href="\/onboarding"[^>]*>Connect a wallet</);
+    expect(out).not.toMatch(/aria-haspopup="dialog"[^>]*>Assets/);
     expect(out).not.toContain('Unavailable');
+  });
+});
+
+describe('the action tiles', () => {
+  it('are Send, Receive, Swap and Add cash, each with its label under a rounded square', () => {
+    const out = html(<ActionTiles address={ADDRESS} tokenSymbol="QUSDC" />);
+    for (const [label, href] of [
+      ['Send', '/send'],
+      ['Receive', '/receive'],
+      ['Swap', '/swap'],
+    ] as const) {
+      expect(out, label).toMatch(new RegExp(`href="${href}"[^>]*>.*?<span[^>]*>${label}</span>`));
+    }
+    expect(out).toContain('>Add cash<');
+    expect(out).toContain('rounded-[22px]');
+    expect(out).toContain('grid-cols-4');
   });
 });
 
@@ -110,7 +143,7 @@ const entry = (over: Partial<HistoryEntryView> = {}): HistoryEntryView => ({
 });
 
 describe('recent activity', () => {
-  it('lists the items it is given and links to all of History', () => {
+  it('lists the items it is given as plain rows and links to all of History', () => {
     const out = html(
       <RecentActivity
         entries={[
@@ -123,6 +156,7 @@ describe('recent activity', () => {
     expect(out).toContain('Chidi');
     expect(out).toContain('Ada');
     expect(out).toMatch(/href="\/app\/history"[^>]*>View all</);
+    expect(out).not.toContain('rounded-card'); // no box around the list
   });
 
   it('has an empty state with the two next steps', () => {
@@ -134,14 +168,71 @@ describe('recent activity', () => {
   });
 });
 
-describe('the Send first step', () => {
-  it('asks for a @handle or a wallet address, with a labelled field', () => {
-    const out = html(<RecipientStep onResolved={() => undefined} />);
-    expect(out).toContain('Who are you sending to?');
-    expect(out).toContain('@handle or wallet address');
-    expect(out).toContain('placeholder="@name or 0x…"');
-    expect(out).toContain('autoCapitalize="none"');
-    expect(out).toContain('disabled'); // Continue stays off until something is typed
+describe('the sub-page pattern', () => {
+  it('has a round back button on the left and a centered title', () => {
+    const out = html(<SubPageHeader title="Receive" />);
+    expect(out).toContain('aria-label="Back"');
+    expect(out).toContain('href="/home"');
+    expect(out).toContain('rounded-full');
+    expect(out).toContain('size-11'); // a 44px target
+    expect(out).toMatch(/<h1[^>]*text-center[^>]*>Receive</);
+    expect(html(<SubPageHeader title="Deposit" backHref="/receive" />)).toContain(
+      'href="/receive"',
+    );
+  });
+
+  it('a list row is an icon circle, a title, a subtitle and a chevron, at least 44px tall', () => {
+    const out = html(
+      <RowList>
+        <LinkRow
+          href="/x"
+          icon="M0 0"
+          title="Wallet address"
+          subtitle="Send QUSDC to any QIE address"
+        />
+      </RowList>,
+    );
+    expect(out).toContain('rounded-full'); // the icon circle
+    expect(out).toContain('Wallet address');
+    expect(out).toContain('Send QUSDC to any QIE address');
+    expect(out).toContain('M9 5l7 7-7 7'); // the chevron
+    expect(out).toContain('min-h-16');
+    expect(out).not.toContain('rounded-card'); // no card box
+  });
+});
+
+describe('the Send hub', () => {
+  it('has two rows, each opening the existing send flow', () => {
+    const out = html(<SendHubPage />);
+    expect(out).toMatch(/<h1[^>]*>Send</);
+    expect(out).toContain('Tidewire handle');
+    expect(out).toContain('Send to a Tidewire user');
+    expect(out).toContain('href="/send/handle"');
+    expect(out).toContain('Wallet address');
+    expect(out).toContain('Send QUSDC to any QIE address');
+    expect(out).toContain('href="/send/address"');
+  });
+
+  it('knows only the two send modes', () => {
+    expect(isSendMode('handle')).toBe(true);
+    expect(isSendMode('address')).toBe(true);
+    for (const bad of ['', 'Handle', 'qr', '../x', 'handle/'])
+      expect(isSendMode(bad), bad).toBe(false);
+    expect(MODE_TEXT.handle.placeholder).toBe('@name');
+    expect(MODE_TEXT.address.placeholder).toBe('0x…');
+  });
+});
+
+describe('the Receive hub', () => {
+  it('has Deposit and Request QUSDC', () => {
+    const out = html(<ReceiveHubPage />);
+    expect(out).toMatch(/<h1[^>]*>Receive</);
+    expect(out).toContain('Deposit');
+    expect(out).toContain('Receive QUSDC or QIE');
+    expect(out).toContain('href="/receive/deposit"');
+    expect(out).toContain('Request QUSDC');
+    expect(out).toContain('Share a payment link');
+    expect(out).toContain('href="/receive/request"');
   });
 });
 

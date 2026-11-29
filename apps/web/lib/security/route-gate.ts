@@ -12,6 +12,7 @@ const PROTECTED = [
   /^\/receive(\/|$)/,
   /^\/swap(\/|$)/,
   /^\/onboarding(\/|$)/,
+  /^\/start(\/|$)/,
   /^\/continue(\/|$)/,
 ];
 

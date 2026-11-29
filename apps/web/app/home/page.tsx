@@ -1,10 +1,8 @@
 import { listHistory } from '@tidewire/core';
 import type { Metadata } from 'next';
-import { PageHeader } from '@/components/app/page-header';
-import { AddCash } from '@/components/home/add-cash';
-import { BalanceCard } from '@/components/home/balance-card';
+import { ActionTiles } from '@/components/home/action-tiles';
+import { HeroBalance } from '@/components/home/hero-balance';
 import { RecentActivity } from '@/components/home/recent-activity';
-import { ButtonLink } from '@/components/ui/button-link';
 import { ErrorState } from '@/components/ui/empty-state';
 import { loadWalletHome, toHistoryPageView } from '@/lib/api';
 import { requireUser } from '@/lib/server/require-session';
@@ -17,8 +15,9 @@ export const metadata: Metadata = { title: 'Home' };
 const RECENT = 5;
 
 /**
- * The Individual home (docs/HACKATHON_SCOPE.md §3): the balance and primary wallet, the four things a wallet does (Send,
- * Receive, Swap, Add cash) and the last five items of the person's history. The frame around it is in layout.tsx.
+ * The Individual home (docs/HACKATHON_SCOPE.md §3): the @handle, the wallet chip and the account menu in the top row (the
+ * shell draws it), one hero balance card, the four action tiles, and the last five items of the person's history. The frame
+ * around it is in layout.tsx.
  */
 export default async function IndividualHome() {
   const { ctx, me } = await requireUser();
@@ -28,23 +27,12 @@ export default async function IndividualHome() {
     listHistory(ctx, { filter: 'all', limit: RECENT }),
   ]);
   const entries = toHistoryPageView(recent).data;
-  const title = me.user.handle ? `@${me.user.handle}` : me.user.name;
   return (
-    <div className="space-y-8">
-      <PageHeader eyebrow="Home" title={title} description={me.user.email} />
-      <BalanceCard view={wallet} />
-      <section aria-label="Actions" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <ButtonLink href="/send" size="lg" full>
-          Send
-        </ButtonLink>
-        <ButtonLink href="/receive" variant="secondary" size="lg" full>
-          Receive
-        </ButtonLink>
-        <ButtonLink href="/swap" variant="secondary" size="lg" full>
-          Swap
-        </ButtonLink>
-        <AddCash address={wallet.primary?.address ?? null} tokenSymbol={wallet.tokenSymbol} />
-      </section>
+    <div className="mx-auto max-w-2xl space-y-8">
+      {/* The shell shows the @handle as the page heading; a person without one still gets a heading. */}
+      {me.user.handle ? null : <h1 className="sr-only">Home</h1>}
+      <HeroBalance view={wallet} />
+      <ActionTiles address={wallet.primary?.address ?? null} tokenSymbol={wallet.tokenSymbol} />
       <RecentActivity entries={entries} />
     </div>
   );

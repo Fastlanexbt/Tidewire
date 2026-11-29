@@ -1,16 +1,17 @@
 'use client';
 
 import { useState } from 'react';
+import { NavIcon } from '@/components/app/nav-icon';
 import { QrCode } from '@/components/commerce/qr-code';
 import { ButtonLink } from '@/components/ui/button-link';
-import { buttonClass } from '@/components/ui/button-styles';
 import { CopyButton } from '@/components/ui/copy-button';
 import { Dialog } from '@/components/ui/modal';
+import { TILE_BOX, TILE_LABEL } from './tile-styles';
 
 /**
  * "Add cash": a GUIDE to getting money into your own wallet, not an on-ramp. Tidewire does not sell crypto, take cards or
- * move bank money; the dialog says how to send QUSDC to the wallet from somewhere else and links to the QIE swap. A
- * full-screen sheet on a phone, a dialog from md up.
+ * move bank money; the sheet says how to send QUSDC to the wallet from somewhere else and links to the QIE swap. A
+ * full-screen sheet on a phone, a dialog from md up. Steps are plain rows, not cards.
  */
 export function AddCash({
   address,
@@ -27,9 +28,12 @@ export function AddCash({
         type="button"
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
-        className={buttonClass({ variant: 'secondary', size: 'lg', full: true })}
+        className="group flex min-h-11 min-w-16 flex-col items-center gap-2"
       >
-        Add cash
+        <span className={TILE_BOX}>
+          <NavIcon path="M12 5v14M5 12h14" />
+        </span>
+        <span className={TILE_LABEL}>Add cash</span>
       </button>
       <Dialog
         open={open}
@@ -50,16 +54,25 @@ export function AddCash({
               </div>
             </div>
 
-            <ol className="list-decimal space-y-2 pl-5 text-body text-text">
-              <li>Open the other wallet or the exchange you are sending from.</li>
-              <li>
-                Choose {tokenSymbol} and the <strong>QIE Mainnet</strong> network, then paste this
-                address or scan the code.
-              </li>
-              <li>Send it. The money shows here after a few confirmations on QIE.</li>
+            <ol className="divide-y divide-border border-y border-border">
+              {[
+                'Open the other wallet or the exchange you are sending from.',
+                <>
+                  Choose {tokenSymbol} and the <strong>QIE Mainnet</strong> network, then paste this
+                  address or scan the code.
+                </>,
+                'Send it. The money shows here after a few confirmations on QIE.',
+              ].map((step, i) => (
+                <li key={i} className="flex min-h-14 items-start gap-4 py-3 text-body text-text">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-caption font-semibold text-brand-700">
+                    {i + 1}
+                  </span>
+                  <span className="pt-1">{step}</span>
+                </li>
+              ))}
             </ol>
 
-            <p className="rounded-card border border-border bg-surface-2 px-4 py-3 text-body text-text-muted">
+            <p className="text-body text-text-muted">
               Only send {tokenSymbol} and QIE on QIE Mainnet to this address. Anything else, or
               another network, can be lost. Tidewire does not sell crypto or take card or bank
               payments.

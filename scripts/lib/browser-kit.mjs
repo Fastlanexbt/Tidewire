@@ -116,8 +116,9 @@ export const hasHorizontalOverflow = (page) => {
   );
 };
 
+// The seeded users have passwords, so the scripts sign in on the password page (/login is the email-code screen).
 export async function signIn(page, email = 'owner@tidewire.test', password = 'Password123!') {
-  await page.goto(`${BASE}/login`, { waitUntil: 'networkidle' });
+  await page.goto(`${BASE}/login/password`, { waitUntil: 'networkidle' });
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();

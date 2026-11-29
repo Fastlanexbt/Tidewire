@@ -42,8 +42,11 @@ export class ConflictError extends DomainError {
 
 /** 429: too many requests; `retryAfterSeconds` becomes the Retry-After header. */
 export class RateLimitedError extends DomainError {
-  constructor(readonly retryAfterSeconds: number) {
-    super('rate_limited', 'Too many requests. Try again shortly.', 429);
+  constructor(
+    readonly retryAfterSeconds: number,
+    message = 'Too many requests. Try again shortly.',
+  ) {
+    super('rate_limited', message, 429);
   }
 }
 

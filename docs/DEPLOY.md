@@ -77,7 +77,7 @@ Set in the Vercel dashboard (Project > Settings > Environment Variables) or with
 | `SMTP_USER` | if `smtp` | `you@gmail.com` | The login. Set it as **Sensitive** |
 | `SMTP_PASSWORD` | if `smtp` | 16 letters, for example `abcd efgh ijkl mnop` | For Gmail an **App Password** (not the account password). Set it as **Sensitive** |
 | `RESEND_API_KEY` | if `resend` | `re_...` | Resend API key (section 8); not needed, and best removed, when the transport is `smtp` |
-| `EMAIL_FROM` | **yes** | `Tidewire <you@gmail.com>` | Sender shown on emails. With Gmail it must be the same address as `SMTP_USER` (the app refuses to start otherwise) |
+| `EMAIL_FROM` | **yes** | `Tidewire <you@gmail.com>` | Sender shown on emails (sign-in codes included; the display name should be `Tidewire`). To move to a verified domain on Resend or Brevo, change only `EMAIL_TRANSPORT`, the matching credentials and this value; no code changes. With Gmail it must be the same address as `SMTP_USER` (the app refuses to start otherwise) |
 | `CRON_SECRET` | **yes** | 48+ random characters | Protects `/api/internal/sync`. Vercel's cron sends it automatically as `Authorization: Bearer ...`. Use the **same value** as the GitHub secret (section 7) |
 | `QIE_RPC_URLS` | optional | `https://rpc5mainnet.qie.digital/,https://rpc1mainnet.qie.digital/` | Comma-separated RPCs; default is QIE's list in the measured order (rpc5, rpc1, rpc2, rpc3, rpc4). Production refuses a local node |
 | `CONFIRMATIONS` | optional | `3` | Blocks to wait before a payment is final. Keep 3 |

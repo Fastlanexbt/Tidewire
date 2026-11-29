@@ -63,6 +63,7 @@ const pages = [
   ['/privacy', 'Privacy policy'],
   ['/terms', 'Terms'],
   ['/login', 'Sign in'],
+  ['/login/password', 'Sign in with a password'],
   ['/register', 'Tidewire'],
 ];
 let home = null;
@@ -176,8 +177,41 @@ if (home) {
   check('security headers (the landing page did not load)', false);
 }
 
+// ── the sign-in screens: one email field and no password (the email-code flow) ────────────────────────────
+for (const path of ['/login', '/register']) {
+  try {
+    const { res } = await get(path);
+    const html = await res.text();
+    check(
+      `${path} is the email-code screen: an email field, "Continue", no password field`,
+      res.status === 200 &&
+        /type="email"/.test(html) &&
+        />Continue</.test(html) &&
+        !/type="password"/.test(html),
+    );
+  } catch (error) {
+    check(`${path} is the email-code screen`, false, String(error?.message ?? error).slice(0, 80));
+  }
+}
+{
+  // GET only, like everything here: the code endpoint takes POST, so a GET must be refused (and nothing is sent).
+  const probe = await get('/api/v1/auth/code');
+  check(
+    '/api/v1/auth/code is POST-only (a GET is refused, nothing is sent)',
+    probe.res.status === 405,
+    `${probe.res.status}`,
+  );
+}
+
 // ── protected routes refuse anonymous callers ─────────────────────────────────────────────────────────────
 {
+  const start = await get('/start');
+  check(
+    '/start sends an anonymous visitor to /login',
+    [301, 302, 303, 307, 308].includes(start.res.status) &&
+      /\/login/.test(start.res.headers.get('location') ?? ''),
+    `${start.res.status}`,
+  );
   const app = await get('/app');
   check(
     '/app sends an anonymous visitor to /login',

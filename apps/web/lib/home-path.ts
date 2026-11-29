@@ -12,8 +12,10 @@ export type AccountTypeName = 'INDIVIDUAL' | 'BUSINESS' | 'GLOBAL';
 
 export const INDIVIDUAL_HOME = '/home';
 export const BUSINESS_HOME = '/app';
-/** The wallet step of sign-up. A person who has not finished it is sent here instead of home. */
+/** The optional checklist (connect a wallet). It never blocks the home page. */
 export const ONBOARDING_PATH = '/onboarding';
+/** The one short setup step of a new account ("How will you use Tidewire?"); a signed-in person with no account yet lands here. */
+export const START_PATH = '/start';
 /** The page that decides where a signed-in person goes next (see app/continue/page.tsx). */
 export const CONTINUE_PATH = '/continue';
 
@@ -24,7 +26,14 @@ export function getHomePath(user: { accountType: AccountTypeName }): string {
 const under = (path: string, base: string) => new RegExp(`^${base}(?:[/?#]|$)`).test(path);
 
 /** Pages that must never be a sign-in destination (it would bounce straight back). */
-const AUTH_PAGES = ['/login', '/register', '/forgot-password', '/reset-password', '/verify-email'];
+const AUTH_PAGES = [
+  '/login',
+  '/register',
+  '/forgot-password',
+  '/reset-password',
+  '/verify-email',
+  '/start',
+];
 
 /** The pages that belong to an Individual account only (/app/history is theirs too, but lives under /app). */
 export const INDIVIDUAL_PAGES = [INDIVIDUAL_HOME, '/send', '/receive', '/swap'] as const;
@@ -40,18 +49,15 @@ export function canLandOn(accountType: AccountTypeName, path: string): boolean {
 }
 
 /**
- * The destination right after any sign-in path (email + password, wallet, the verification link, the end of the
- * wallet step):
- * 1. A person who has not finished the wallet step goes to it, not home.
- * 2. A `?next=` / callback path is honoured only when it is a safe internal path this account type may see.
- * 3. Otherwise: their home.
+ * The destination right after any sign-in path (email code, password, wallet, a verification link, the end of setup):
+ * 1. A `?next=` / callback path is honoured only when it is a safe internal path this account type may see.
+ * 2. Otherwise: their home.
+ * The wallet step is optional and never in the way: Home itself offers "Connect a wallet".
  */
 export function postAuthPath(input: {
   accountType: AccountTypeName;
-  onboarded: boolean;
   next?: string | null;
 }): string {
-  if (!input.onboarded) return ONBOARDING_PATH;
   const next = safeNext(input.next);
   if (next && canLandOn(input.accountType, next)) return next;
   return getHomePath(input);

@@ -1,11 +1,11 @@
-import { getMe, isOnboarded, listWallets } from '@tidewire/core';
+import { getMe, listWallets } from '@tidewire/core';
 import type { Ctx, MeView } from '@tidewire/core';
 import { serviceCtx } from '@tidewire/core/system';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getApiDeps, readSession } from '@/lib/api';
 import type { ApiDeps, SessionInfo } from '@/lib/api';
-import { CONTINUE_PATH, getHomePath, ONBOARDING_PATH, postAuthPath } from '@/lib/home-path';
+import { getHomePath, postAuthPath, START_PATH } from '@/lib/home-path';
 
 /**
  * Server components: the AUTHORITATIVE session check (the middleware only gates optimistically from the cookie).
@@ -45,24 +45,23 @@ export async function requireUser(): Promise<SignedIn> {
 
 /**
  * A page that belongs to one kind of account. Checked on the server before anything renders, so there is no flash of the
- * wrong page: a person who has not finished the wallet step goes to it; an Individual on a Business page (or a Business on
- * the Individual home) is sent to their own home.
+ * wrong page: a signed-in person who has not set their account up yet goes to the one short setup step (/start); an Individual
+ * on a Business page (or a Business on the Individual home) is sent to their own home. The wallet step is optional and never
+ * stands in the way.
  */
 export async function requireAccount(kind: 'INDIVIDUAL' | 'BUSINESS'): Promise<SignedIn> {
   const signedIn = await requireUser();
-  const { active, deps, me } = signedIn;
-  // No organization: /continue explains it (and does not redirect again).
-  if (!active) redirect(CONTINUE_PATH);
-  if (!(await isOnboarded(deps.db, me.user.id))) redirect(ONBOARDING_PATH);
+  const { active } = signedIn;
+  if (!active) redirect(START_PATH);
   const individual = active.org.accountType === 'INDIVIDUAL';
   if (individual !== (kind === 'INDIVIDUAL')) redirect(getHomePath(active.org));
   return signedIn;
 }
 
 /**
- * /login and /register for someone who is already signed in with a verified email: straight to their home (or the wallet
- * step, or a safe ?next=). A signed-in person whose email is NOT verified stays on the page, so they can sign in as someone
- * else; the verify-email page already explains what to do.
+ * /login and /register for someone who is already signed in with a verified email: straight to their home (or a safe ?next=),
+ * or to the setup step when their account is not set up yet. A signed-in person whose email is NOT verified stays on the page,
+ * so they can sign in as someone else; the verify-email page already explains what to do.
  */
 export async function redirectIfSignedIn(next?: string | null): Promise<void> {
   const requestHeaders = await headers();
@@ -71,14 +70,8 @@ export async function redirectIfSignedIn(next?: string | null): Promise<void> {
   if (!session?.user.emailVerified) return;
   const me = await getMe(deps.db, session.user.id, session.session.activeOrganizationId);
   const active = me.memberships.find((m) => m.org.id === me.activeOrgId) ?? null;
-  if (!active) return;
-  redirect(
-    postAuthPath({
-      accountType: active.org.accountType,
-      onboarded: await isOnboarded(deps.db, session.user.id),
-      next,
-    }),
-  );
+  if (!active) redirect(START_PATH);
+  redirect(postAuthPath({ accountType: active.org.accountType, next }));
 }
 
 /** The active organization's wallets, as plain data for a component (no signatures, no internal fields). */

@@ -123,12 +123,7 @@ export function AppShell({
             </span>
           )}
           {interactive ? <WalletChip /> : null}
-          <UserMenu
-            name={user.name}
-            email={user.email}
-            role={active?.role ?? null}
-            interactive={interactive}
-          />
+          <UserMenu name={user.name} email={user.email} interactive={interactive} />
         </div>
       </header>
       {interactive ? <NetworkBanner /> : null}

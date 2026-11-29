@@ -1,5 +1,6 @@
 import { render } from '@react-email/render';
 import type { ReactElement } from 'react';
+import { loginCodeMessage } from './templates/login-code';
 import { InvoiceEmail, invoiceSubject } from './templates/invoice';
 import type { InvoiceEmailProps } from './templates/invoice';
 import { Invitation, invitationSubject } from './templates/invitation';
@@ -25,6 +26,17 @@ async function deliver(
   element: ReactElement,
 ): Promise<EmailMessage> {
   const message: EmailMessage = { to, subject, ...(await renderEmail(element)) };
+  await transport.send(message);
+  return message;
+}
+
+/** The six-digit sign-in code (see templates/login-code.ts): subject "Your Tidewire code: 482913", no link, no image. */
+export async function sendLoginCodeEmail(
+  transport: EmailTransport,
+  to: string,
+  props: { code: string },
+): Promise<EmailMessage> {
+  const message = loginCodeMessage(to, props.code);
   await transport.send(message);
   return message;
 }

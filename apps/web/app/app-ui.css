@@ -106,8 +106,32 @@
   }
 }
 
+/* ── The header menus (account, wallet, organization): a sheet that drops from under the header on phones ───────── */
+@keyframes tw-menu-drop {
+  from {
+    transform: translateY(-12px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes tw-menu-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   dialog[open] {
+    animation: none !important;
+  }
+  .tw-menu,
+  .tw-menu-backdrop {
     animation: none !important;
   }
 }

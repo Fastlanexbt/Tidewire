@@ -10,10 +10,18 @@ import { walletErrorMessage } from '@/lib/wallet/button-state';
 import { dedupeWallets, isQieWallet, QIE_WALLET_URL, rankWallets } from '@/lib/wallet/connectors';
 import { useWalletNetwork } from '@/lib/wallet/use-wallet-network';
 
+const METAMASK_URL = 'https://metamask.io/download/';
+const isMetaMask = (wallet: { name: string }) => wallet.name.toLowerCase().includes('metamask');
+
+/** One tappable row of a menu: 44px or taller, never a card inside the card. */
+const ROW =
+  'flex min-h-11 w-full items-center justify-between gap-3 rounded-input px-3 py-2 text-left text-body font-medium text-text hover:bg-surface-2 focus-visible:bg-surface-2 disabled:opacity-60';
+
 /**
- * The wallet chip in the top bar: "Connect wallet" with ONE merged list (QIE Wallet first, then the other wallets the
- * browser announced, the generic "injected" entry only when nothing else is there), and once connected the shortened
- * address with a network badge ("QIE Mainnet", or "Wrong network"), copy, switch network and disconnect.
+ * The wallet chip in the top bar. Not connected: "Connect", and a menu with QIE Wallet first, then MetaMask, then any other
+ * wallet the browser announced; one that is not installed is a "Get …" link instead of a button that cannot work. Connected: the
+ * shortened address with a network dot, and a menu with the full address and a copy button, the network, and Disconnect (or
+ * Switch network). The menu itself is the shared overlay (components/ui/popover.tsx).
  */
 export function WalletChip() {
   const net = useWalletNetwork();
@@ -33,6 +41,9 @@ export function WalletChip() {
     seen.add(key);
     return true;
   });
+  const qieWallet = wallets.find(isQieWallet);
+  const metaMask = wallets.find(isMetaMask);
+  const others = wallets.filter((w) => w !== qieWallet && w !== metaMask);
 
   async function connect(id: string, close: () => void) {
     const connector = connectors.find((c) => c.id === id);
@@ -51,7 +62,6 @@ export function WalletChip() {
       <Popover
         label="connect a wallet"
         align="right"
-        sheetOnPhone
         triggerClassName="!border !border-border-strong !bg-surface whitespace-nowrap"
         trigger={
           <span className="flex items-center gap-2">
@@ -64,47 +74,57 @@ export function WalletChip() {
         }
       >
         {(close) => (
-          <div className="w-full space-y-1 sm:w-72">
-            <p className="t-eyebrow px-2 py-1 text-text-muted">Connect a wallet</p>
-            {wallets.length === 0 ? (
-              <p className="px-2 py-2 text-body text-text-muted">
-                No wallet found in this browser. Install QIE Wallet, then reload.
-              </p>
-            ) : (
-              <ul className="space-y-0.5">
-                {wallets.map((wallet) => (
-                  <li key={wallet.id}>
+          <div className="space-y-1">
+            <p className="t-eyebrow px-3 py-1 text-text-muted">Connect a wallet</p>
+            <ul className="space-y-0.5">
+              {[
+                { name: 'QIE Wallet', wallet: qieWallet, url: QIE_WALLET_URL, first: true },
+                { name: 'MetaMask', wallet: metaMask, url: METAMASK_URL, first: false },
+              ].map((row) => (
+                <li key={row.name}>
+                  {row.wallet ? (
                     <button
                       type="button"
                       disabled={isPending}
-                      onClick={() => void connect(wallet.id, close)}
-                      className="flex w-full items-center justify-between gap-3 rounded-input px-3 py-2.5 text-left text-body font-medium text-text hover:bg-surface-2 disabled:opacity-60"
+                      onClick={() => void connect((row.wallet as { id: string }).id, close)}
+                      className={ROW}
                     >
-                      {wallet.id === 'injected' ? 'Browser wallet' : wallet.name}
-                      {isQieWallet(wallet) ? (
+                      {row.name}
+                      {row.first ? (
                         <span className="tw-chip bg-brand-50 text-brand-700">First choice</span>
                       ) : null}
                     </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+                  ) : (
+                    <a
+                      href={row.url}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      className={`${ROW} text-text-muted`}
+                    >
+                      Get {row.name}
+                      <span className="text-caption">Not installed</span>
+                    </a>
+                  )}
+                </li>
+              ))}
+              {others.map((wallet) => (
+                <li key={wallet.id}>
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => void connect(wallet.id, close)}
+                    className={ROW}
+                  >
+                    {wallet.id === 'injected' ? 'Browser wallet' : wallet.name}
+                  </button>
+                </li>
+              ))}
+            </ul>
             {error ? (
-              <p role="alert" className="px-2 py-1 text-caption text-danger-600">
+              <p role="alert" className="px-3 py-1 text-caption text-danger-600">
                 {error}
               </p>
             ) : null}
-            <p className="border-t border-border px-2 pt-2 text-caption text-text-muted">
-              {wallets.some(isQieWallet) ? 'Need another wallet? ' : 'No QIE Wallet yet? '}
-              <a
-                href={QIE_WALLET_URL}
-                target="_blank"
-                rel="noreferrer noopener"
-                className="font-medium text-brand-600 underline underline-offset-4"
-              >
-                Get QIE Wallet
-              </a>
-            </p>
           </div>
         )}
       </Popover>
@@ -115,7 +135,6 @@ export function WalletChip() {
     <Popover
       label="wallet"
       align="right"
-      sheetOnPhone
       triggerClassName="!border !border-border-strong !bg-surface whitespace-nowrap"
       trigger={
         <span className="flex items-center gap-2">
@@ -131,41 +150,48 @@ export function WalletChip() {
       }
     >
       {(close) => (
-        <div className="w-full space-y-3 p-1 sm:w-72">
-          <div>
+        <div className="space-y-1">
+          <div className="px-3 py-2">
             <p className="t-eyebrow text-text-muted">Connected wallet</p>
-            <p className="mt-1 flex items-center gap-1 font-mono text-caption text-text">
-              <span className="break-all">{net.address}</span>
-              <CopyButton value={net.address ?? ''} label="wallet address" />
-            </p>
+            <div className="mt-1 flex items-center justify-between gap-2">
+              <p className="min-w-0 break-all font-mono text-caption text-text">{net.address}</p>
+              <CopyButton value={net.address ?? ''} label="wallet address" touch />
+            </div>
           </div>
-          <p className="flex items-center gap-2 text-body text-text">
+          <div className="flex min-h-11 items-center gap-2 border-t border-border px-3 py-2 text-body text-text">
             <span
               aria-hidden="true"
-              className={`size-2 rounded-full ${net.onChain ? 'bg-success-600' : 'bg-warning-600'}`}
+              className={`size-2 shrink-0 rounded-full ${net.onChain ? 'bg-success-600' : 'bg-warning-600'}`}
             />
             {net.onChain ? net.networkName : `Not on ${net.networkName}`}
-          </p>
+          </div>
           {net.wrongNetwork ? (
-            <Button size="sm" busy={net.switching} onClick={() => void net.switchNetwork()}>
+            <button
+              type="button"
+              disabled={net.switching}
+              onClick={() => void net.switchNetwork()}
+              className={ROW}
+            >
               Switch network
-            </Button>
+            </button>
           ) : null}
           {net.error ? (
-            <p role="alert" className="text-caption text-danger-600">
+            <p role="alert" className="px-3 py-1 text-caption text-danger-600">
               {net.error}
             </p>
           ) : null}
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => {
-              disconnect();
-              close();
-            }}
-          >
-            Disconnect
-          </Button>
+          <div className="border-t border-border pt-2">
+            <Button
+              variant="secondary"
+              className="lg:!h-11"
+              onClick={() => {
+                disconnect();
+                close();
+              }}
+            >
+              Disconnect
+            </Button>
+          </div>
         </div>
       )}
     </Popover>

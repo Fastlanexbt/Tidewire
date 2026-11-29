@@ -7,7 +7,8 @@
 - **Exactly two environments:** `local` (in-process/`hardhat node` chain 31337 + MockUSDC, hosted Neon **dev** database) and `production` (QIE Mainnet 1990 + real QUSDC). No testnet, no staging, no Docker, no fake demo build. Judges use the live mainnet app with small real amounts.
 - **Node:** `engines: ">=22 <25"`; CI runs on Node 22 **and** 24. Package manager: pnpm.
 - **Databases:** hosted **Neon** Postgres: one database for dev (`DATABASE_URL`) and a separate one for tests (`TEST_DATABASE_URL`). Tests must refuse to run if the two are equal or if `NODE_ENV=production`.
-- **Dev email:** `EMAIL_TRANSPORT=console` prints emails to the terminal (no Mailpit). Production uses Resend.
+- **Dev email:** `EMAIL_TRANSPORT=console` prints emails to the terminal (no Mailpit); the sign-in code is in the printed Subject ("Your Tidewire code: 123456"). Production uses SMTP or Resend, with the sender set by `EMAIL_FROM`.
+- **Sign-in (since 29 Nov 2026):** one email-code screen for `/login` and `/register` (Better Auth email-OTP plugin, 6 digits, hashed, 10 minutes, 5 attempts; sending limited to 5 per email and 20 per IP per hour through `/api/v1/auth/code`). A new address finishes at `/start`. Passwords survive only at `/login/password`. A wallet is optional (Home offers "Connect a wallet").
 - **Local chain:** `pnpm chain:node` mines on an interval of about 1 s (plus on every transaction) and the indexer keeps `CONFIRMATIONS=3`, so the code path matches production.
 - **Not part of the pnpm workspace, lint or typecheck:** `tools/qie-probe/`, `reference-contracts/`, `reference-scripts/` (they stay at the repo root).
 

@@ -11,8 +11,8 @@ Tidewire on **QIE Mainnet (chain 1990, real QUSDC)** with small real amounts, fo
 | # | Area | Route | Notes |
 |---|---|---|---|
 | 1 | Public | `/` Landing | Honest copy; "Get QIE Wallet" link; no promise of a built-in wallet |
-| 2 | Auth | `/register` | Individual **or** Business; onboarding is **merged in** (org created at signup, then "Connect your wallet" step) |
-| 3 | Auth | `/login` | Email + password, and **"Continue with QIE Wallet"** |
+| 2 | Auth | `/register` | The same **email-code** screen as `/login` (email, then a 6-digit code); a new address then gets one short step at `/start` ("How will you use Tidewire?": Individual or Business, name, business name, an editable @handle for Individuals). No password, and the wallet step is no longer required (Home offers "Connect a wallet") |
+| 3 | Auth | `/login` | Email code, plus **"Continue with QIE Wallet"**; a small "Use password instead" link (`/login/password`) keeps older password accounts working |
 | 4 | Auth | `/verify-email` | Email verification is required. Dev emails go to the console; production uses Resend |
 | 5 | Public payments | `/i/[publicId]` | Invoice view and **pay** (includes Pay with QIE, see §4) |
 | 6 | Public payments | `/p/[slug]` | Payment link checkout |
@@ -26,7 +26,7 @@ Tidewire on **QIE Mainnet (chain 1990, real QUSDC)** with small real amounts, fo
 | 14 | Business | `/app/invoices/new` | Create invoice; the customer is entered **inline** (no Customers page) |
 | 15 | Business | `/app/links` | List **and** create (create in a dialog/panel on the same page) |
 
-Supporting pages that the 15 need to function but that are not separate product features: `/forgot-password`, `/reset-password`, `/continue` (post-login router), `/onboarding` (the wallet step reached from Register). They exist already (M3) and stay.
+Supporting pages that the 15 need to function but that are not separate product features: `/forgot-password`, `/reset-password`, `/continue` (post-login router), `/start` (the one-step setup for a new address), `/login/password`, `/onboarding` (an optional "Connect your wallet" checklist; nothing forces it). They exist already (M3) and stay.
 
 ## 3. STRETCH: only after all 15 CORE pages are done, in this order
 

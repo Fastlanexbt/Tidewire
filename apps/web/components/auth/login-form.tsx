@@ -51,13 +51,16 @@ export function LoginForm({ next }: { next?: string }) {
 
   return (
     <AuthCard
-      title="Sign in"
-      subtitle="Welcome back."
+      title="Sign in with a password"
+      subtitle="For accounts that have one."
       footer={
         <>
-          New to Tidewire?{' '}
-          <Link href="/register" className="font-medium text-brand-600 underline">
-            Create an account
+          No password?{' '}
+          <Link
+            href={next ? `/login?next=${encodeURIComponent(next)}` : '/login'}
+            className="inline-flex min-h-11 items-center font-medium text-brand-600 underline"
+          >
+            Use an email code instead
           </Link>
         </>
       }

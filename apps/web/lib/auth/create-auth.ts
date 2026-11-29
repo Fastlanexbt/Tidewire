@@ -1,10 +1,16 @@
 import { passwordProblem, PASSWORD_PROBLEM_MESSAGES } from '@tidewire/core';
 import type { PrismaClient } from '@tidewire/db';
 import type { EmailTransport } from '@tidewire/email';
-import { sendResetPasswordEmail, sendVerifyEmail } from '@tidewire/email';
+import {
+  LOGIN_CODE_MINUTES,
+  sendLoginCodeEmail,
+  sendResetPasswordEmail,
+  sendVerifyEmail,
+} from '@tidewire/email';
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
+import { emailOTP } from 'better-auth/plugins';
 import { tidewireWalletSession } from './wallet-session-plugin';
 
 /**
@@ -95,10 +101,22 @@ export function createAuth(config: AuthConfig) {
 
     rateLimit: { enabled: config.rateLimit ?? config.production, window: 60, max: 10 },
 
-    // Signup goes through POST /api/v1/signup (it validates the account type, handle and password, calls Better
-    // Auth server-side and creates the organization). The public Better Auth route would create a user with no
+    // Password signup goes through POST /api/v1/signup (it validates the account type, handle and password, calls Better
+    // Auth server-side and creates the organization); the public Better Auth route would create a user with no
     // organization, so it is closed; `auth.api.signUpEmail` still works from our server code.
-    disabledPaths: ['/sign-up/email'],
+    // The sign-in code is SENT only through POST /api/v1/auth/code, which applies the per-email and per-IP limits and gives the
+    // same answer for every address; the plugin's own public sender is closed (`auth.api.sendVerificationOTP` still works from our
+    // server code). Every other email-OTP route that would send a code (password reset, email change) is closed too: the
+    // code is for signing in, and verifying it is `POST /api/auth/sign-in/email-otp`.
+    disabledPaths: [
+      '/sign-up/email',
+      '/email-otp/send-verification-otp',
+      '/email-otp/request-password-reset',
+      '/forget-password/email-otp',
+      '/email-otp/request-email-change',
+      '/email-otp/change-email',
+      '/email-otp/reset-password',
+    ],
 
     hooks: {
       // Defence in depth for the password policy: it applies to every path that sets a password, including
@@ -123,7 +141,26 @@ export function createAuth(config: AuthConfig) {
       }),
     },
 
-    plugins: [tidewireWalletSession()],
+    plugins: [
+      tidewireWalletSession(),
+      // Sign in with a six-digit emailed code (a new address becomes a new account when its first code is verified). Codes are
+      // random, stored HASHED, single-use, valid for 10 minutes, and locked after 5 wrong attempts.
+      emailOTP({
+        otpLength: 6,
+        expiresIn: LOGIN_CODE_MINUTES * 60,
+        allowedAttempts: 5,
+        storeOTP: 'hashed',
+        async sendVerificationOTP({ email, otp, type }) {
+          if (type !== 'sign-in') return; // only sign-in codes exist here
+          try {
+            await sendLoginCodeEmail(config.transport, email, { code: otp });
+          } catch (error) {
+            // A mail outage must not turn the request into an error that tells anyone whether the address exists.
+            report('sign-in code email failed', error);
+          }
+        },
+      }),
+    ],
   });
 }
 

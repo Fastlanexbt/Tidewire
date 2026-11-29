@@ -48,10 +48,8 @@ describe('canLandOn', () => {
         expect(canLandOn(type, path), `${type} ${path}`).toBe(false);
     }
     // After a sign-in, the wrong account type's ?next= is dropped for its own home.
-    expect(postAuthPath({ accountType: 'BUSINESS', onboarded: true, next: '/send' })).toBe('/app');
-    expect(postAuthPath({ accountType: 'INDIVIDUAL', onboarded: true, next: '/send' })).toBe(
-      '/send',
-    );
+    expect(postAuthPath({ accountType: 'BUSINESS', next: '/send' })).toBe('/app');
+    expect(postAuthPath({ accountType: 'INDIVIDUAL', next: '/send' })).toBe('/send');
   });
 
   it('look-alike paths are not mistaken for the real ones', () => {
@@ -64,32 +62,36 @@ describe('canLandOn', () => {
   });
 
   it('never lands on a sign-in page (it would bounce straight back)', () => {
-    for (const path of ['/login', '/register', '/continue', '/verify-email', '/forgot-password'])
+    for (const path of [
+      '/login',
+      '/register',
+      '/continue',
+      '/verify-email',
+      '/forgot-password',
+      '/start',
+    ])
       expect(canLandOn('BUSINESS', path), path).toBe(false);
   });
 });
 
 describe('postAuthPath', () => {
-  it('a person who has not finished the wallet step goes there, whatever ?next= says', () => {
-    for (const accountType of ['INDIVIDUAL', 'BUSINESS'] as const)
-      expect(postAuthPath({ accountType, onboarded: false, next: '/app/payments' })).toBe(
-        '/onboarding',
-      );
+  it('an unfinished wallet step never blocks the way home: the wallet is optional', () => {
+    expect(postAuthPath({ accountType: 'INDIVIDUAL', next: '/app/payments' })).toBe('/home');
+    expect(postAuthPath({ accountType: 'BUSINESS' })).toBe('/app');
+    expect(postAuthPath({ accountType: 'INDIVIDUAL' })).not.toBe('/onboarding');
   });
 
   it('everyone else lands on their home', () => {
-    expect(postAuthPath({ accountType: 'INDIVIDUAL', onboarded: true })).toBe('/home');
-    expect(postAuthPath({ accountType: 'BUSINESS', onboarded: true })).toBe('/app');
-    expect(postAuthPath({ accountType: 'GLOBAL', onboarded: true, next: null })).toBe('/app');
+    expect(postAuthPath({ accountType: 'INDIVIDUAL' })).toBe('/home');
+    expect(postAuthPath({ accountType: 'BUSINESS' })).toBe('/app');
+    expect(postAuthPath({ accountType: 'GLOBAL', next: null })).toBe('/app');
   });
 
   it('honours a safe internal ?next= that the account type may see', () => {
-    expect(
-      postAuthPath({ accountType: 'BUSINESS', onboarded: true, next: '/app/invoices?x=1' }),
-    ).toBe('/app/invoices?x=1');
-    expect(postAuthPath({ accountType: 'INDIVIDUAL', onboarded: true, next: '/app/history' })).toBe(
-      '/app/history',
+    expect(postAuthPath({ accountType: 'BUSINESS', next: '/app/invoices?x=1' })).toBe(
+      '/app/invoices?x=1',
     );
+    expect(postAuthPath({ accountType: 'INDIVIDUAL', next: '/app/history' })).toBe('/app/history');
   });
 
   it('ignores an unsafe or foreign ?next= and uses the home route', () => {
@@ -101,18 +103,14 @@ describe('postAuthPath', () => {
       'javascript:alert(1)',
       '',
     ]) {
-      expect(postAuthPath({ accountType: 'BUSINESS', onboarded: true, next }), next).toBe('/app');
-      expect(postAuthPath({ accountType: 'INDIVIDUAL', onboarded: true, next }), next).toBe(
-        '/home',
-      );
+      expect(postAuthPath({ accountType: 'BUSINESS', next }), next).toBe('/app');
+      expect(postAuthPath({ accountType: 'INDIVIDUAL', next }), next).toBe('/home');
     }
   });
 
   it('ignores a ?next= that belongs to the other account type', () => {
-    expect(
-      postAuthPath({ accountType: 'INDIVIDUAL', onboarded: true, next: '/app/payments' }),
-    ).toBe('/home');
-    expect(postAuthPath({ accountType: 'BUSINESS', onboarded: true, next: '/home' })).toBe('/app');
+    expect(postAuthPath({ accountType: 'INDIVIDUAL', next: '/app/payments' })).toBe('/home');
+    expect(postAuthPath({ accountType: 'BUSINESS', next: '/home' })).toBe('/app');
   });
 });
 

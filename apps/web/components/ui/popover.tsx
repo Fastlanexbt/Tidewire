@@ -1,22 +1,85 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { useEffect, useId, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 /**
- * A disclosure popover for header menus (organization switcher, user menu). It is a button that shows and hides a
- * panel of ordinary links and buttons, which keeps keyboard use simple: Tab moves through the panel, Escape closes
- * it and returns focus to the trigger, and so does a click outside. `children` may be a function that receives
- * `close`, so an item can close the panel after it acts.
+ * The one menu overlay used by the account menu, the wallet chip and the organization switcher (in both app shells).
+ *
+ * It is a button that opens a panel rendered through a PORTAL on <body> with `position: fixed`, positioned from the trigger's
+ * bounding box, so it floats over the page and can never be pushed into the page flow, clipped by an ancestor or hidden behind
+ * the sticky header or the bottom tab bar (z-index 70 / backdrop 60, above both).
+ *
+ *  - From 768px up: a popover directly under the trigger, 8px below it, aligned to the trigger's right edge (left edge with
+ *    `align="left"`), 280 to 320px wide, kept inside the screen.
+ *  - Below 768px: a sheet that drops from directly under the header, full width with 16px side margins, with a dim backdrop and a
+ *    short slide-down (none with reduced motion).
+ *  - It never overflows the screen: its height is capped to the room below its top edge and it scrolls inside.
+ *  - It closes on an outside tap or click, Escape, a route change, and when an item is chosen (a link, or the `close` function
+ *    handed to a function child). Focus moves into it when it opens, Tab stays inside while it is open, and focus goes back to
+ *    the trigger when it closes.
  */
+
+const MOBILE_QUERY = '(max-width: 767px)';
+const GAP = 8;
+const SIDE = 16;
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+interface Placement {
+  mobile: boolean;
+  style: CSSProperties;
+}
+
+/** Where the panel goes, from the trigger's box and the screen. Pure of React so it is easy to reason about and to test. */
+export function placeMenu(input: {
+  trigger: { top: number; bottom: number; left: number; right: number };
+  /** The bottom edge of the sticky header, when the trigger sits in one. */
+  headerBottom: number | null;
+  viewport: { width: number; height: number };
+  align: 'left' | 'right';
+}): Placement {
+  const { trigger, viewport } = input;
+  const mobile = viewport.width < 768;
+  if (mobile) {
+    const top = Math.round(input.headerBottom ?? trigger.bottom + GAP);
+    return {
+      mobile,
+      style: {
+        position: 'fixed',
+        top,
+        left: SIDE,
+        right: SIDE,
+        maxHeight: Math.max(160, viewport.height - top - SIDE),
+      },
+    };
+  }
+  const top = Math.round(trigger.bottom + GAP);
+  const width = Math.min(320, viewport.width - 2 * SIDE);
+  const left =
+    input.align === 'right' ? Math.round(trigger.right - width) : Math.round(trigger.left);
+  const clamped = Math.min(Math.max(SIDE / 2, left), viewport.width - width - SIDE / 2);
+  return {
+    mobile,
+    style: {
+      position: 'fixed',
+      top,
+      left: clamped,
+      width,
+      minWidth: Math.min(280, width),
+      maxHeight: Math.max(160, viewport.height - top - SIDE),
+    },
+  };
+}
+
 export function Popover({
   label,
   trigger,
   children,
   align = 'left',
   triggerClassName = '',
-  sheetOnPhone = false,
 }: {
   /**
    * What the button does ("switch organization"). It is read after the visible text, so the accessible name always
@@ -27,26 +90,68 @@ export function Popover({
   children: ReactNode | ((close: () => void) => ReactNode);
   align?: 'left' | 'right';
   triggerClassName?: string;
-  /** Below 640px, open as a sheet above the bottom tab bar instead of a dropdown under the trigger (the app shell only). */
+  /** Kept so existing callers compile: every menu is now a phone sheet. */
   sheetOnPhone?: boolean;
 }) {
   // The panel stores the page it was opened on, so going to another page closes it (no effect, no extra state).
   const pathname = usePathname() ?? '';
   const [openedOn, setOpenedOn] = useState<string | null>(null);
   const open = openedOn === pathname;
-  const root = useRef<HTMLDivElement>(null);
+  const [placement, setPlacement] = useState<Placement | null>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const panelId = useId();
 
-  useEffect(() => {
+  const close = useCallback(() => setOpenedOn(null), []);
+
+  const measure = useCallback(() => {
+    const el = button.current;
+    if (!el) return;
+    const header = el.closest('header');
+    setPlacement(
+      placeMenu({
+        trigger: el.getBoundingClientRect(),
+        headerBottom: header ? header.getBoundingClientRect().bottom : null,
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+        align,
+      }),
+    );
+  }, [align]);
+
+  // Measure before the browser paints (no flash at the wrong place) and again when the screen changes.
+  useLayoutEffect(() => {
     if (!open) return;
+    measure();
+    window.addEventListener('resize', measure);
+    window.addEventListener('scroll', measure, true);
+    const query = window.matchMedia(MOBILE_QUERY);
+    query.addEventListener('change', measure);
+    return () => {
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('scroll', measure, true);
+      query.removeEventListener('change', measure);
+    };
+  }, [open, measure]);
+
+  // The panel exists only once it has been measured, so focus must wait for that (not just for `open`): with `open` alone the
+  // effect ran while the panel was still absent, focus stayed on the trigger and Tab was not trapped.
+  const shown = open && placement !== null;
+
+  // Focus goes into the panel when it opens and back to the trigger when it closes; Escape and an outside press close it.
+  useEffect(() => {
+    if (!shown) return;
+    const trig = button.current;
+    const first = panel.current?.querySelector<HTMLElement>(FOCUSABLE);
+    (first ?? panel.current)?.focus();
     const onPointer = (event: PointerEvent) => {
-      if (root.current && !root.current.contains(event.target as Node)) setOpenedOn(null);
+      const target = event.target as Node;
+      if (panel.current?.contains(target) || trig?.contains(target)) return;
+      setOpenedOn(null);
     };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.stopPropagation();
         setOpenedOn(null);
-        button.current?.focus();
       }
     };
     document.addEventListener('pointerdown', onPointer);
@@ -54,16 +159,40 @@ export function Popover({
     return () => {
       document.removeEventListener('pointerdown', onPointer);
       document.removeEventListener('keydown', onKey);
+      trig?.focus({ preventScroll: true });
     };
-  }, [open]);
+  }, [shown]);
 
-  const close = () => setOpenedOn(null);
+  // Tab and Shift+Tab wrap inside the panel while it is open.
+  function trapTab(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key !== 'Tab' || !panel.current) return;
+    const items = [...panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+      (el) => el.offsetParent !== null,
+    );
+    if (items.length === 0) {
+      event.preventDefault();
+      return;
+    }
+    const firstItem = items[0] as HTMLElement;
+    const lastItem = items[items.length - 1] as HTMLElement;
+    const active = document.activeElement;
+    if (event.shiftKey && (active === firstItem || active === panel.current)) {
+      event.preventDefault();
+      lastItem.focus();
+    } else if (!event.shiftKey && active === lastItem) {
+      event.preventDefault();
+      firstItem.focus();
+    }
+  }
+
+  const mobile = placement?.mobile ?? false;
   return (
-    <div ref={root} className="relative">
+    <>
       <button
         ref={button}
         type="button"
         aria-expanded={open}
+        aria-haspopup="dialog"
         aria-controls={open ? panelId : undefined}
         onClick={() => setOpenedOn(open ? null : pathname)}
         className={`inline-flex h-11 items-center gap-1.5 rounded-full px-2.5 text-body font-medium text-text hover:bg-surface-2 sm:gap-2 sm:px-3 ${triggerClassName}`}
@@ -81,22 +210,42 @@ export function Popover({
           <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
-      {open ? (
-        <div
-          id={panelId}
-          // z-50 keeps it above the page, the tab bar and the banner; the width clamp keeps it on a 320px screen.
-          // With `sheetOnPhone` it becomes a sheet above the bottom tab bar below 640px, so it never covers the page heading.
-          className={`absolute top-full z-50 mt-2 w-max min-w-64 max-w-[calc(100vw-2rem)] rounded-card border border-border bg-surface p-2 shadow-md ${
-            align === 'right' ? 'right-0' : 'left-0'
-          } ${
-            sheetOnPhone
-              ? 'max-sm:fixed max-sm:inset-x-4 max-sm:top-auto max-sm:bottom-[calc(5rem+env(safe-area-inset-bottom))] max-sm:mt-0 max-sm:w-auto max-sm:min-w-0 max-sm:max-w-none max-sm:shadow-lg'
-              : ''
-          }`}
-        >
-          {typeof children === 'function' ? children(close) : children}
-        </div>
-      ) : null}
-    </div>
+      {open && placement
+        ? createPortal(
+            <>
+              {mobile ? (
+                // A dim backdrop on phones. It is below the panel and above everything else; a tap on it closes the menu.
+                // It starts under the header, so the avatar or chip that opened the menu stays clear.
+                <div
+                  aria-hidden="true"
+                  onPointerDown={close}
+                  style={{ top: placement.style.top }}
+                  className="tw-menu-backdrop fixed inset-x-0 bottom-0 z-[60] bg-black/40 [animation:tw-menu-fade_150ms_ease-out]"
+                />
+              ) : null}
+              {/* A click on a link inside closes the menu; a button closes it by calling `close` (or by changing the page). */}
+              {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
+              <div
+                ref={panel}
+                id={panelId}
+                role="dialog"
+                aria-label={label}
+                tabIndex={-1}
+                onKeyDown={trapTab}
+                onClick={(event) => {
+                  if ((event.target as Element).closest('a[href]')) close();
+                }}
+                style={placement.style}
+                className={`tw-menu z-[70] overflow-y-auto overscroll-contain rounded-card border border-border bg-surface p-2 shadow-lg outline-none ${
+                  mobile ? '[animation:tw-menu-drop_160ms_ease-out]' : ''
+                }`}
+              >
+                {typeof children === 'function' ? children(close) : children}
+              </div>
+            </>,
+            document.body,
+          )
+        : null}
+    </>
   );
 }

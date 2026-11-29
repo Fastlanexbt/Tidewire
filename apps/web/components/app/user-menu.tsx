@@ -3,17 +3,20 @@
 import { Popover } from '@/components/ui/popover';
 import { SignOutButton } from '@/components/sign-out-button';
 
-/** The signed-in person: initials, name, email and role in the active organization, and Sign out. */
+/**
+ * The signed-in person: the avatar (initials) opens a menu with their name, their email and "Sign out". The menu is the shared
+ * overlay (components/ui/popover.tsx), the same one the wallet chip uses, so both app shells behave alike.
+ */
 export function UserMenu({
   name,
   email,
-  role,
   interactive = true,
 }: {
   name: string;
   email: string;
-  role: string | null;
   interactive?: boolean;
+  /** Kept so existing callers compile; the menu no longer shows a role. */
+  role?: string | null;
 }) {
   const initials =
     name
@@ -26,7 +29,6 @@ export function UserMenu({
     <Popover
       label="account menu"
       align="right"
-      sheetOnPhone
       trigger={
         <span className="flex items-center gap-2">
           <span
@@ -40,19 +42,20 @@ export function UserMenu({
         </span>
       }
     >
-      <div className="space-y-3 p-2">
-        <div>
-          <p className="font-medium text-text">{name}</p>
+      <div className="space-y-1">
+        <div className="px-3 py-2">
+          <p className="break-words font-medium text-text">{name}</p>
           <p className="break-all text-caption text-text-muted">{email}</p>
-          {role ? (
-            <p className="mt-1 text-caption text-text-muted">Role: {role.toLowerCase()}</p>
-          ) : null}
         </div>
-        {interactive ? (
-          <SignOutButton />
-        ) : (
-          <p className="text-caption text-text-muted">Sign out is disabled in the showcase.</p>
-        )}
+        <div className="border-t border-border pt-2">
+          {interactive ? (
+            <SignOutButton fullWidth />
+          ) : (
+            <p className="px-3 py-2 text-caption text-text-muted">
+              Sign out is disabled in the showcase.
+            </p>
+          )}
+        </div>
       </div>
     </Popover>
   );

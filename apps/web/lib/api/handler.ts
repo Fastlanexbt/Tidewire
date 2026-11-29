@@ -63,7 +63,11 @@ export interface HandlerSpec<B = undefined, Q = undefined, P = undefined> {
   /** Default true for `user` and `org`. Only /me style endpoints opt out. */
   verifiedEmail?: boolean;
   /** Overrides the default limit (public: 60/min per IP; signed-in: 300/min per user). */
-  rateLimit?: RateRule & { by?: 'ip' | 'user' };
+  rateLimit?: RateRule & {
+    by?: 'ip' | 'user';
+    /** What a refused caller reads (the default is "Too many requests. Try again shortly."). */
+    message?: string;
+  };
   body?: ZodType<B>;
   query?: ZodType<Q>;
   params?: ZodType<P>;
@@ -177,7 +181,9 @@ export function handler<B = undefined, Q = undefined, P = undefined>(
       const by = spec.rateLimit?.by ?? (spec.auth === 'public' ? 'ip' : 'user');
       const limit = async (key: string) => {
         const result = await deps!.rateLimiter.check(`${spec.name}:${key}`, rule);
-        if (!result.allowed) throw new RateLimitedError(result.retryAfterSeconds);
+        if (!result.allowed) {
+          throw new RateLimitedError(result.retryAfterSeconds, spec.rateLimit?.message);
+        }
       };
       if (by === 'ip') await limit(`ip:${ip}`);
 

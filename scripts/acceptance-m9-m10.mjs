@@ -10,7 +10,7 @@
 //   DEV_LOG=<file the dev output goes to> node scripts/acceptance-m9-m10.mjs     (terminal 3)
 //
 // DEV_LOG is only used to read the verification email (the dev transport prints it to the terminal) for the new organization,
-// which then goes through the wallet step with "Skip for now" (the post-sign-in routing: an unfinished wallet step comes first).
+// which then signs in with an emailed code (read from the dev log), does the one setup step at /start, and lands on /app (the wallet step is optional).
 // This script overwrites the screenshots under docs/screenshots/m9-m10/. After running it, restore them:
 //   git restore -- docs/screenshots/m9-m10     (CLAUDE.md "after any script run")
 // The "wallet" is a TEST-ONLY EIP-6963 provider injected by this script (never shipped): it forwards to the Hardhat node.
@@ -580,60 +580,49 @@ check(
   'the 7-day range can be chosen',
 );
 
-// ── M10: a new organization sees the checklist ───────────────────────────────────────────────────
-step('A brand-new organization: the setup checklist');
+// ── M10: a new organization signs in with an emailed code, sets up, and sees the checklist ───────────────
+step('A brand-new organization: email code, the one setup step, then the checklist');
 const logFile = process.env.DEV_LOG;
 const fresh = await newPage(null, 'fresh');
 const email = `fresh-${stamp}@example.test`;
 await fresh.goto(`${BASE}/register`, { waitUntil: 'networkidle' });
-const signup = await fresh.evaluate(async (e) => {
-  const res = await fetch('/api/v1/signup', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      name: 'Fresh Founder',
-      email: e,
-      password: 'violet-harbor-lantern-42',
-      accountType: 'BUSINESS',
-      country: 'KE',
-      businessName: `Fresh Org ${new Date().getTime() % 100000}`,
-    }),
-  });
-  return res.status;
-}, email);
-check(signup === 202, 'a new business account is registered');
-let link = null;
+check(
+  (await fresh.locator('input[type="password"]').count()) === 0,
+  '/register has no password field: one email field and "Continue"',
+);
+await fresh.getByLabel('Email').fill(email);
+await fresh.getByRole('button', { name: 'Continue' }).click();
+await fresh.getByText(`We sent a code to ${email}`).waitFor({ timeout: 60000 });
+check(true, 'the screen says "We sent a code to ..." for the new address');
+let code = null;
 if (logFile) {
-  for (let i = 0; i < 60 && !link; i++) {
+  for (let i = 0; i < 60 && !code; i++) {
     // A PowerShell redirect writes UTF-16; a shell redirect writes UTF-8.
     const raw = readFileSync(logFile);
     const log = raw[0] === 0xff && raw[1] === 0xfe ? raw.toString('utf16le') : raw.toString('utf8');
     const at = log.lastIndexOf(`To:      ${email}`);
-    const m = at >= 0 ? /https?:\/\/\S+verify-email\S*/.exec(log.slice(at)) : null;
-    if (m) link = m[0].replace(/[)\]>.,]+$/, '');
+    const m = at >= 0 ? /Subject: Your Tidewire code: (\d{6})/.exec(log.slice(at)) : null;
+    if (m) code = m[1];
     else await sleep(1000);
   }
 }
-check(link !== null, 'the verification email (console transport) was found in the dev log');
-if (link) {
-  // The verification link signs the new person in and lands on the wallet step. Until it is finished (a wallet linked, or
-  // "Skip for now") every app page sends them back to it, so the script goes through it the way a person does.
-  await fresh.goto(link, { waitUntil: 'networkidle' });
+check(code !== null, 'the sign-in code email (console transport) was found in the dev log');
+if (code) {
+  await fresh.getByLabel('6-digit code').fill(code); // the sixth digit sends it
+  await fresh.waitForURL((u) => u.pathname === '/start', { timeout: 120000 });
   check(
-    new URL(fresh.url()).pathname === '/onboarding',
-    'the verification link lands on the wallet step (/onboarding), not on the dashboard',
+    new URL(fresh.url()).pathname === '/start',
+    'a first-time address lands on the one short setup step (/start)',
   );
-  await fresh.goto(`${BASE}/app`, { waitUntil: 'networkidle' });
-  check(
-    new URL(fresh.url()).pathname === '/onboarding',
-    'until the wallet step is finished, /app sends the new organization back to it',
-  );
-  await fresh.getByRole('button', { name: 'Skip for now' }).click();
+  await fresh.getByRole('radio', { name: /Business/ }).click();
+  await fresh.getByLabel('Your name').fill('Fresh Founder');
+  await fresh.getByLabel('Business name').fill(`Fresh Org ${new Date().getTime() % 100000}`);
+  await fresh.getByRole('button', { name: 'Continue' }).click();
   await fresh.waitForURL((u) => u.pathname === '/app', { timeout: 120000 });
   await fresh.waitForLoadState('networkidle');
   check(
     new URL(fresh.url()).pathname === '/app',
-    '"Skip for now" finishes the wallet step and opens the dashboard (/app)',
+    'the new account opens its dashboard (/app) with no wallet step in the way',
   );
   const text = await bodyText(fresh);
   check(

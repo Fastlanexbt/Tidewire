@@ -1,6 +1,6 @@
 import { listHistory } from '@tidewire/core';
 import type { Metadata } from 'next';
-import { PageHeader } from '@/components/app/page-header';
+import { SubPageHeader } from '@/components/app/sub-page-header';
 import { HistoryTabs } from '@/components/history/history-tabs';
 import { HISTORY_PAGE_SIZE, parseHistoryFilter } from '@/components/history/history-labels';
 import { HistoryView } from '@/components/history/history-view';
@@ -28,12 +28,8 @@ export default async function HistoryPage({
   }
   const page = toHistoryPageView(await listHistory(ctx, { filter, limit: HISTORY_PAGE_SIZE }));
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow="Activity"
-        title="History"
-        description="What you sent, received and requested, newest first."
-      />
+    <div className="mx-auto max-w-4xl space-y-6">
+      <SubPageHeader title="History" />
       <HistoryTabs current={filter} />
       <HistoryView key={filter} filter={filter} initial={page} />
     </div>
