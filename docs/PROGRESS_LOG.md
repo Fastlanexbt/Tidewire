@@ -934,3 +934,18 @@ Nothing was committed or pushed by Claude Code. The only secrets file read was t
 - **Redeployed:** `dpl_4XG8eSKWaDgfE1syt9y2AzAJtb7P`, READY, https://tidewire-pay.vercel.app; the app starts with the smtp configuration (`/api/health` 200).
 - **`node scripts/smoke-prod.mjs`: 25 of 26.** The one miss is "the payment sync is not stale": the only completed sync is the one-time manual run from earlier today (55 minutes old, past the 45-minute limit) because the GitHub pinger is not running yet. It clears with the first run of the sync workflow.
 - `docs/DEPLOY.md` section 12 now describes the SMTP setup.
+
+## Production domain: tidewirepay.xyz — 29 Nov 2026
+
+- **Domain:** `tidewirepay.xyz` (registered at Vercel, Vercel DNS) and `www.tidewirepay.xyz` added to the `tidewire` project; the apex is the production URL. The default ALIAS records Vercel creates serve both names.
+- **Redirects (code, `apps/web/lib/host-redirects.ts`, used by `next.config.ts`):** `www.` and the old host (`LEGACY_REDIRECT_HOST`) answer 308 to `APP_URL`, path and query kept. `/api/internal/sync` is excluded on the old host, so the pinger still works there. Other `*.vercel.app` aliases are untouched.
+- **DNS:** `_dmarc` TXT `v=DMARC1; p=none;` added through `vercel dns add`. Resend records are not added yet (waiting for the founder).
+- **Production variables:** `APP_URL`, `NEXT_PUBLIC_APP_URL` = `https://tidewirepay.xyz`; new `LEGACY_REDIRECT_HOST` = `tidewire-pay.vercel.app`. `EMAIL_FROM` and `EMAIL_TRANSPORT` are unchanged on purpose (Gmail only accepts its own address as sender; they switch together with the Resend key).
+- **Deployed:** `dpl_4sQVANdVEjS6vFALdvThgHDs4yWY`. `smoke-prod.mjs https://tidewirepay.xyz`: 31 of 31 passed, 3 skipped (no public page addresses given).
+
+## Email switched to Resend — 29 Nov 2026
+
+- **Production variables:** `EMAIL_TRANSPORT=resend`, `EMAIL_FROM=Tidewire <noreply@tidewirepay.xyz>` (the SMTP variables and code path stay as an unused fallback); `RESEND_API_KEY` was set by the founder.
+- **Lesson:** the first attempt set the variables through `cmd.exe` without the BOM guard of `scripts/set-vercel-env.ps1`, the app refused to start on `EMAIL_TRANSPORT` (`dpl_FRda36wd2fMJTuaMUzD5gSCYd9iw`, sign-in code route 500) and was fixed within minutes by re-setting the five non-secret variables with the BOM-free stdin method (which first proves it sends exact bytes), then redeploying.
+- **Transport:** the Resend transport now logs one line `email.sent` with the message id (no address, subject, body or key); two new unit tests.
+- **Live check:** `POST /api/v1/auth/code` answered `{"status":"sent"}` and the deployment log shows `email.sent` with Resend id `01a22750-154a-715e-bbf5-9ea9810d8edc`. Deployed: `dpl_8eNbCeJSZyasocreW1UiHuFnSMVC`. `smoke-prod.mjs https://tidewirepay.xyz`: 31 of 31, 3 skipped.

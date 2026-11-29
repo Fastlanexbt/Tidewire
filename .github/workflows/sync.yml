@@ -1,7 +1,9 @@
 # The free "pinger" for the serverless payment sync (docs/DEPLOY.md). Vercel Hobby has no always-on worker and allows a
 # cron only once a day, so this calls /api/internal/sync every 15 minutes. It needs two REPOSITORY SECRETS, set by the founder
-# in GitHub (Settings > Secrets and variables > Actions): APP_URL (https://your-app, no trailing slash) and CRON_SECRET
-# (the same value as the Vercel environment variable). Until both exist the job exits quietly.
+# in GitHub (Settings > Secrets and variables > Actions): APP_URL (the production address, https://tidewirepay.xyz, no trailing
+# slash) and CRON_SECRET (the same value as the Vercel environment variable). Until both exist the job exits quietly.
+# The old vercel.app address still answers /api/internal/sync (it is the one path that is not redirected), so a run that still
+# has the old APP_URL keeps working until the secret is updated.
 #
 # GitHub may start scheduled runs several minutes late and can skip some; that is why the app also syncs on every status
 # poll and every signed-in page load. A payment made with no page open can therefore take up to about 15 minutes to

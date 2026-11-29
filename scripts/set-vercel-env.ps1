@@ -6,7 +6,7 @@
   Add -DryRun to validate everything and print variable NAMES only, changing nothing.
 
 .DESCRIPTION
-  - Asks NOTHING. APP_URL (https://tidewire-pay.vercel.app) and EMAIL_FROM (Tidewire <onboarding@resend.dev>) are
+  - Asks NOTHING. APP_URL (https://tidewirepay.xyz) and EMAIL_FROM (Tidewire <onboarding@resend.dev>) are
     defaults at the top of the script. DATABASE_URL and RESEND_API_KEY are read from .env.vercel-secrets (repo root, or
     docs/ as a fallback), which must be git-ignored and untracked; its contents are never printed.
   - Generates BETTER_AUTH_SECRET, DATA_ENCRYPTION_KEY and CRON_SECRET with a cryptographic random generator.
@@ -22,7 +22,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
 
 # Fixed values (no prompts) and where the two secrets that only you have are read from.
-$DefaultAppUrl = 'https://tidewire-pay.vercel.app'
+$DefaultAppUrl = 'https://tidewirepay.xyz'
 $DefaultEmailFrom = 'Tidewire <onboarding@resend.dev>'
 $SecretsFileName = '.env.vercel-secrets'
 

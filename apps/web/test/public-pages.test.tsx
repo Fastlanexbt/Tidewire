@@ -22,7 +22,7 @@ import {
   reportProblemHref,
 } from '@/lib/footer-config';
 import { SecurityContact } from '@/components/marketing/security-contact';
-import { isMenuOpen, LANDING_SECTION_IDS, menuLinks, NAV_SECTIONS } from '@/lib/nav-menu';
+import { LANDING_SECTION_IDS, menuLinks, NAV_SECTIONS } from '@/lib/nav-menu';
 
 /** Phase 3 of the reskin: the footer, the phone menu's data and the five public content pages. */
 
@@ -188,13 +188,6 @@ describe('the phone menu (data and closed markup; open, Escape and focus run in 
     for (const section of NAV_SECTIONS) {
       expect(landing).toContain(`id="${section.id}"`);
     }
-  });
-
-  it('is open only on the page it was opened on (a route change closes it)', () => {
-    expect(isMenuOpen(null, '/')).toBe(false);
-    expect(isMenuOpen('/', '/')).toBe(true);
-    expect(isMenuOpen('/', '/docs')).toBe(false);
-    expect(isMenuOpen('/docs', '/docs')).toBe(true);
   });
 
   it('renders closed: a hamburger button named "Open menu", not expanded, and no panel in the page', () => {

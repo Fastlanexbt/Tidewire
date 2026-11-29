@@ -65,7 +65,8 @@ Set in the Vercel dashboard (Project > Settings > Environment Variables) or with
 | `NODE_ENV` | set by Vercel (`production`) | `production` | Turns on the production guards below |
 | `APP_URL` | **yes** | `https://tidewire.vercel.app` | The public address (https, not localhost). Links in emails, the wallet sign-in domain, CSRF origin check |
 | `NEXT_PUBLIC_APP_URL` | **yes** | same as `APP_URL` | Browser copy of the address; must equal `APP_URL` |
-| `BETTER_AUTH_URL` | optional | same as `APP_URL` | Defaults to `APP_URL` |
+| `BETTER_AUTH_URL` | optional | same as `APP_URL` | Defaults to `APP_URL` (also the only trusted origin for sign-in) |
+| `LEGACY_REDIRECT_HOST` | optional | `tidewire-pay.vercel.app` | An OLD host: every page on it is permanently (308) redirected to `APP_URL`, path and query kept, EXCEPT `/api/internal/sync`, so the GitHub pinger keeps working. Read at build time by `next.config.ts` (`apps/web/lib/host-redirects.ts`). Also, when `APP_URL` is an apex domain, `www.` redirects to it |
 | `BETTER_AUTH_SECRET` | **yes** | 40+ random characters | Signs sessions. Generate: `node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"` |
 | `DATA_ENCRYPTION_KEY` | **yes** | base64 of 32 random bytes | Encrypts sensitive customer fields. Generate: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. **Changing it makes existing encrypted data unreadable** |
 | `DATABASE_URL` | **yes** | `postgresql://USER:PASSWORD@ep-xxxx-pooler.REGION.aws.neon.tech/tidewire_prod?sslmode=require` | The production database. For Vercel use Neon's **pooled** host (contains `-pooler`). Migrations use the direct host (section 6) |
@@ -176,9 +177,9 @@ node scripts/smoke-prod.mjs http://localhost:3000                # read-only smo
 
 ## 12. The live deployment (28 Nov 2026)
 
-- **Live address:** https://tidewire-pay.vercel.app (Vercel account `ucdynamic4-4307`, project `tidewire`, Hobby plan, function region `iad1`).
+- **Live address:** https://tidewirepay.xyz (Vercel account `ucdynamic4-4307`, project `tidewire`, Hobby plan, function region `iad1`). Since 29 Nov 2026 the domain is registered at Vercel (Vercel DNS); `www.tidewirepay.xyz` and the old https://tidewire-pay.vercel.app permanently redirect to it (`LEGACY_REDIRECT_HOST`), and the old host still answers `/api/internal/sync`. DMARC is a `_dmarc` TXT record (`v=DMARC1; p=none;`) in Vercel DNS.
 - **First production deployment:** `dpl_6vf2weSHoFJ6LbPCrW7JnVWciSzv` (`tidewire-atsjmsxnr-ucdynamic4-4307.vercel.app`), built and READY on the first attempt, aliased to the live address.
-- `APP_URL` = `NEXT_PUBLIC_APP_URL` = `https://tidewire-pay.vercel.app`. Email: since 28 Nov 2026 production sends through **Gmail SMTP** (`EMAIL_TRANSPORT=smtp`, `smtp.gmail.com:465`, sender `Tidewire <notificationtidewir@gmail.com>`, section 8a); the Resend variable `RESEND_API_KEY` was removed from production (its credential still has to be revoked at Resend if it is no longer wanted). `SUPPORT_EMAIL` in `apps/web/lib/brand.ts` is set, so the footer's "Report a problem" opens a mail window.
+- `APP_URL` = `NEXT_PUBLIC_APP_URL` = `https://tidewirepay.xyz`. Email: since 28 Nov 2026 production sends through **Gmail SMTP** (`EMAIL_TRANSPORT=smtp`, `smtp.gmail.com:465`, sender `Tidewire <notificationtidewir@gmail.com>`, section 8a); the Resend variable `RESEND_API_KEY` was removed from production (its credential still has to be revoked at Resend if it is no longer wanted). `SUPPORT_EMAIL` in `apps/web/lib/brand.ts` is set, so the footer's "Report a problem" opens a mail window.
 
 **The exact steps that worked, in order**
 1. `vercel login` in the terminal (browser login), then `vercel whoami`.
@@ -187,7 +188,7 @@ node scripts/smoke-prod.mjs http://localhost:3000                # read-only smo
 4. `vercel env ls production` shows exactly: APP_URL, NEXT_PUBLIC_APP_URL, CHAIN_ID, NEXT_PUBLIC_CHAIN_ID, DATABASE_URL, BETTER_AUTH_SECRET, DATA_ENCRYPTION_KEY, CRON_SECRET, EMAIL_TRANSPORT, RESEND_API_KEY, EMAIL_FROM (that was the first deployment; production now has `EMAIL_TRANSPORT=smtp` with SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and EMAIL_FROM instead of `RESEND_API_KEY`).
 5. `node scripts/migrate-prod.mjs`, then `--apply`, then `--verify` (the founder's step; production database `tidewire_prod`).
 6. `vercel deploy --prod --yes` from the repo root.
-7. `node scripts/smoke-prod.mjs https://tidewire-pay.vercel.app`.
+7. `node scripts/smoke-prod.mjs https://tidewirepay.xyz`.
 
 **Result of the first smoke test:** 24 of 25 checks passed. The one failure is "the payment sync is not stale": no sync has completed on production yet (`/api/health` shows `lastSuccessfulSyncAt: null`). It clears after the first successful run of the sync workflow (or the first signed-in page load). Everything else passed: the eight public pages, health 200 with the database reachable, a real 404, the CSP (no `unsafe-eval`, QIE hosts only), HSTS, nosniff, X-Frame-Options, Referrer-Policy, no `x-powered-by`, no source maps, `/app` redirects to `/login`, `/api/v1/me` 401 and `/api/internal/sync` 401 without the Bearer token.
 

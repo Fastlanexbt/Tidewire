@@ -8,7 +8,7 @@ Cross-border payments are slow, costly and opaque: days of waiting, a slice lost
 
 > **Verified means** QIE Mainnet confirmed it, not the server and not the browser. A payment becomes Completed only after the indexer reads the router's `PaymentSettled` event from a block with at least 3 confirmations and finds that the token, the amount and the recipient equal what Tidewire recorded for that payment's unique reference (for payouts, the sender must also be one of the organisation's verified wallets). A transaction ID reported by the browser moves a payment to Confirming on QIE at most. See `applyChainEvent` in [packages/core/src/payments/apply-event.ts](packages/core/src/payments/apply-event.ts).
 
-**Live app** https://tidewire-pay.vercel.app · **Repository** https://github.com/Fastlanexbt/Tidewire
+**Live app** https://tidewirepay.xyz · **Repository** https://github.com/Fastlanexbt/Tidewire
 <!-- DEMO_VIDEO_LINK -->
 
 ## Contents
@@ -39,7 +39,7 @@ You need QIE Wallet (or MetaMask) in the browser, a few cents of QUSDC, and a li
 
 | Do | See |
 |---|---|
-| 1. Open https://tidewire-pay.vercel.app | The landing page: headline, the four-step flow, features and fees |
+| 1. Open https://tidewirepay.xyz | The landing page: headline, the four-step flow, features and fees |
 | 2. Press **Get started**, choose **Business**, and fill in the business name, country, your name, email and password | The sign-up steps: Account type, Your details, Verify email, Connect wallet |
 | 3. Open the verification email and follow its link | You are signed in and asked to **Connect your wallet** |
 | 4. Connect QIE Wallet (listed first) or MetaMask and sign the short message | Your receiving wallet is verified and the dashboard opens |
@@ -285,7 +285,7 @@ flowchart TD
 
 | Surface | Status | Detail |
 |---|---|---|
-| Web app | Live | https://tidewire-pay.vercel.app on Vercel, region `iad1` |
+| Web app | Live | https://tidewirepay.xyz on Vercel, region `iad1` |
 | TidewireRouter | Live | QIE Mainnet, source verified on the explorer |
 | Sign up and sign in | Live | Email and password with email verification; wallet sign-in with a signed message |
 | Invoices and public pay pages | Live | Create, send by email, QR code, PDF, pay page |
@@ -344,7 +344,7 @@ Check it yourself: `pnpm verify:evidence` re-reads each of the nine transactions
 
 `pnpm test:chain` additionally runs the indexer and `syncOnce` end to end against a real local Hardhat node and the real contracts.
 
-**Smoke test:** `node scripts/smoke-prod.mjs https://tidewire-pay.vercel.app` runs 26 read-only checks (public pages, health, a real 404, security headers, no source maps, protected routes refusing anonymous callers, the sync endpoint refusing a call without its secret). All 26 passed on 28 Nov 2026.
+**Smoke test:** `node scripts/smoke-prod.mjs https://tidewirepay.xyz` runs 26 read-only checks (public pages, health, a real 404, security headers, no source maps, protected routes refusing anonymous callers, the sync endpoint refusing a call without its secret). All 26 passed on 28 Nov 2026.
 
 **Security headers** on every response: a per-request nonce-based Content-Security-Policy (no `unsafe-eval`; connections only to the app and `*.qie.digital`; no framing), HSTS for one year, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, a strict `Referrer-Policy` and a `Permissions-Policy`. No `x-powered-by` header and no browser source maps. Sessions are checked against the database on every request.
 

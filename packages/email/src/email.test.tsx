@@ -98,6 +98,7 @@ describe('resend transport (production)', () => {
       apiKey: 're_secret',
       from: 'Tidewire <no-reply@app.example.test>',
       fetch: fetchMock as never,
+      log: () => undefined,
     }).send(message);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
@@ -110,6 +111,40 @@ describe('resend transport (production)', () => {
       html: '<p>h</p>',
       text: 't',
     });
+  });
+
+  it('logs the message id Resend returns, and nothing else about the email (no address, subject, body or key)', async () => {
+    const lines: string[] = [];
+    const fetchMock = vi.fn(
+      async () => new Response(JSON.stringify({ id: 'msg_123' }), { status: 200 }),
+    );
+    await resendTransport({
+      apiKey: 're_secret',
+      from: 'Tidewire <no-reply@app.example.test>',
+      fetch: fetchMock as never,
+      log: (line) => lines.push(line),
+    }).send(message);
+    expect(lines).toHaveLength(1);
+    expect(JSON.parse(lines[0] ?? '')).toMatchObject({
+      msg: 'email.sent',
+      transport: 'resend',
+      id: 'msg_123',
+    });
+    for (const secret of ['re_secret', 'pat@example.com', '<p>h</p>']) {
+      expect(lines[0]).not.toContain(secret);
+    }
+  });
+
+  it('logs a null id (and still succeeds) when Resend answers without a readable body', async () => {
+    const lines: string[] = [];
+    const fetchMock = vi.fn(async () => new Response('not json', { status: 200 }));
+    await resendTransport({
+      apiKey: 'k',
+      from: 'x',
+      fetch: fetchMock as never,
+      log: (l) => lines.push(l),
+    }).send(message);
+    expect(JSON.parse(lines[0] ?? '')).toMatchObject({ msg: 'email.sent', id: null });
   });
 
   it('a failure throws with the status but never the API key', async () => {

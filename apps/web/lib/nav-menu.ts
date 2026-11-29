@@ -42,11 +42,3 @@ export function menuLinks(onLanding: boolean): MenuLink[] {
     ...NAV_PAGES,
   ];
 }
-
-/**
- * The menu stores the pathname it was opened on. It is open only while the page is still that one, so moving to another
- * page closes it with no effect and no extra state.
- */
-export function isMenuOpen(openedOn: string | null, pathname: string): boolean {
-  return openedOn !== null && openedOn === pathname;
-}

@@ -228,6 +228,9 @@ for (const [label, width, height] of [
     }));
     return {
       radius: cs.borderTopLeftRadius,
+      sheet: Math.round(rect.left) === 16 && Math.round(window.innerWidth - rect.right) === 16,
+      gap: Math.round(rect.top - pill.bottom),
+      portal: el.closest('.tw-nav') === null && el.style.position === 'fixed',
       belowPill: rect.top >= pill.bottom,
       inside: rect.left >= 0 && rect.right <= window.innerWidth,
       links,
@@ -241,7 +244,9 @@ for (const [label, width, height] of [
       bars,
     };
   });
-  check(panel.radius === '28px', `the panel radius is 28px (${panel.radius})`);
+  check(panel.portal, 'the panel is the shared overlay: a fixed portal outside the nav');
+  check(panel.sheet, 'the panel is a sheet with 16px side margins');
+  check(panel.gap === 8, `the panel opens 8px under the pill (${panel.gap}px)`);
   check(panel.belowPill && panel.inside, 'the panel sits under the pill and inside the screen');
   check(
     panel.links.map((l) => l.text).join('|') ===
@@ -301,9 +306,18 @@ for (const [label, width, height] of [
       'The problem|How it works|Features|In practice|FAQ|Docs|Evidence|Get started',
     `keyboard: Tab walks every link in order, then the "Get started" button (${seen.join(', ')})`,
   );
-  // Tabbing out of the panel closes it.
+  // Focus is trapped: Tab wraps inside the open panel instead of leaving it.
   await sleep(250);
-  check(!(await page.locator('#nav-menu').count()), 'keyboard: tabbing out of the panel closes it');
+  check(
+    (await page.locator('#nav-menu').count()) === 1 &&
+      (await page.evaluate(() =>
+        document.getElementById('nav-menu').contains(document.activeElement),
+      )),
+    'keyboard: Tab wraps inside the open panel (focus is trapped)',
+  );
+  await page.keyboard.press('Escape');
+  await sleep(250);
+  check(!(await page.locator('#nav-menu').count()), 'keyboard: Escape closes it');
   await page.evaluate(() => document.querySelector('.tw-burger').focus());
   await page.keyboard.press('Space');
   await sleep(300);

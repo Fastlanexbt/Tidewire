@@ -184,31 +184,6 @@
   transform: rotate(-45deg);
 }
 
-/* The phone menu: a panel under the pill (radius 28px). It is at most as tall as the screen under the pill and scrolls
-   inside itself when a short phone needs it. */
-.tw-nav-menu {
-  margin-top: 8px;
-  padding: 12px;
-  max-height: calc(100dvh - 96px);
-  overflow-y: auto;
-  border-radius: var(--radius-card-lg);
-  background: color-mix(in srgb, var(--color-surface) 96%, transparent);
-  border: 1px solid var(--color-border);
-  box-shadow: var(--shadow-soft);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
-  animation: tw-menu-in var(--motion-base) var(--motion-ease) both;
-}
-@keyframes tw-menu-in {
-  from {
-    opacity: 0;
-    transform: translateY(-6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
 .tw-menu-link {
   display: flex;
   align-items: center;
@@ -754,9 +729,6 @@ details[open] > summary .tw-faq-plus {
   }
   .tw-nav-hl {
     transition: none;
-  }
-  .tw-nav-menu {
-    animation: none !important;
   }
   /* Nothing moves: the hover keeps its shadow, edge and colour changes but loses the lift, the scale and the nudge. */
   .tw-card.tw-lift:hover,

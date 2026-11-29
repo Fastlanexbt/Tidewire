@@ -6,7 +6,9 @@ import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactNode } fr
 import { createPortal } from 'react-dom';
 
 /**
- * The one menu overlay used by the account menu, the wallet chip and the organization switcher (in both app shells).
+ * The ONE menu overlay of the whole app: the account menu, the wallet chip and the organization switcher (Individual, Business
+ * and Global shells) and the public site's phone menu (the hamburger). Nothing else renders a menu inline; a new menu must
+ * use this component.
  *
  * It is a button that opens a panel rendered through a PORTAL on <body> with `position: fixed`, positioned from the trigger's
  * bounding box, so it floats over the page and can never be pushed into the page flow, clipped by an ancestor or hidden behind
@@ -80,16 +82,28 @@ export function Popover({
   children,
   align = 'left',
   triggerClassName = '',
+  bare = false,
+  triggerLabel,
+  panelId: fixedPanelId,
 }: {
   /**
    * What the button does ("switch organization"). It is read after the visible text, so the accessible name always
-   * contains the visible name (WCAG 2.5.3 "label in name") instead of replacing it.
+   * contains the visible name (WCAG 2.5.3 "label in name") instead of replacing it. It is also the panel's accessible name.
    */
   label: string;
   trigger: ReactNode;
   children: ReactNode | ((close: () => void) => ReactNode);
   align?: 'left' | 'right';
   triggerClassName?: string;
+  /**
+   * The trigger is the caller's own button (an icon such as the site's hamburger): no default look, no chevron, no hidden
+   * label text. Pair it with `triggerLabel`, because an icon has no visible name.
+   */
+  bare?: boolean;
+  /** The trigger's accessible name from its state ("Open menu" / "Close menu"). */
+  triggerLabel?: (open: boolean) => string;
+  /** A fixed id for the panel (for `aria-controls` hooks in tests); by default a generated one. */
+  panelId?: string;
   /** Kept so existing callers compile: every menu is now a phone sheet. */
   sheetOnPhone?: boolean;
 }) {
@@ -100,18 +114,28 @@ export function Popover({
   const [placement, setPlacement] = useState<Placement | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const panelId = useId();
+  const generatedId = useId();
+  const panelId = fixedPanelId ?? generatedId;
 
   const close = useCallback(() => setOpenedOn(null), []);
 
   const measure = useCallback(() => {
     const el = button.current;
     if (!el) return;
-    const header = el.closest('header');
+    // A trigger that is hidden (the hamburger once the screen is wider than a phone) has nothing to anchor to: close.
+    if (el.getClientRects().length === 0) {
+      setOpenedOn(null);
+      return;
+    }
+    // The sheet drops from under the bar the trigger sits in: the sticky <header>, or any element marked
+    // `data-menu-anchor` (the public site's floating pill, with `data-menu-gap` for the space under it).
+    const bar = el.closest<HTMLElement>('[data-menu-anchor], header');
     setPlacement(
       placeMenu({
         trigger: el.getBoundingClientRect(),
-        headerBottom: header ? header.getBoundingClientRect().bottom : null,
+        headerBottom: bar
+          ? bar.getBoundingClientRect().bottom + Number(bar.dataset.menuGap ?? 0)
+          : null,
         viewport: { width: window.innerWidth, height: window.innerHeight },
         align,
       }),
@@ -191,24 +215,33 @@ export function Popover({
       <button
         ref={button}
         type="button"
+        aria-label={triggerLabel ? triggerLabel(open) : undefined}
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-controls={open ? panelId : undefined}
         onClick={() => setOpenedOn(open ? null : pathname)}
-        className={`inline-flex h-11 items-center gap-1.5 rounded-full px-2.5 text-body font-medium text-text hover:bg-surface-2 sm:gap-2 sm:px-3 ${triggerClassName}`}
+        className={
+          bare
+            ? triggerClassName
+            : `inline-flex h-11 items-center gap-1.5 rounded-full px-2.5 text-body font-medium text-text hover:bg-surface-2 sm:gap-2 sm:px-3 ${triggerClassName}`
+        }
       >
         {trigger}
-        <span className="sr-only">, {label}</span>
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 24 24"
-          className="size-4 text-text-muted"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-        >
-          <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        {bare ? null : (
+          <>
+            <span className="sr-only">, {label}</span>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              className="size-4 text-text-muted"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </>
+        )}
       </button>
       {open && placement
         ? createPortal(

@@ -76,7 +76,7 @@ If a spec is ambiguous or two specs conflict: **stop and ask**, quoting both pas
 
 ### Hackathon scope and domain (founder decisions, 25 Nov 2026)
 22. **Build only what `docs/HACKATHON_SCOPE.md` lists as CORE (then STRETCH, in order).** Everything it lists as POST-HACKATHON keeps its spec but is not built, and no screen may promise it. In particular there is **no built-in (embedded) wallet, no gas drip and no dev-only test wallet** in the hackathon: people sign up with email and connect QIE Wallet (listed first) or MetaMask, or use "Continue with QIE Wallet". The gas-drip exception in rule 7 therefore does not apply until after the hackathon.
-23. **The production domain is undecided.** Take every absolute URL from `APP_URL` (env). Never hard-code `tidewire.app` or any other domain in code, emails, error types or tests (`apps/web/test/scope.test.ts` enforces it). Mentions of `tidewire.app` in the docs are placeholders for `APP_URL`.
+23. **The production domain is `https://tidewirepay.xyz` (since 29 Nov 2026)**, but code still takes every absolute URL from `APP_URL` (env); the old vercel.app host is redirected through the `LEGACY_REDIRECT_HOST` env var, never written in code. Never hard-code `tidewire.app` or any other domain in code, emails, error types or tests (`apps/web/test/scope.test.ts` enforces it). Mentions of `tidewire.app` in the docs are placeholders for `APP_URL`.
 
 ---
 
@@ -184,6 +184,7 @@ Everything runs on **Vercel's free Hobby plan** (no Railway, no Docker, no alway
 
 ```
 NODE_ENV, APP_URL
+LEGACY_REDIRECT_HOST                  (optional; an old host that permanently redirects to APP_URL, except /api/internal/sync; read at build time by next.config.ts)
 DATABASE_URL                          (hosted Neon dev DB; production DB in production)
 TEST_DATABASE_URL                     (separate Neon test DB; must differ from DATABASE_URL; tests only)
 BETTER_AUTH_SECRET, BETTER_AUTH_URL

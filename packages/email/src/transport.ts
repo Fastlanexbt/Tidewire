@@ -63,11 +63,14 @@ export interface ResendOptions {
   /** For example `Tidewire <no-reply@app.example.test>`. */
   from: string;
   fetch?: typeof fetch;
+  /** Where the one-line "sent" record goes (the message id only: no address, subject, body or key). Defaults to the console. */
+  log?: (line: string) => void;
 }
 
 /** Resend's REST API. The API key is only ever sent as a bearer token and never appears in an error message. */
 export function resendTransport(options: ResendOptions): EmailTransport {
   const doFetch = options.fetch ?? fetch;
+  const log = options.log ?? ((line: string) => console.log(line));
   return {
     name: 'resend',
     async send(message) {
@@ -88,6 +91,21 @@ export function resendTransport(options: ResendOptions): EmailTransport {
       if (!response.ok) {
         throw new Error(`Resend rejected the email (HTTP ${response.status})`);
       }
+      // Resend answers `{ "id": "..." }`. The id is not a secret and lets the sender find the message in Resend's dashboard.
+      const body: unknown = await response.json().catch(() => null);
+      const id =
+        typeof body === 'object' && body !== null && 'id' in body && typeof body.id === 'string'
+          ? body.id
+          : null;
+      log(
+        JSON.stringify({
+          level: 'info',
+          time: new Date().toISOString(),
+          msg: 'email.sent',
+          transport: 'resend',
+          id,
+        }),
+      );
     },
   };
 }
