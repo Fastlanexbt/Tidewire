@@ -9,7 +9,9 @@ import {
   FINISH_NAVIGATION_TIMEOUT_MS,
   finishOnboardingStep,
 } from '@/lib/onboarding/finish-step';
+import { WalletBalances } from '@/components/wallet/wallet-balances';
 import { WalletConnectButton } from '@/components/wallet/wallet-connect-button';
+import { LinkThisWalletButton, useWalletLinkState } from '@/components/wallet/wallet-link';
 import { linkOwnWallet } from '@/lib/wallet/flows';
 
 export interface WalletRow {
@@ -33,6 +35,8 @@ export function OnboardingWallets({ wallets }: { wallets: WalletRow[] }) {
   const [linked, setLinked] = useState<string | null>(null);
   const [finishing, setFinishing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The same rule as the wallet chip: a wallet that is CONNECTED is never asked to "connect" again.
+  const link = useWalletLinkState(wallets.map((w) => w.address));
 
   const slowTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(slowTimer.current), []);
@@ -71,17 +75,33 @@ export function OnboardingWallets({ wallets }: { wallets: WalletRow[] }) {
           Tidewire never holds your money. Connect QIE Wallet (or MetaMask) and sign a short message
           to prove the wallet is yours. Signing is free and sends no money.
         </p>
-        <WalletConnectButton
-          allowCreate
-          action={{
-            label: (name) => `Connect ${name}`,
-            async run(args) {
-              const row = await linkOwnWallet({ ...args, label: 'My wallet' });
-              setLinked(row.address);
-              router.refresh();
-            },
-          }}
-        />
+        {link.connected ? (
+          <div className="space-y-4">
+            <WalletBalances variant="list" />
+            {link.isLinked ? (
+              <Alert tone="success">This wallet is linked and verified.</Alert>
+            ) : (
+              <>
+                <p className="text-body text-text-muted">
+                  Your wallet is connected. Link it to your account with one free signature.
+                </p>
+                <LinkThisWalletButton full size="lg" />
+              </>
+            )}
+          </div>
+        ) : (
+          <WalletConnectButton
+            allowCreate
+            action={{
+              label: (name) => `Connect ${name}`,
+              async run(args) {
+                const row = await linkOwnWallet({ ...args, label: 'My wallet' });
+                setLinked(row.address);
+                router.refresh();
+              },
+            }}
+          />
+        )}{' '}
         {linked ? (
           <Alert tone="success">Wallet {short(linked)} is linked and verified.</Alert>
         ) : null}

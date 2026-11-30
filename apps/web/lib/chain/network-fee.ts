@@ -6,7 +6,8 @@ import type { ChainId } from '@tidewire/config';
 
 /**
  * The network-fee ESTIMATE in USD that review screens show (QIE_ECOSYSTEM.md §6). Display only; it never feeds a payment
- * amount. It reads the QIE price feed and the gas price from the chain, and the QIEDEX price of WQIE. decideQiePrice`n * (core) applies the source order: the QIE Oracle when fresh, otherwise the QIEDEX price (labelled), hidden only when
+ * amount. It reads the QIE price feed and the gas price from the chain, and the QIEDEX price of WQIE. decideQiePrice
+ * (core) applies the source order: the QIE Oracle when fresh, otherwise the QIEDEX price (labelled), hidden only when
  * neither is available or when both are fresh and more than 5% apart. Nothing is ever guessed.
  */
 
@@ -52,6 +53,38 @@ export async function estimateNetworkFee(
   return {
     available: true,
     usd: { units: estimate.usdUnits.toString(), display: estimate.display },
+    source: price.source,
+    ageSeconds: price.ageSeconds,
+  };
+}
+
+/** The price of one QIE for the balance screens: `answer` is USD per QIE scaled by 10^decimals (decimal strings, never a float). */
+export type QiePriceResult =
+  | {
+      available: true;
+      answer: string;
+      decimals: number;
+      source: 'oracle' | 'qiedex';
+      ageSeconds: number;
+    }
+  | { available: false; reason: EstimateUnavailable };
+
+/**
+ * The QIE price for DISPLAY (the total balance in dollars), by the same rules as the network-fee estimate (`decideQiePrice`): the
+ * QIE Oracle when fresh and within 5% of QIEDEX, otherwise QIEDEX, otherwise nothing. Unlike the fee estimate it does not need a
+ * price feed to exist on the chain: QIEDEX alone is enough.
+ */
+export async function readQiePrice(deps: NetworkFeeDeps, chainId: number): Promise<QiePriceResult> {
+  const [feed, dexUsd] = await Promise.all([
+    priceFeedAddress(chainId) === undefined ? null : deps.readFeed(chainId).catch(() => null),
+    deps.readDexPrice().catch(() => null),
+  ]);
+  const price = decideQiePrice({ feed, dexUsd, nowSeconds: deps.nowSeconds() });
+  if (!price.available) return { available: false, reason: price.reason };
+  return {
+    available: true,
+    answer: price.answer.toString(),
+    decimals: price.decimals,
     source: price.source,
     ageSeconds: price.ageSeconds,
   };

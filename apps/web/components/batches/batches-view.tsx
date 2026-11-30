@@ -7,6 +7,8 @@ import type { BadgeTone } from '@/components/ui/badge';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/table';
 import { Alert, Button, Spinner } from '@/components/ui/primitives';
+import { WalletBalances } from '@/components/wallet/wallet-balances';
+import { WalletLinkCta } from '@/components/wallet/wallet-link';
 import { api, errorMessage } from '@/lib/api-client';
 import type { BatchDetailView, BatchTxView, BatchValidationView, BatchView } from '@/lib/api';
 import { formatDateTimeUtc } from '@/lib/format';
@@ -126,10 +128,17 @@ export function BatchesView({
         description="Pay many people in one transaction from a CSV file."
       />
 
+      {/* The same QIE and QUSDC balances every screen shows (one shared hook). */}
+      <WalletBalances variant="list" />
+
       {linkedWallets.length === 0 ? (
         <Alert tone="warning">
-          Link a wallet to your organization before sending a batch: the money is paid from it. You
-          can do that from your overview.
+          <p>
+            Link a wallet to your organization before sending a batch: the money is paid from it.
+          </p>
+          <div className="mt-2">
+            <WalletLinkCta linked={linkedWallets} />
+          </div>
         </Alert>
       ) : null}
 

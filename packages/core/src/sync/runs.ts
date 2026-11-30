@@ -5,7 +5,7 @@ import type { DbClient } from '@tidewire/db';
  * debugged afterwards. Only the newest few hundred rows are kept. Never holds secrets, URLs or request bodies.
  */
 
-export const KEEP_SYNC_RUNS = 300;
+export const KEEP_SYNC_RUNS = 1000;
 
 export type SyncTrigger = 'cron' | 'pinger' | 'status' | 'page' | 'admin' | 'test';
 
@@ -23,7 +23,12 @@ export interface SyncRunRecord {
   error: string | null;
 }
 
-export async function recordSyncRun(db: DbClient, run: SyncRunRecord): Promise<void> {
+export async function recordSyncRun(
+  db: DbClient,
+  run: SyncRunRecord,
+  /** False skips the pruning queries (the frequent page and status syncs prune on about one run in ten). Default true. */
+  options: { prune?: boolean } = {},
+): Promise<void> {
   await db.syncRun.create({
     data: {
       chainId: run.chainId,
@@ -39,6 +44,7 @@ export async function recordSyncRun(db: DbClient, run: SyncRunRecord): Promise<v
       error: run.error?.slice(0, 300) ?? null,
     },
   });
+  if (options.prune === false) return;
   // Keep the newest KEEP_SYNC_RUNS rows.
   const oldest = await db.syncRun.findMany({
     orderBy: { startedAt: 'desc' },

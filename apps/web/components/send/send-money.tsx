@@ -11,7 +11,7 @@ import { Alert, Button } from '@/components/ui/primitives';
 import { api, errorMessage } from '@/lib/api-client';
 import type { PaymentDetailView, PaymentView, RecipientView, TxParamsView } from '@/lib/api';
 import { shortAddress } from '@/lib/format';
-import { useWalletNetwork } from '@/lib/wallet/use-wallet-network';
+import { useWalletConnection } from '@/lib/wallet/use-wallet-connection';
 import { SendForm } from './send-form';
 import type { SendMode } from './send-modes';
 
@@ -74,7 +74,7 @@ export function SendMoney({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const networkFee = useNetworkFee('payout');
-  const net = useWalletNetwork();
+  const net = useWalletConnection();
   const recipient: RecipientView | null = resolved?.recipient ?? null;
 
   function reset() {
@@ -329,7 +329,7 @@ export function SendMoney({
           initial={sent}
           onAnother={reset}
           viewHref="/app/history?filter=sent"
-          viewLabel="View in history"
+          viewLabel="Done"
           anotherLabel="Send another"
         />
       ) : null}

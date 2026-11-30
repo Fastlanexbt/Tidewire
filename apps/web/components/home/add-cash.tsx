@@ -6,6 +6,7 @@ import { QrCode } from '@/components/commerce/qr-code';
 import { ButtonLink } from '@/components/ui/button-link';
 import { CopyButton } from '@/components/ui/copy-button';
 import { Dialog } from '@/components/ui/modal';
+import { useDisplayAddress } from '@/components/wallet/wallet-link';
 import { TILE_BOX, TILE_LABEL } from './tile-styles';
 
 /**
@@ -22,6 +23,8 @@ export function AddCash({
   tokenSymbol: string;
 }) {
   const [open, setOpen] = useState(false);
+  // The account's wallet, else the one CONNECTED in this browser (the chip's wallet): never "connect a wallet" for a connected one.
+  const { address: shown, settling } = useDisplayAddress(address);
   return (
     <>
       <button
@@ -42,15 +45,15 @@ export function AddCash({
         description="Send money to your own wallet from another wallet or an exchange."
         fullScreenOnPhone
       >
-        {address ? (
+        {shown ? (
           <div className="space-y-6">
             <div className="flex flex-col items-center gap-3">
-              <QrCode value={address} label="QR code of your wallet address" size={176} />
+              <QrCode value={shown} label="QR code of your wallet address" size={176} />
               <div className="flex max-w-full items-center gap-1">
                 <p className="min-w-0 break-all text-center font-mono text-caption text-text">
-                  {address}
+                  {shown}
                 </p>
-                <CopyButton value={address} label="wallet address" touch />
+                <CopyButton value={shown} label="wallet address" touch />
               </div>
             </div>
 
@@ -85,6 +88,10 @@ export function AddCash({
               </ButtonLink>
             </div>
           </div>
+        ) : settling ? (
+          <p role="status" className="text-body text-text-muted">
+            Loading…
+          </p>
         ) : (
           <div className="space-y-4">
             <p className="text-body text-text-muted">

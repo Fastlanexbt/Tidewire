@@ -8,7 +8,7 @@ export const NAV_SECTIONS = [
   { id: 'problem', label: 'The problem' },
   { id: 'how-it-works', label: 'How it works' },
   { id: 'features', label: 'Features' },
-  { id: 'story', label: 'In practice' },
+  { id: 'individual', label: 'For individuals' },
   { id: 'faq', label: 'FAQ' },
 ] as const;
 
@@ -16,7 +16,9 @@ export const NAV_SECTIONS = [
 export const LANDING_SECTION_IDS = [
   'top',
   ...NAV_SECTIONS.map((section) => section.id),
+  'control',
   'fees',
+  'built-for',
   'built-on-qie',
 ] as const;
 

@@ -1,11 +1,11 @@
 'use client';
 
 import { Button } from '@/components/ui/primitives';
-import { useWalletNetwork } from '@/lib/wallet/use-wallet-network';
+import { useWalletConnection } from '@/lib/wallet/use-wallet-connection';
 
 /** Shown across the whole app while the connected wallet is on another network than QIE Mainnet. */
 export function NetworkBanner() {
-  const net = useWalletNetwork();
+  const net = useWalletConnection();
   if (!net.wrongNetwork) return null;
   return (
     <div
@@ -26,7 +26,7 @@ export function NetworkBanner() {
           busy={net.switching}
           onClick={() => void net.switchNetwork()}
         >
-          Switch network
+          Switch to {net.networkName}
         </Button>
       </div>
     </div>

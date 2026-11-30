@@ -6,6 +6,7 @@ import { EmptyState, ErrorState } from '@/components/ui/empty-state';
 import { buttonClass } from '@/components/ui/button-styles';
 import { api, errorMessage } from '@/lib/api-client';
 import type { HistoryPageView } from '@/lib/api';
+import { useConfirmingEntries } from '@/lib/confirm/use-confirming-entries';
 import { EMPTY_TEXT, HISTORY_PAGE_SIZE } from './history-labels';
 import { HistoryHeading, HistoryRow } from './history-row';
 
@@ -24,6 +25,8 @@ export function HistoryView({
   const [nextCursor, setNextCursor] = useState(initial.nextCursor);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Rows that say "Confirming on QIE" are checked every few seconds and turn Completed (or Failed) on their own.
+  const progress = useConfirmingEntries(rows, setRows);
 
   async function loadMore() {
     if (!nextCursor || loading) return;
@@ -56,7 +59,7 @@ export function HistoryView({
         <HistoryHeading />
         <ul className="divide-y divide-border">
           {rows.map((entry) => (
-            <HistoryRow key={entry.key} entry={entry} />
+            <HistoryRow key={entry.key} entry={entry} progress={progress[entry.key]} />
           ))}
         </ul>
       </div>

@@ -4,8 +4,8 @@ import { SubPageHeader } from '@/components/app/sub-page-header';
 import { isSendMode, MODE_TEXT } from '@/components/send/send-modes';
 import { SendMoney } from '@/components/send/send-money';
 import type { SendConfig } from '@/components/send/send-money';
-import { ButtonLink } from '@/components/ui/button-link';
-import { EmptyState, ErrorState } from '@/components/ui/empty-state';
+import { ErrorState } from '@/components/ui/empty-state';
+import { WalletRequired } from '@/components/wallet/wallet-link';
 import { requireUser, walletsFor } from '@/lib/server/require-session';
 
 export const dynamic = 'force-dynamic';
@@ -33,22 +33,6 @@ export default async function SendFormPage({ params }: { params: Promise<{ mode:
   const linkedWallets = (await walletsFor(signedIn))
     .filter((w) => w.verified)
     .map((w) => w.address);
-  if (linkedWallets.length === 0) {
-    return (
-      <div className="mx-auto max-w-2xl">
-        <SubPageHeader title={title} backHref="/send" />
-        <EmptyState
-          title="Connect a wallet first"
-          description="Money is sent from your own wallet. Connect QIE Wallet or MetaMask, then come back."
-          action={
-            <ButtonLink href="/onboarding" size="lg">
-              Connect a wallet
-            </ButtonLink>
-          }
-        />
-      </div>
-    );
-  }
   let config: SendConfig;
   try {
     const payout = await signedIn.deps.payoutConfig();
@@ -72,7 +56,10 @@ export default async function SendFormPage({ params }: { params: Promise<{ mode:
   return (
     <div className="mx-auto max-w-2xl">
       <SubPageHeader title={title} backHref="/send" />
-      <SendMoney mode={sendMode} config={config} linkedWallets={linkedWallets} />
+      {/* A wallet that is connected but not linked gets "Link this wallet", never "Connect a wallet". */}
+      <WalletRequired linked={linkedWallets} what="send money">
+        <SendMoney mode={sendMode} config={config} linkedWallets={linkedWallets} />
+      </WalletRequired>
     </div>
   );
 }

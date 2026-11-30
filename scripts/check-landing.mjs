@@ -40,6 +40,7 @@ for (const [label, width, height] of [
   ['1280', 1280, 900],
   ['768', 768, 1024],
   ['375', 375, 812],
+  ['320', 320, 640],
 ]) {
   console.log(`\n== ${label}px`);
   const context = await browser.newContext({
@@ -118,8 +119,9 @@ for (const [label, width, height] of [
     'solution',
     'how-it-works',
     'features',
+    'individual',
+    'control',
     'fees',
-    'story',
     'built-for',
     'built-on-qie',
     'faq',
@@ -128,7 +130,12 @@ for (const [label, width, height] of [
     const el = page.locator(`#${id}`);
     await el.scrollIntoViewIfNeeded();
     await sleep(900);
-    if (['problem', 'how-it-works', 'features', 'story', 'faq'].includes(id) || width === 1280)
+    // No section may be wider than the screen (a long contract address or a wide card would show up here).
+    check(
+      await el.evaluate((node, w) => node.scrollWidth <= w + 1, width),
+      `#${id} fits the ${width}px screen`,
+    );
+    if (['problem', 'how-it-works', 'features', 'individual', 'faq'].includes(id) || width === 1280)
       await el.screenshot({
         path: path.join(
           OUT,
@@ -136,6 +143,18 @@ for (const [label, width, height] of [
         ),
       });
   }
+  // The full-length contract address and every card must wrap inside the screen, and the page must still not scroll sideways.
+  check(
+    await page.evaluate(() => {
+      const proof = document.querySelector('[data-testid="live-proof"]');
+      return !!proof && proof.scrollWidth <= proof.clientWidth + 1;
+    }),
+    'the live-proof card (the full contract address) wraps inside its card',
+  );
+  check(
+    await page.evaluate((w) => document.documentElement.scrollWidth <= w + 1, width),
+    'still no horizontal overflow after scrolling the whole page',
+  );
   await page.evaluate(() =>
     window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }),
   );

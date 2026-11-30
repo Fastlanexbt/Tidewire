@@ -4,8 +4,19 @@ import {
   createSyncClient,
   findDeployment,
 } from '@tidewire/chain';
-import { syncIsOlderThan, syncOnce } from '@tidewire/core/sync';
-import type { SyncDeps, SyncResult, SyncTrigger } from '@tidewire/core/sync';
+import {
+  confirmBatchFromChain,
+  confirmPaymentFromChain,
+  syncIsOlderThan,
+  syncOnce,
+} from '@tidewire/core/sync';
+import type {
+  BatchConfirmation,
+  PaymentConfirmation,
+  SyncDeps,
+  SyncResult,
+  SyncTrigger,
+} from '@tidewire/core/sync';
 import { authDb } from '@tidewire/core/system';
 import { after } from 'next/server';
 import { webEnv } from '../env';
@@ -16,21 +27,26 @@ import { webEnv } from '../env';
  *
  *   /api/internal/sync   cron (once a day), the GitHub pinger (every 15 minutes) or an external scheduler: the big budget
  *   the status route     while a checkout waits for its payment: a few seconds, at most one sync per ~3 s in total
- *   signed-in pages      when the last good sync is older than a minute: in the background, after the page is sent
+ *   signed-in pages      when the last good sync is older than 20 seconds: in the background, after the page is sent
  *   (tests and scripts   call `syncOnce` directly)
  */
 
 export const SYNC_BUDGETS = {
   /** The pinger, the daily cron and the admin button. */
-  internal: { maxBlocks: 100_000, maxMs: 50_000 },
+  internal: { maxBlocks: 100_000, maxMs: 50_000, minIntervalMs: 5_000 },
   /** A checkout or receipt waiting for confirmation: small and fast, and spaced out by the lease. */
   status: { maxBlocks: 5_000, maxMs: 6_000, minIntervalMs: 3_000, periodic: false },
   /** A signed-in page found the sync stale. */
   page: { maxBlocks: 20_000, maxMs: 20_000 },
 } as const;
 
-/** A signed-in page triggers a background sync when the last good one is older than this. */
-export const PAGE_SYNC_STALE_MS = 60_000;
+/**
+ * A signed-in page triggers a background sync when the last good one is older than this. 20 seconds (was 60; founder decision
+ * 29 Nov 2026): the GitHub pinger turned out to run only every 35 to 62 minutes, so page loads are what keeps the sync fresh.
+ * It is cheap to call this often: the check is one indexed read of the `SyncLock` row, a sync that finds the chain unchanged
+ * reads one block number and one `getLogs`, and the lease lets only one sync run at a time across every caller.
+ */
+export const PAGE_SYNC_STALE_MS = 20_000;
 
 const log = (message: string, fields: Record<string, unknown> = {}) =>
   console.log(
@@ -87,6 +103,21 @@ export async function runSync(
   return syncOnce(deps, { trigger, ...budget });
 }
 
+/**
+ * The fast confirmation (CLAUDE.md rule 4): look at one payment's (or batch's) reported transaction on the chain NOW and, once
+ * it is `CONFIRMATIONS` blocks deep, apply its router events through the indexer's own entry point. The caller has already
+ * authorized the request. Null when there is no router for this chain (nothing can be read).
+ */
+export async function confirmPaymentNow(paymentId: string): Promise<PaymentConfirmation | null> {
+  const deps = getSyncDeps();
+  return deps ? confirmPaymentFromChain(deps, paymentId) : null;
+}
+
+export async function confirmBatchNow(batchId: string): Promise<BatchConfirmation | null> {
+  const deps = getSyncDeps();
+  return deps ? confirmBatchFromChain(deps, batchId) : null;
+}
+
 /** For the public status route: a short sync that never throws and never holds the response for long. */
 export async function syncForStatusPoll(): Promise<void> {
   try {
@@ -98,7 +129,7 @@ export async function syncForStatusPoll(): Promise<void> {
 
 /**
  * For signed-in pages: after the response is sent (Next's `after`, which Vercel keeps the function alive for), sync if the
- * last good sync is older than a minute. The page itself never waits for it.
+ * last good sync is older than PAGE_SYNC_STALE_MS (20 s). The page itself never waits for it.
  */
 export function syncInBackgroundIfStale(): void {
   after(async () => {

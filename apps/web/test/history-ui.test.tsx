@@ -30,6 +30,7 @@ function entry(over: Partial<HistoryEntryView> = {}): HistoryEntryView {
     chainId: 1990,
     status: 'COMPLETED',
     txHash: HASH,
+    failureCode: null,
     ...over,
   };
 }
@@ -124,6 +125,24 @@ describe('a history row', () => {
   it('shows Pending and Failed in words, with the same badges as the Payments page', () => {
     expect(row(entry({ status: 'SETTLING' }))).toContain('Confirming on QIE');
     expect(row(entry({ status: 'FAILED' }))).toContain('Failed');
+  });
+
+  it('says WHY a payment failed, in words, right in the row', () => {
+    const reverted = row(entry({ status: 'FAILED', failureCode: 'reverted' }));
+    expect(reverted).toContain('The network rejected this transaction');
+    expect(row(entry({ status: 'FAILED', failureCode: 'tx_not_found' }))).toContain(
+      'never confirmed this transaction',
+    );
+    expect(row(entry({ status: 'UNDER_REVIEW', failureCode: 'settlement_mismatch' }))).toContain(
+      'under review',
+    );
+    // A payment that did not fail never shows a reason, whatever the code says.
+    expect(row(entry({ status: 'COMPLETED', failureCode: 'reverted' }))).not.toContain(
+      'rejected this transaction',
+    );
+    expect(row(entry({ status: 'FAILED', failureCode: null }))).not.toContain(
+      'rejected this transaction',
+    );
   });
 
   it('has no explorer link on the local chain (there is no explorer there)', () => {

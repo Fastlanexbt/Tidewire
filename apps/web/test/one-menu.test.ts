@@ -36,7 +36,6 @@ describe('one shared menu overlay', () => {
     const sheetTriggers = [
       path.join('components', 'app', 'app-shell.tsx'), // the phone tab bar's "More" sheet
       path.join('components', 'home', 'add-cash.tsx'),
-      path.join('components', 'home', 'hero-balance.tsx'), // the "Assets" sheet
     ].sort();
     const popups = usersOf(/aria-haspopup=/).filter((f) => f !== POPOVER);
     expect(popups.sort()).toEqual(sheetTriggers);

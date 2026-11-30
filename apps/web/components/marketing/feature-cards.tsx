@@ -153,7 +153,7 @@ const FEATURES = [
   },
   {
     title: 'Pay with QIE',
-    body: 'A payer holding QIE swaps to exactly the dollars needed at checkout, then pays. You still receive exact QUSDC.',
+    body: 'A payer holding QIE can swap to dollars at checkout on invoices and payment links, then pay. You still receive exact QUSDC.',
     Diagram: SwapDiagram,
   },
   {

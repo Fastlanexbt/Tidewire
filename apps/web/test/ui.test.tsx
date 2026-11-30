@@ -204,7 +204,7 @@ describe('landing page', () => {
     expect(html).toContain('See how it works');
     // The hero paragraph, word for word.
     expect(html.replace(/\s+/g, ' ')).toContain(
-      'Invoice global clients and pay your team anywhere, in QUSDC on QIE. Payments settle in seconds, you see every fee before you confirm and Tidewire never holds your money.',
+      'Invoice clients, send money and get paid in QUSDC, a digital dollar on QIE. Payments settle in seconds, you see every fee before you confirm, and your keys stay on your device.',
     );
     // No "digital dollars" and no "Open your account" left on the landing page or in the footer.
     expect(html).not.toContain('digital dollars');
@@ -214,8 +214,9 @@ describe('landing page', () => {
       'solution',
       'how-it-works',
       'features',
+      'individual',
+      'control',
       'fees',
-      'story',
       'built-for',
       'built-on-qie',
       'faq',
@@ -223,15 +224,18 @@ describe('landing page', () => {
       expect(html).toContain(`id="${section}"`);
     }
     expect(html).toContain('Create an invoice');
-    expect(html).toContain('Your client pays');
-    expect(html).toContain('Funds reach your wallet');
+    expect(html).toContain('Your client pays in QUSDC');
+    expect(html).toContain('You get the exact dollars, in seconds');
   });
 
-  it('"Built on QIE" lists QIE Wallet, QUSDC, QIEDEX, QIE ID and QIE Oracle', () => {
+  it('"Built on QIE" lists only what is true: QIE Wallet, QUSDC and QIEDEX, with QIE ID as a "Coming soon" line and no QIE Oracle', () => {
     const section = html.slice(html.indexOf('id="built-on-qie"'), html.indexOf('id="faq"'));
-    for (const name of ['QIE Wallet', 'QUSDC', 'QIEDEX', 'QIE ID', 'QIE Oracle']) {
+    for (const name of ['QIE Wallet', 'QUSDC', 'QIEDEX']) {
       expect(section, name).toContain(name);
     }
+    expect(section).toContain('Coming soon: QIE ID names');
+    expect(section).not.toContain('QIE Oracle');
+    expect(html).not.toMatch(/QIE Oracle|oracle/i);
   });
 
   it('the footer carries the non-custodial disclaimer', () => {

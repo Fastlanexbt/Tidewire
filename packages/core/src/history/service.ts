@@ -39,6 +39,8 @@ export interface HistoryEntry {
   /** A PaymentStatus for SENT and RECEIVED, a PaymentLinkStatus for REQUEST. */
   status: PaymentStatus | PaymentLinkStatus;
   txHash: string | null;
+  /** Why a FAILED or UNDER_REVIEW payment ended that way (`reverted`, `tx_not_found`, ...); null otherwise and for requests. */
+  failureCode: string | null;
 }
 
 export interface HistoryPage {
@@ -113,6 +115,7 @@ function fromPayment(p: PaymentWithParty): HistoryEntry & { id: string } {
     chainId: p.chainId,
     status: p.status,
     txHash: p.txHash,
+    failureCode: p.failureCode,
   };
 }
 
@@ -156,6 +159,7 @@ export async function listHistory(ctx: Ctx, query: HistoryQuery): Promise<Histor
       chainId: 0,
       status: l.status,
       txHash: null,
+      failureCode: null,
     })),
   ].sort((a, b) => b.at.getTime() - a.at.getTime() || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
 

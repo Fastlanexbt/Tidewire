@@ -1,13 +1,17 @@
 'use client';
 
 import { formatAmount, maxSendableUnits, mulBps } from '@tidewire/core/money';
-import { useAccount } from 'wagmi';
 import { InfoRow, RowList } from '@/components/app/list-rows';
-import { usePayerBalances } from '@/components/checkout/use-balances';
 import { MoneyInput } from '@/components/ui/money-input';
-import { Button, TextField } from '@/components/ui/primitives';
+import { Alert, Button, TextField } from '@/components/ui/primitives';
+import { ConnectionSkeleton } from '@/components/wallet/connection-skeleton';
+import { WalletBalances } from '@/components/wallet/wallet-balances';
 import { WalletConnectButton } from '@/components/wallet/wallet-connect-button';
-import { useWalletNetwork } from '@/lib/wallet/use-wallet-network';
+import { WrongNetworkNotice } from '@/components/wallet/wrong-network';
+import { useWalletBalances } from '@/lib/wallet/balances/use-wallet-balances';
+import { formatQie } from '@/lib/wallet/balances/format';
+import { SWAP_GAS_RESERVE_WEI } from '@tidewire/core/swap';
+import { useWalletConnection } from '@/lib/wallet/use-wallet-connection';
 import { MODE_TEXT } from './send-modes';
 import type { SendMode } from './send-modes';
 
@@ -18,7 +22,6 @@ import type { SendMode } from './send-modes';
  */
 export function SendForm({
   mode,
-  tokenAddress,
   tokenSymbol,
   feeBps,
   to,
@@ -45,10 +48,12 @@ export function SendForm({
   onNote: (note: string) => void;
   onContinue: () => void;
 }) {
-  const { address, status } = useAccount();
-  const net = useWalletNetwork();
-  const { balances } = usePayerBalances(address, tokenAddress);
-  const balance = balances?.qusdc ?? null;
+  const net = useWalletConnection(); // the one wallet connection every screen reads
+  // The same balances every screen shows (one shared hook, following the wallet the chip shows).
+  const { snapshot } = useWalletBalances();
+  const balance = snapshot ? (snapshot.tokenUnits ?? 0n) : null;
+  // Sending takes QUSDC; the network fee is paid in QIE, so a wallet with no QIE cannot send even with QUSDC.
+  const noFeeQie = snapshot !== null && snapshot.qieWei < SWAP_GAS_RESERVE_WEI;
   const needed = amountUnits === null ? null : amountUnits + mulBps(amountUnits, feeBps);
   const tooMuch = balance !== null && needed !== null && needed > balance;
   const max = balance === null ? null : maxSendableUnits(balance, feeBps);
@@ -67,10 +72,12 @@ export function SendForm({
         <InfoRow label="Asset">{tokenSymbol}</InfoRow>
         <InfoRow label="Network">{net.networkName}</InfoRow>
         <InfoRow label="Available balance">
-          {status !== 'connected' ? (
-            <span className="text-text-muted">Connect a wallet</span>
+          {net.settling ? (
+            <span className="text-text-muted">Loading…</span>
+          ) : !net.connected ? (
+            <span className="text-text-muted">Not connected</span>
           ) : balance === null ? (
-            'Unavailable'
+            'Loading…'
           ) : (
             <span aria-live="polite" className="t-amount">
               {formatAmount(balance)} {tokenSymbol}
@@ -78,7 +85,19 @@ export function SendForm({
           )}
         </InfoRow>
       </RowList>
-      {status !== 'connected' ? (
+      <WalletBalances variant="list" />
+      {noFeeQie ? (
+        <Alert tone="warning">
+          You need a little QIE (at least {formatQie(SWAP_GAS_RESERVE_WEI)}) to pay the network fee
+          of a payment. Max keeps the fee for the amount, but QIE itself cannot be taken from QUSDC:
+          get QIE first.
+        </Alert>
+      ) : null}
+      {net.settling ? (
+        <ConnectionSkeleton />
+      ) : net.wrongNetwork ? (
+        <WrongNetworkNotice net={net} />
+      ) : !net.connected ? (
         <WalletConnectButton
           allowCreate
           action={{ label: (name) => `Connect ${name}`, run: async () => undefined }}

@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LinkRow, RowList } from '@/components/app/list-rows';
 import { SubPageHeader } from '@/components/app/sub-page-header';
 import { ActionTiles } from '@/components/home/action-tiles';
@@ -15,6 +15,23 @@ import type { HistoryEntryView, WalletHomeView } from '@/lib/api';
 
 /** The Individual home, its sub-page pattern, Add cash and the Send/Receive text, rendered as the person sees them. */
 
+// The wallet connection (wagmi) is not available in a static render: these screens are drawn with no wallet connected. The balance states
+// themselves are tested in wallet-balances.test.tsx and lib/wallet/balances/balances.test.ts.
+vi.mock('@/lib/wallet/balances/use-wallet-balances', () => ({
+  useWalletBalances: () => ({
+    view: { kind: 'disconnected' },
+    address: null,
+    connected: false,
+    snapshot: null,
+    tokenSymbol: 'QUSDC',
+    refresh: () => undefined,
+  }),
+  refreshWalletBalances: () => undefined,
+}));
+vi.mock('@/components/wallet/wallet-link', () => ({
+  useDisplayAddress: (primary: string | null) => ({ address: primary, settling: false }),
+}));
+
 const ADDRESS = '0x1234567890abcdef1234567890abcdef12345678';
 const wallet = (over: Partial<WalletHomeView> = {}): WalletHomeView => ({
   primary: { address: ADDRESS, label: 'QIE Wallet', chainId: 1990 },
@@ -27,50 +44,17 @@ const wallet = (over: Partial<WalletHomeView> = {}): WalletHomeView => ({
 const html = (node: React.ReactNode) => renderToStaticMarkup(<ToastProvider>{node}</ToastProvider>);
 
 describe('the hero balance card', () => {
-  it('shows "Total balance", a "USD" figure, an eye button and the Assets pill', () => {
-    const out = html(<HeroBalance view={wallet()} />);
-    expect(out).toContain('Total balance');
-    expect(out).toMatch(/USD<\/span><span[^>]*>12\.50</);
-    expect(out).toContain('aria-label="Hide balance"');
-    expect(out).toMatch(/aria-haspopup="dialog"[^>]*>Assets/);
-  });
-
-  it('the Assets sheet lists QUSDC and QIE with their balances', () => {
-    const out = html(<HeroBalance view={wallet()} />);
-    expect(out).toContain('Assets');
-    expect(out).toContain('What your wallets hold on QIE Mainnet.');
-    expect(out).toContain('>QUSDC<');
-    expect(out).toContain('12.50');
-    expect(out).toContain('>QIE<');
-    expect(out).toContain('3.2100');
-    expect(out).toContain('QIE pays the network fee of each transaction.');
-  });
-
-  it('a balance that could not be read is "Unavailable", never zero', () => {
-    const out = html(<HeroBalance view={wallet({ qusdc: null, qie: null })} />);
-    expect(out.match(/Unavailable/g)?.length).toBeGreaterThanOrEqual(3); // the figure and both sheet rows
-    expect(out).not.toContain('0.00');
-  });
-
-  it('says how many wallets the balances add up across', () => {
-    expect(html(<HeroBalance view={wallet({ walletCount: 2 })} />)).toContain(
-      'across your 2 wallets',
-    );
-    expect(html(<HeroBalance view={wallet()} />)).not.toContain('across your');
-  });
-
-  it('with no wallet it shows USD 0.00, says why and offers a clear "Connect a wallet" button (and no Assets pill)', () => {
+  it('is the shared balance display: "Total balance", the hide/show eye, and (with no wallet connected or linked) the connect prompt', () => {
     const out = html(
       <HeroBalance view={wallet({ primary: null, walletCount: 0, qusdc: null, qie: null })} />,
     );
-    expect(out).toMatch(/USD<\/span><span[^>]*>0\.00</);
+    expect(out).toContain('Total balance');
     expect(out).toContain('Connect QIE Wallet or MetaMask to see your balance');
     expect(out).toMatch(/href="\/onboarding"[^>]*>Connect a wallet</);
+    // No more Assets pill and sheet: the two assets are listed on the card itself (see wallet-balances.test.tsx).
     expect(out).not.toMatch(/aria-haspopup="dialog"[^>]*>Assets/);
-    expect(out).not.toContain('Unavailable');
   });
 });
-
 describe('the action tiles', () => {
   it('are Send, Receive, Swap and Add cash, each with its label under a rounded square', () => {
     const out = html(<ActionTiles address={ADDRESS} tokenSymbol="QUSDC" />);
@@ -139,6 +123,7 @@ const entry = (over: Partial<HistoryEntryView> = {}): HistoryEntryView => ({
   chainId: 1990,
   status: 'COMPLETED',
   txHash: null,
+  failureCode: null,
   ...over,
 });
 

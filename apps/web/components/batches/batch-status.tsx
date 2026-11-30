@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { ConfirmStatus } from '@/components/app/confirm-status';
 import { StatusBadge } from '@/components/app/status-badge';
 import type { PaymentStatus } from '@/components/app/status-badge';
 import { TxLink } from '@/components/app/tx-link';
@@ -9,7 +10,14 @@ import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/table';
 import { Alert, Button } from '@/components/ui/primitives';
 import { api } from '@/lib/api-client';
 import type { BatchDetailView } from '@/lib/api';
+import { describeConfirmation } from '@/lib/confirm/describe';
+import { useTxConfirmation } from '@/lib/confirm/use-confirmation';
+import type { ConfirmResponse } from '@/lib/confirm/use-confirmation';
 import { failureText, shortAddress } from '@/lib/format';
+
+interface BatchConfirmResponse extends ConfirmResponse {
+  batch: BatchDetailView;
+}
 
 const POLL_MS = 3000;
 const DONE = new Set(['COMPLETED', 'FAILED', 'CANCELLED']);
@@ -22,9 +30,19 @@ const DONE = new Set(['COMPLETED', 'FAILED', 'CANCELLED']);
 export function BatchStatus({ initial, onNew }: { initial: BatchDetailView; onNew: () => void }) {
   const [batch, setBatch] = useState(initial);
   const over = DONE.has(batch.status) && batch.counts.open === 0;
+  const settling = batch.status === 'SETTLING';
+
+  // While the one transaction is confirming, ask the server where it is (it reads the chain itself and applies the chain's
+  // own events once they are 3 blocks deep); the plain refresh below is for every other open state.
+  const { progress, elapsedMs } = useTxConfirmation<BatchConfirmResponse>({
+    url: `/api/v1/batches/${initial.id}/confirm`,
+    active: settling,
+    onResult: (response) => setBatch(response.batch),
+  });
+  const view = describeConfirmation({ status: batch.status, progress, elapsedMs });
 
   useEffect(() => {
-    if (over) return;
+    if (over || settling) return;
     let cancelled = false;
     const poll = async () => {
       try {
@@ -39,7 +57,7 @@ export function BatchStatus({ initial, onNew }: { initial: BatchDetailView; onNe
       cancelled = true;
       clearInterval(timer);
     };
-  }, [initial.id, over]);
+  }, [initial.id, over, settling]);
 
   const total = batch.lines.length;
   return (
@@ -75,12 +93,16 @@ export function BatchStatus({ initial, onNew }: { initial: BatchDetailView; onNe
               ? 'This batch did not complete. Nothing was paid unless a line below says Completed.'
               : 'This batch was cancelled. Nothing was sent.'}
           </Alert>
+        ) : settling ? (
+          <>
+            <Alert tone="info">
+              {batch.counts.completed} of {total} completed.
+            </Alert>
+            <ConfirmStatus view={view} txHash={null} />
+          </>
         ) : (
           <Alert tone="info">
             {batch.counts.completed} of {total} completed.
-            {batch.status === 'SETTLING'
-              ? ' Confirming on QIE: this usually takes a few seconds.'
-              : ''}
           </Alert>
         )}
         {batch.txHash ? (

@@ -1,10 +1,13 @@
+import { addressUrl, findDeployment } from '@tidewire/chain';
+import { QIE_MAINNET_CHAIN_ID } from '@tidewire/config/chains';
 import { ExternalButtonLink } from '@/components/ui/button-link';
+import { repoHref } from '@/lib/footer-config';
 import { QIE_WALLET_URL } from '@/lib/wallet/connectors';
 import { Icon, IconTile, Section } from './landing-ui';
 import type { IconName, TileTone } from './landing-ui';
 import { Reveal } from './reveal';
 
-/** "Built for" (who it serves) and "Built on QIE" (which QIE components it uses). */
+/** "Built for" (who the Business account serves) and "Built on QIE" (the QIE parts it uses, and the live proof). */
 
 const AUDIENCES: { tone: TileTone; icon: IconName; title: string; points: string[] }[] = [
   {
@@ -33,7 +36,7 @@ const AUDIENCES: { tone: TileTone; icon: IconName; title: string; points: string
     title: 'Small businesses selling globally',
     points: [
       'Payment links for a fixed amount',
-      'Customers pay in QUSDC, or in QIE',
+      'Customers pay in QUSDC, or swap from QIE at checkout',
       'Collected, paid out and fees at a glance',
     ],
   },
@@ -41,7 +44,11 @@ const AUDIENCES: { tone: TileTone; icon: IconName; title: string; points: string
 
 export function BuiltFor() {
   return (
-    <Section id="built-for" eyebrow="Built for" title="People who work across borders.">
+    <Section
+      id="built-for"
+      eyebrow="Business account"
+      title="Built for people who work across borders."
+    >
       <ul className="grid gap-5 md:grid-cols-3">
         {AUDIENCES.map((audience, index) => (
           <li key={audience.title}>
@@ -68,10 +75,14 @@ export function BuiltFor() {
   );
 }
 
+/**
+ * The three QIE parts Tidewire really uses today. The QIE Oracle is NOT listed (its feed is stale and the network-fee estimate uses
+ * the QIEDEX price), and QIE ID is only a roadmap line below, never a card (no resolver exists yet).
+ */
 const QIE_PARTS = [
   {
     name: 'QIE Wallet',
-    body: 'Sign in with QIE Wallet and approve payments in it. MetaMask works too.',
+    body: 'Connect QIE Wallet or any EVM wallet, or create a wallet in your browser.',
   },
   {
     name: 'QUSDC',
@@ -79,28 +90,24 @@ const QIE_PARTS = [
   },
   {
     name: 'QIEDEX',
-    body: 'A payer who only holds QIE can swap to dollars at checkout, and you still receive exact dollars.',
-  },
-  {
-    name: 'QIE ID',
-    body: 'Pay a name instead of a long address. @handles work first; QIE ID names follow once QIE publishes its resolver.',
-  },
-  {
-    name: 'QIE Oracle',
-    body: 'A live QIE price turns the network fee into a dollar estimate before you confirm.',
+    body: 'A payer holding QIE can swap to dollars at checkout on invoices and payment links.',
   },
 ];
 
 export function BuiltOnQie() {
+  // Never throws: without a recorded mainnet deployment the proof simply has no contract line.
+  const router = findDeployment(QIE_MAINNET_CHAIN_ID)?.router;
+  const contractUrl = router ? addressUrl(QIE_MAINNET_CHAIN_ID, router) : null;
+  const repo = repoHref();
   return (
     <Section
       id="built-on-qie"
       tone="dark"
       eyebrow="Built on QIE"
-      title="Settled on QIE Mainnet, where blocks take a few seconds."
-      intro="Tidewire uses the QIE ecosystem end to end, and fees stay small."
+      title="A payments app, live on QIE Mainnet."
+      intro="Tidewire is an app built on QIE. Payments settle in a few seconds, and the fees stay small."
     >
-      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="grid gap-4 md:grid-cols-3">
         {QIE_PARTS.map((part, index) => (
           <li key={part.name}>
             <Reveal delay={index * 90} className="h-full">
@@ -114,10 +121,64 @@ export function BuiltOnQie() {
           </li>
         ))}
       </ul>
-      <div className="mt-10">
+
+      {/* The live proof: the real router contract on the explorer, and the source. */}
+      <Reveal delay={150} className="mt-4">
+        <div className="tw-card-dark" data-testid="live-proof">
+          <p className="t-eyebrow text-brand-200">Live proof</p>
+          <h3 className="mt-3 text-[20px] font-semibold tracking-tight text-text-inverse">
+            Live on QIE Mainnet
+          </h3>
+          <dl className="mt-4 space-y-4 text-body-lg text-brand-100">
+            {router ? (
+              <div>
+                <dt className="text-body text-brand-200">Payment router contract</dt>
+                <dd className="mt-1 break-all font-mono text-body text-text-inverse">
+                  {contractUrl ? (
+                    <a
+                      href={`${contractUrl}#code`}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      className="underline underline-offset-4 hover:text-brand-100"
+                    >
+                      {router}
+                    </a>
+                  ) : (
+                    router
+                  )}
+                </dd>
+                <dd className="mt-1 text-body text-brand-200">
+                  Verified on the QIE explorer: read the code that moves the money.
+                </dd>
+              </div>
+            ) : null}
+            {repo ? (
+              <div>
+                <dt className="text-body text-brand-200">Source code</dt>
+                <dd className="mt-1">
+                  <a
+                    href={repo}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="text-text-inverse underline underline-offset-4 hover:text-brand-100"
+                  >
+                    Open source on GitHub
+                  </a>
+                </dd>
+              </div>
+            ) : null}
+          </dl>
+        </div>
+      </Reveal>
+
+      <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-4">
         <ExternalButtonLink href={QIE_WALLET_URL} variant="white" size="lg">
           Get QIE Wallet
         </ExternalButtonLink>
+        {/* Roadmap, not a feature: nothing here resolves a QIE ID today. */}
+        <p className="text-caption text-brand-200">
+          Coming soon: QIE ID names, once QIE publishes a resolver.
+        </p>
       </div>
     </Section>
   );

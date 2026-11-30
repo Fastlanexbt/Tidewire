@@ -127,6 +127,30 @@ try {
   check('an unknown address is a real 404', res.status === 404, `${res.status}`);
 }
 
+// ── what the landing page claims (the honesty rewrite of 30 Nov 2026) ─────────────────────────────────────────────────────
+if (home) {
+  const text = home.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  check(
+    'the landing page is "a payments app built on QIE" and says nothing about the QIE Oracle',
+    text.includes('A payments app built on QIE') && !/oracle/i.test(text),
+  );
+  check(
+    'QIE ID is only a "Coming soon" line, and nothing says "sign in with QIE Wallet"',
+    text.includes('Coming soon: QIE ID names') && !/sign in with (a )?(QIE )?wallet/i.test(text),
+  );
+  check(
+    'the page sets Open Graph and Twitter text that matches it',
+    /<meta property="og:title" content="Tidewire: a payments app built on QIE"/.test(home.html) &&
+      /<meta name="twitter:card" content="summary"/.test(home.html) &&
+      /<meta name="twitter:title" content="Tidewire: a payments app built on QIE"/.test(home.html),
+  );
+  check(
+    'the live proof links the verified router contract and the repository',
+    /mainnet\.qie\.digital\/address\/0x30043743De382d54f03eA36236305ca06240F52d/.test(home.html) &&
+      /github\.com\/Fastlanexbt\/Tidewire/.test(home.html),
+  );
+}
+
 // ── security headers (on the landing page) ────────────────────────────────────────────────────────────────
 if (home) {
   const h = home.res.headers;
@@ -219,6 +243,31 @@ for (const path of ['/login', '/register']) {
       /\/login/.test(app.res.headers.get('location') ?? ''),
     `${app.res.status}`,
   );
+  // The Individual pages (a new account's first screens): an anonymous visitor is sent to /login, never shown a page or a 5xx.
+  // (A signed-in new account cannot be made by a read-only script: scripts/check-new-user.mjs does that on the local stack.)
+  for (const path of ['/home', '/send', '/send/address', '/receive', '/receive/request', '/swap']) {
+    const page = await get(path);
+    check(
+      `${path} sends an anonymous visitor to /login`,
+      [301, 302, 303, 307, 308].includes(page.res.status) &&
+        /\/login/.test(page.res.headers.get('location') ?? ''),
+      `${page.res.status}`,
+    );
+  }
+  // The fast-confirmation endpoints take POST only: a GET is refused (405) and nothing is read from the chain or changed.
+  const sample = '00000000-0000-4000-8000-000000000000';
+  for (const path of [
+    `/api/v1/payments/${sample}/confirm`,
+    `/api/v1/batches/${sample}/confirm`,
+    `/api/v1/public/payments/${sample}/confirm`,
+  ]) {
+    const probe = await get(path);
+    check(
+      `${path.replace(sample, '{id}')} is POST-only (a GET is refused)`,
+      probe.res.status === 405,
+      `${probe.res.status}`,
+    );
+  }
   const me = await get('/api/v1/me');
   check('/api/v1/me refuses an anonymous caller', me.res.status === 401, `${me.res.status}`);
   const sync = await get('/api/internal/sync'); // WITHOUT the secret: it must refuse (and does nothing)

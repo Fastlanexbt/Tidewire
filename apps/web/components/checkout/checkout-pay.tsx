@@ -2,10 +2,11 @@
 
 import { OWN_WALLET_MESSAGE, payerIsMerchant } from '@tidewire/core/checkout';
 import { formatAmount } from '@tidewire/core/money';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { useAccount, useDisconnect, usePublicClient, useWalletClient } from 'wagmi';
+import { useMemo, useState, useSyncExternalStore } from 'react';
+import { usePublicClient, useWalletClient } from 'wagmi';
 import { AddressDisplay } from '@/components/app/address-display';
 import { ConfirmationPanel } from '@/components/app/confirmation-panel';
+import { ConfirmStatus } from '@/components/app/confirm-status';
 import { FeeBreakdown } from '@/components/app/fee-breakdown';
 import { TxLink } from '@/components/app/tx-link';
 import { buttonClass } from '@/components/ui/button-styles';
@@ -13,10 +14,16 @@ import { Card } from '@/components/ui/card';
 import { Alert, Button } from '@/components/ui/primitives';
 import { PayWithQie, SwapDone } from './pay-with-qie';
 import { usePayerBalances } from './use-balances';
+import { ConnectionSkeleton } from '@/components/wallet/connection-skeleton';
 import { WalletConnectButton } from '@/components/wallet/wallet-connect-button';
+import { WrongNetworkNotice } from '@/components/wallet/wrong-network';
+import { useWalletConnection } from '@/lib/wallet/use-wallet-connection';
 import { api, ApiError, errorMessage } from '@/lib/api-client';
 import type { IntentView, PublicPaymentView } from '@/lib/api';
 import { buildCheckoutChecks } from '@/lib/checkout/checks';
+import { describeConfirmation } from '@/lib/confirm/describe';
+import { useTxConfirmation } from '@/lib/confirm/use-confirmation';
+import type { ConfirmResponse } from '@/lib/confirm/use-confirmation';
 import { failureText, shortAddress } from '@/lib/format';
 import { tokenNote } from '@/lib/token-info';
 import { appChainParams } from '@/lib/wallet/app-chain';
@@ -37,7 +44,10 @@ export interface CheckoutQuote {
   merchantAddress?: string | null;
 }
 
-const POLL_MS = 3000;
+interface PublicConfirmResponse extends ConfirmResponse {
+  payment: PublicPaymentView;
+}
+
 const TERMINAL_BAD = new Set(['FAILED', 'EXPIRED', 'CANCELLED', 'UNDER_REVIEW']);
 
 const STEP_TEXT: Record<PayoutStep, string> = {
@@ -97,8 +107,8 @@ export function CheckoutPay({
   /** A reusable payment link: after a completed payment the same page can pay again. */
   reusable?: boolean;
 }) {
-  const { address, chainId, status } = useAccount();
-  const { disconnect } = useDisconnect();
+  const net = useWalletConnection(); // the one wallet connection every screen reads (also the public pay pages)
+  const { address, disconnect } = net;
   const publicClient = usePublicClient();
   const { data: walletClient } = useWalletClient();
   const [running, setRunning] = useState<PayoutStep | null>(null);
@@ -121,7 +131,7 @@ export function CheckoutPay({
   const fee = (amount * BigInt(quote.feeBps)) / 10_000n;
   const note = tokenNote(quote.chainId, quote.token.address);
   const networkName = appChainParams().name;
-  const ready = status === 'connected' && address !== undefined && chainId === quote.chainId;
+  const ready = net.onChain && net.chainId === quote.chainId;
   // The payer's own balances: when QUSDC is short, Pay is held back and Pay with QIE (below) is offered in its place.
   const { balances, refresh: refreshBalances } = usePayerBalances(
     ready ? address : undefined,
@@ -132,28 +142,20 @@ export function CheckoutPay({
   const shortfall =
     !payingSelf && balances && balances.qusdc < amount ? amount - balances.qusdc : 0n;
 
-  // Live status every 3 s until the indexer completes the payment (or it ends badly).
+  // Every 2 s the server is asked where the transaction is (it reads the chain itself, shows 0/3 to 3/3 and applies the
+  // chain's own event once it is 3 blocks deep) until the payment is completed or ends badly.
   const done = live?.status === 'COMPLETED' || (live !== null && TERMINAL_BAD.has(live.status));
-  useEffect(() => {
-    if (!sent || done) return;
-    let cancelled = false;
-    const poll = async () => {
-      try {
-        const next = await api.get<PublicPaymentView>(
-          `/api/v1/public/payments/${sent.paymentId}?ref=${encodeURIComponent(sent.ref)}`,
-        );
-        if (!cancelled) setLive(next);
-      } catch {
-        // A missed poll is harmless; the next one tries again.
-      }
-    };
-    void poll();
-    const timer = setInterval(() => void poll(), POLL_MS);
-    return () => {
-      cancelled = true;
-      clearInterval(timer);
-    };
-  }, [sent, done]);
+  const { progress, elapsedMs } = useTxConfirmation<PublicConfirmResponse>({
+    url: sent ? `/api/v1/public/payments/${sent.paymentId}/confirm` : null,
+    body: sent ? { ref: sent.ref } : undefined,
+    active: sent !== null && !done,
+    onResult: (response) => setLive(response.payment),
+  });
+  const confirmView = describeConfirmation({
+    status: live?.status ?? 'SETTLING',
+    progress,
+    elapsedMs,
+  });
 
   async function pay() {
     if (!publicClient || !walletClient || !address) return;
@@ -261,10 +263,7 @@ export function CheckoutPay({
               {failureText(bad.failureCode, null) ?? 'This payment did not complete.'}
             </Alert>
           ) : (
-            <Alert tone="info">
-              Payment sent. Confirming on QIE. This usually takes a few seconds, and you can keep
-              this page open.
-            </Alert>
+            <ConfirmStatus view={confirmView} txHash={null} />
           )}
         </div>
         <p className="text-body">
@@ -340,7 +339,7 @@ export function CheckoutPay({
           merchantAddress: quote.merchantAddress,
           amountUnits: amount,
           walletReady: ready,
-          walletConnected: status === 'connected' && address !== undefined,
+          walletConnected: net.connected,
           networkName,
           payingSelf,
         })}
@@ -351,7 +350,11 @@ export function CheckoutPay({
         <Alert>{note.text}</Alert>
       ) : (
         <>
-          {!ready ? (
+          {net.settling ? (
+            <ConnectionSkeleton />
+          ) : !ready && net.wrongNetwork ? (
+            <WrongNetworkNotice net={net} />
+          ) : !ready ? (
             <div className="space-y-2">
               <p className="text-body text-text-muted">
                 Connect the wallet you pay from. We switch it to the QIE network if needed.
@@ -378,7 +381,7 @@ export function CheckoutPay({
                 {failure?.kind === 'rejected' ? 'Try again' : `Pay ${formatAmount(amount)} USD`}
               </Button>
               <p className="text-center text-caption text-text-muted">
-                Paying from {shortAddress(address)}.{' '}
+                Paying from {shortAddress(address ?? '')}.{' '}
                 <button
                   type="button"
                   className="underline underline-offset-2"

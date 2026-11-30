@@ -58,7 +58,8 @@ describe('footer config (apps/web/lib/footer-config.ts)', () => {
     expect(columns[0]?.links.map((l) => l.label)).toEqual([
       'How it works',
       'Features',
-      'One month with Tidewire',
+      'For individuals',
+      'What you control',
       'FAQ',
     ]);
     expect(columns[1]?.links.map((l) => l.label)).toEqual([
@@ -102,7 +103,7 @@ describe('footer config (apps/web/lib/footer-config.ts)', () => {
     }
   });
 
-  it('external links are https and the only external one is QIE Wallet while no mail address is set', () => {
+  it('external links are https and the only external one is QIE Wallet (the repository is the bottom bar icon)', () => {
     const external = links.filter((l) => /^https?:/.test(l.href));
     expect(external.every((l) => l.href.startsWith('https://'))).toBe(true);
     expect(external.map((l) => l.label)).toEqual(['Get QIE Wallet']);
@@ -119,12 +120,13 @@ describe('footer config (apps/web/lib/footer-config.ts)', () => {
     );
   });
 
-  it('the GitHub icon needs a non-empty REPO_URL', () => {
+  it('the GitHub icon needs a non-empty REPO_URL, and the repository (the README address) is set', () => {
     expect(repoHref('')).toBeNull();
     expect(repoHref('  ')).toBeNull();
     expect(repoHref('https://example.test/repo')).toBe('https://example.test/repo');
-    expect(REPO_URL).toBe('');
-    expect(renderToStaticMarkup(<SiteFooter />)).not.toContain('on GitHub');
+    expect(REPO_URL).toBe('https://github.com/Fastlanexbt/Tidewire');
+    expect(renderToStaticMarkup(<SiteFooter />)).toContain(`href="${REPO_URL}"`);
+    expect(renderToStaticMarkup(<SiteFooter />)).toContain('on GitHub');
   });
 
   it('every public page route has a page file, and the routes list matches the files', () => {
@@ -138,7 +140,7 @@ describe('the footer', () => {
   const html = renderToStaticMarkup(<SiteFooter />);
 
   it('shows the logo, tagline, white "Get started" pill, three headed columns and the bottom bar', () => {
-    expect(html).toContain('Invoice global clients and pay your team anywhere, in QUSDC on QIE.');
+    expect(html).toContain('A payments app built on QIE: invoice, send and get paid in QUSDC.');
     expect(html).toMatch(/<a [^>]*href="\/register"[^>]*>Get started<\/a>/);
     for (const heading of ['Product', 'Resources', 'Company']) {
       expect(html).toMatch(new RegExp(`<h2[^>]*>${heading}</h2>`));
@@ -171,13 +173,12 @@ describe('the phone menu (data and closed markup; open, Escape and focus run in 
       'The problem',
       'How it works',
       'Features',
-      'In practice',
+      'For individuals',
       'FAQ',
       'Docs',
       'Evidence',
     ]);
-    // The renamed item still points at the same section (the id did not change).
-    expect(onLanding.find((l) => l.label === 'In practice')?.href).toBe('#story');
+    expect(onLanding.find((l) => l.label === 'For individuals')?.href).toBe('#individual');
     expect(onLanding.slice(0, 5).every((l) => l.href.startsWith('#'))).toBe(true);
     expect(
       menuLinks(false)

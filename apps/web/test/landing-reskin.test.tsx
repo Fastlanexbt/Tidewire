@@ -3,7 +3,14 @@ import path from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import LandingPage from '@/app/page';
-import { HERO_IMAGE, HERO_IMAGE_FILE, heroImageAvailable, LIVE_PAYMENTS } from '@/lib/brand';
+import {
+  HERO_IMAGE,
+  HERO_IMAGE_FILE,
+  heroImageAvailable,
+  LIVE_PAYMENTS,
+  MAINNET_ROUTER,
+  REPO_URL,
+} from '@/lib/brand';
 
 /** The reskin (docs/TIDEWIRE_RESKIN_PROMPT.md): structure, honesty, tokens, motion and contrast of the landing page. */
 
@@ -13,15 +20,18 @@ const read = (p: string) => readFileSync(p, 'utf8');
 const html = renderToStaticMarkup(<LandingPage />);
 
 describe('landing sections, in the order of the brief', () => {
-  it('renders hero, problem, solution, how it works, features, story, built for, FAQ and the closing cards in order', () => {
+  it('renders hero, problem, solution, how it works, features, individual, control, fees, business, QIE proof, FAQ and the closing cards in order', () => {
     const order = [
       'id="top"',
       'id="problem"',
       'id="solution"',
       'id="how-it-works"',
       'id="features"',
-      'id="story"',
+      'id="individual"',
+      'id="control"',
+      'id="fees"',
       'id="built-for"',
+      'id="built-on-qie"',
       'id="faq"',
       'id="closing-title"',
     ].map((marker) => html.indexOf(marker));
@@ -29,9 +39,9 @@ describe('landing sections, in the order of the brief', () => {
     expect([...order].sort((a, b) => a - b)).toEqual(order);
   });
 
-  it('has four numbered steps, three problem cards, three solution cards and three feature cards', () => {
+  it('has three numbered steps, three problem cards, three solution cards and three feature cards', () => {
     const between = (a: string, b: string) => html.slice(html.indexOf(a), html.indexOf(b));
-    expect(between('id="how-it-works"', 'id="features"').match(/tw-step-dot/g)).toHaveLength(4);
+    expect(between('id="how-it-works"', 'id="features"').match(/tw-step-dot/g)).toHaveLength(3);
     expect(
       between('id="problem"', 'id="solution"').match(/class="tw-card tw-lift h-full"/g),
     ).toHaveLength(3);
@@ -49,9 +59,89 @@ describe('landing sections, in the order of the brief', () => {
     expect(faq).toContain('tw-faq-plus');
   });
 
-  it('the dashboard preview is labelled "Sample workspace" and the story says it is an illustration', () => {
+  it('the dashboard preview is labelled "Sample workspace", and no named example person is left', () => {
     expect(html).toContain('Sample workspace');
-    expect(html).toContain('An illustration with sample names and amounts');
+    expect(html).not.toMatch(/Maya|Northwind|One month with Tidewire/);
+  });
+});
+
+describe('the rewrite: every claim is true and nothing is overstated', () => {
+  const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+
+  it('is a payments app built on QIE: never infrastructure or a rail', () => {
+    expect(text).toContain('A payments app built on QIE');
+    expect(text).not.toMatch(/infrastructure|payment rail|\brails?\b/i);
+  });
+
+  it('the QIE Wallet card says what the app does, and nothing says "sign in with QIE Wallet"', () => {
+    expect(text).toContain(
+      'Connect QIE Wallet or any EVM wallet, or create a wallet in your browser.',
+    );
+    expect(text).not.toMatch(/sign in with (a )?(QIE )?wallet/i);
+  });
+
+  it('QIEDEX is described for invoices and payment links only, with no dollar limit and no claim for receipts', () => {
+    expect(text).toContain(
+      'A payer holding QIE can swap to dollars at checkout on invoices and payment links',
+    );
+    // No swap limit anywhere on the page (the old note said roughly $130 to $140 per swap, thin liquidity).
+    expect(/\$\s?1[34]\d\b|\b1[34]0\b|liquidity|per swap/i.exec(text)?.[0]).toBeUndefined();
+    // No sentence about swapping mentions a receipt (the receipt page has no swap).
+    const sentences = html
+      .replace(/<\/(li|p|h\d|dd|dt)>/g, '. ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .split(/(?<=\.)\s/);
+    const swapSentences = sentences.filter((s) => /\bswap/i.test(s));
+    expect(swapSentences.length).toBeGreaterThan(0);
+    for (const sentence of swapSentences) expect(sentence).not.toMatch(/receipt/i);
+  });
+
+  it('the QIE Oracle is not claimed anywhere, and QIE ID is only a small "Coming soon" line', () => {
+    expect(text).not.toMatch(/oracle/i);
+    const ids = [...text.matchAll(/QIE ID/g)];
+    expect(ids).toHaveLength(1);
+    expect(text).toContain('Coming soon: QIE ID names, once QIE publishes a resolver.');
+  });
+
+  it('the Individual section lists what the app does, with swap as one line', () => {
+    const section = text.slice(text.indexOf('For individuals'), text.indexOf('What you control'));
+    for (const part of [
+      'Pay an invoice or a payment link',
+      'Send to an address or an @handle',
+      'Request payment',
+      'Balances in one place',
+      'History with live status',
+      'You can also swap between QIE and QUSDC in the app.',
+    ]) {
+      expect(section, part).toContain(part);
+    }
+  });
+
+  it('what you control: keys on the device, fees first, and the published 0.5% / 0% / 1% cap', () => {
+    expect(text).toContain('Your keys stay on your device');
+    expect(text).toContain('Every fee is shown first');
+    const fees = text.slice(text.indexOf('Fees you can read in one line'));
+    expect(fees.slice(0, 400)).toMatch(/0\.5(0)?%/);
+    expect(fees.slice(0, 400)).toMatch(/\b0(\.00)?%/);
+    expect(fees.slice(0, 400)).toMatch(/\b1(\.00)?%/);
+  });
+
+  it('the live proof links the real router contract on the explorer and the repository', () => {
+    const proof = html.slice(html.indexOf('data-testid="live-proof"'), html.indexOf('id="faq"'));
+    expect(proof).toContain('Live on QIE Mainnet');
+    expect(proof).toContain(`href="https://mainnet.qie.digital/address/${MAINNET_ROUTER}#code"`);
+    expect(proof).toContain(MAINNET_ROUTER);
+    expect(proof).toContain(`href="${REPO_URL}"`);
+    expect(proof).toContain('Open source on GitHub');
+  });
+
+  it('the page sets Open Graph and Twitter text that matches it (and no hard-coded domain)', () => {
+    const layout = read(path.join(web, 'app/layout.tsx'));
+    expect(layout).toContain('openGraph');
+    expect(layout).toContain("twitter: { card: 'summary'");
+    expect(layout).toContain('a payments app built on QIE');
+    expect(layout).not.toMatch(/https?:\/\/(?!localhost)/);
   });
 });
 

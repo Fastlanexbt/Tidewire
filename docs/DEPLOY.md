@@ -22,12 +22,13 @@ Who calls it, with which budget:
 |---|---|---|---|
 | `GET /api/internal/sync` | GitHub pinger every 15 min; Vercel cron once a day (04:00 UTC); any external scheduler | 50 s, 100,000 blocks | Needs `Authorization: Bearer <CRON_SECRET>` (constant-time compare). 401 without it, 503 if `CRON_SECRET` is not set |
 | `GET /api/v1/public/payments/{id}?ref=` (the checkout's status poll, every 3 s) | only while that payment is `AWAITING_FUNDING` or `SETTLING` | 6 s, 5,000 blocks, no periodic work | **At most one sync per ~3 s across all callers** (the lease's minimum interval), so strangers cannot hammer the RPC or the database |
-| Any signed-in `/app` page | when the last good sync is older than 60 s | 20 s, in the background after the page is sent (`after()`) | The page never waits for it |
+| Any signed-in `/app`, `/home` or Individual page | when the last good sync is older than **20 s** (was 60 s until 29 Nov 2026: the GitHub pinger turned out to run only every 35 to 62 minutes) | 20 s, in the background after the page is sent (`after()`) | The page never waits for it. The check is one primary-key read; a sync that finds nothing new is one block-number call plus one `getLogs`; the lease lets one sync run at a time |
+| `POST /api/v1/payments/{id}/confirm`, `/batches/{id}/confirm`, `/public/payments/{id}/confirm` (the fast confirmation) | every 2 s from the Send, batch and checkout screens while their transaction is confirming; every 4 s from History and Home for rows that say Confirming | reads the receipt of ONE transaction; no sync | Applies the transaction's own router events once it is `CONFIRMATIONS` blocks deep, through the indexer's entry point (CLAUDE.md rule 4). Idempotent with the indexer |
 | `pnpm dev` worker (local only) | continuous | n/a | Same indexer code; not used in production |
 
 Periodic work moved from pg-boss into `syncOnce`: reconcile payments stuck in `SETTLING` (every sync); expire payment intents (every sync); expire payment links, mark overdue invoices, delete old idempotency keys (at most every 10 minutes). There is **no notification or email queue to flush**: the `notify` jobs the state machine writes have no consumer (notifications are after the hackathon) and auth emails are sent inline.
 
-Every run that did work writes one row to `SyncRun` (time, trigger, blocks, events, duration, error; newest 300 kept); `/api/health` shows the latest. Never secrets or request bodies.
+Every run that did work writes one row to `SyncRun` (time, trigger, blocks, events, duration, error; newest 1,000 kept; the frequent page and status runs prune on about one run in ten); `/api/health` shows the latest. Never secrets or request bodies.
 
 ## 2. What a payer and an owner will notice (worst cases, plainly)
 

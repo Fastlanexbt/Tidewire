@@ -24,10 +24,10 @@ export function heroImageAvailable(): boolean {
 }
 
 /**
- * The public source repository. TODO(founder): put the repository URL here when it is public; while this is empty the
- * footer shows no GitHub icon.
+ * The public source repository (the address in the README). The landing page and the footer link to it; with an empty value
+ * both draw no link.
  */
-export const REPO_URL: string = '';
+export const REPO_URL: string = 'https://github.com/Fastlanexbt/Tidewire';
 
 /**
  * The address people write to about a problem. TODO(founder): set the real address (for example the one you will

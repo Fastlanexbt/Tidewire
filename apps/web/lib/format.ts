@@ -32,6 +32,10 @@ export function failureText(code: string | null, message: string | null): string
       return 'The money arrived after this payment had closed. It is under review.';
     case 'unexpected_sender':
       return 'The money was sent from a wallet that is not linked to your organization. It is under review.';
+    case 'reverted':
+      return 'The network rejected this transaction, so the payment was not made and no money moved.';
+    case 'tx_not_found':
+      return 'The network never confirmed this transaction, so the payment was not made.';
     default:
       return message ?? 'This payment did not complete.';
   }

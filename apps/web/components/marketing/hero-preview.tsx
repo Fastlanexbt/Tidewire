@@ -30,14 +30,15 @@ export function HeroPreview() {
   return (
     <figure aria-label="Sample workspace" className="m-0">
       <div className="tw-preview">
-        <div className="grid gap-3.5 lg:grid-cols-[1.45fr_1fr]">
+        {/* minmax(0,1fr): a card may never be wider than the screen (at 320px the balance figure is the widest thing in it). */}
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3.5 lg:grid-cols-[1.45fr_1fr]">
           <Reveal className="tw-card-dark flex flex-col justify-between gap-8">
             <div>
               <div className="flex items-start justify-between gap-4">
                 <p className="t-eyebrow text-brand-200">Balance</p>
                 <span className="tw-chip tw-chip-soft">QUSDC on QIE</span>
               </div>
-              <p className="mt-4 flex items-baseline gap-3 text-text-inverse">
+              <p className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-text-inverse">
                 <span className="text-[clamp(40px,5.4vw,64px)] font-semibold leading-none tracking-[-0.04em] tabular-nums">
                   {formatAmount(SAMPLE.balance)}
                 </span>
@@ -54,7 +55,7 @@ export function HeroPreview() {
             </p>
           </Reveal>
 
-          <div className="grid gap-3.5">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-3.5">
             <Reveal delay={100} className="tw-card-dark">
               <p className="t-eyebrow text-brand-200">Settlement · November</p>
               <p className="mt-4 text-[26px] font-semibold leading-8 tracking-[-0.03em] text-text-inverse">
@@ -74,7 +75,7 @@ export function HeroPreview() {
                 <Logo tone="light" />
                 <span className="tw-chip tw-chip-amber">Paid</span>
               </div>
-              <p className="mt-6 text-body text-brand-100">Northwind Studio</p>
+              <p className="mt-6 text-body text-brand-100">Sample invoice</p>
               <p className="mt-1 text-[34px] font-semibold leading-10 tracking-[-0.035em] text-text-inverse tabular-nums">
                 {formatAmount(SAMPLE.invoicePaid)}{' '}
                 <span className="text-body-lg font-medium text-brand-100">QUSDC</span>

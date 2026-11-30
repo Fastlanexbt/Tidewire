@@ -14,6 +14,8 @@ export interface HistoryEntryView {
   chainId: number;
   status: string;
   txHash: string | null;
+  /** Why a Failed or Under review payment ended that way; the row says it in words. Null otherwise. */
+  failureCode: string | null;
 }
 
 export interface HistoryPageView {
@@ -37,6 +39,7 @@ export function toHistoryEntryView(e: HistoryEntry): HistoryEntryView {
     chainId: e.chainId,
     status: e.status,
     txHash: e.txHash,
+    failureCode: e.failureCode,
   };
 }
 

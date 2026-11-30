@@ -4,7 +4,8 @@ import type { PaymentStatus } from '@/components/app/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { CopyButton } from '@/components/ui/copy-button';
 import type { HistoryEntryView } from '@/lib/api';
-import { formatDateTimeUtc } from '@/lib/format';
+import type { ConfirmProgress } from '@/lib/confirm/describe';
+import { failureText, formatDateTimeUtc } from '@/lib/format';
 import { counterpartyText, REQUEST_STATUS_LOOK, TYPE_LABEL } from './history-labels';
 
 /**
@@ -99,7 +100,14 @@ function Line({
   );
 }
 
-export function HistoryRow({ entry }: { entry: HistoryEntryView }) {
+export function HistoryRow({
+  entry,
+  progress,
+}: {
+  entry: HistoryEntryView;
+  /** How far the server says the transaction is, while the row is "Confirming on QIE". */
+  progress?: ConfirmProgress;
+}) {
   const who = counterpartyText(entry);
   const sign = entry.type === 'SENT' ? '−' : entry.type === 'RECEIVED' ? '+' : '';
   const amountTone =
@@ -109,6 +117,10 @@ export function HistoryRow({ entry }: { entry: HistoryEntryView }) {
         ? 'text-success-600'
         : 'text-text';
   const requestLook = entry.type === 'REQUEST' ? REQUEST_STATUS_LOOK[entry.status] : null;
+  const failureLine =
+    entry.type !== 'REQUEST' && (entry.status === 'FAILED' || entry.status === 'UNDER_REVIEW')
+      ? failureText(entry.failureCode, null)
+      : null;
   return (
     <li className={`grid ${ROW_COLUMNS} px-4 py-3 md:py-2.5`}>
       <time
@@ -152,8 +164,22 @@ export function HistoryRow({ entry }: { entry: HistoryEntryView }) {
               {requestLook.label}
             </Badge>
           ) : (
-            <StatusBadge status={entry.status as PaymentStatus} />
+            <span className="inline-flex flex-wrap items-center gap-x-2">
+              <StatusBadge status={entry.status as PaymentStatus} />
+              {entry.status === 'SETTLING' && progress?.state === 'confirming' ? (
+                <span className="text-caption text-text-muted">
+                  {progress.confirmations}/{progress.required}
+                  <span className="sr-only"> confirmations</span>
+                </span>
+              ) : null}
+            </span>
           )}
+          {/* Why it failed, in words, right under the badge (a payment that is Failed or Under review). */}
+          {failureLine ? (
+            <span className="mt-1 block max-w-[28ch] text-caption text-text-muted">
+              {failureLine}
+            </span>
+          ) : null}
         </span>
         <span className="md:col-start-5 md:row-start-1">
           <ExplorerLink entry={entry} />

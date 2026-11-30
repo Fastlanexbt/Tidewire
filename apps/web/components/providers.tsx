@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { WagmiProvider } from 'wagmi';
 import { LocalWalletHost } from '@/components/wallet/local/local-wallet-host';
+import { WalletNetworkGuard } from '@/components/wallet/network-guard';
 import { bridgeWindowQie } from '@/lib/wallet/qie-provider-bridge';
 import type { BridgeWindow } from '@/lib/wallet/qie-provider-bridge';
 import { createWagmiConfig } from '@/lib/wallet/wagmi-config';
@@ -21,6 +22,8 @@ export function Providers({ children }: { children: ReactNode }) {
         {children}
         {/* The wallet a person created in this browser: lists itself with the other wallets and draws its prompts. */}
         <LocalWalletHost />
+        {/* Right after a wallet connects on another network, asks it once to move to QIE Mainnet (or add it). */}
+        <WalletNetworkGuard />
       </QueryClientProvider>
     </WagmiProvider>
   );

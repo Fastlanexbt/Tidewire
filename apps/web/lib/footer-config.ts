@@ -16,7 +16,7 @@ export type FooterLink = {
 
 export type FooterColumn = { heading: string; links: readonly FooterLink[] };
 
-export const FOOTER_TAGLINE = 'Invoice global clients and pay your team anywhere, in QUSDC on QIE.';
+export const FOOTER_TAGLINE = 'A payments app built on QIE: invoice, send and get paid in QUSDC.';
 
 export const FOOTER_COPYRIGHT = '© 2026 Tidewire.';
 
@@ -47,7 +47,8 @@ export function footerColumns(): readonly FooterColumn[] {
       links: [
         { label: 'How it works', href: '/#how-it-works' },
         { label: 'Features', href: '/#features' },
-        { label: 'One month with Tidewire', href: '/#story' },
+        { label: 'For individuals', href: '/#individual' },
+        { label: 'What you control', href: '/#control' },
         { label: 'FAQ', href: '/#faq' },
       ],
     },

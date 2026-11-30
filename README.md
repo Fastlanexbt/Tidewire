@@ -248,7 +248,7 @@ A transfer that does not match (wrong amount, token, recipient or sender) is rec
 ```mermaid
 flowchart TD
     T1[Checkout status poll every 3 seconds while a payment waits] --> L
-    T2[Background sync after an app page loads when the last sync is over a minute old] --> L
+    T2[Background sync after an app page loads when the last sync is over 20 seconds old] --> L
     T3[Daily Vercel cron] --> E1[api internal sync with the secret]
     T4[GitHub Actions workflow every 15 minutes] --> E1
     E1 --> L

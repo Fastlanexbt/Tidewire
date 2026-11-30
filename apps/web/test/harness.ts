@@ -60,6 +60,7 @@ export function createHarness(overrides: Partial<ApiDeps> = {}): Harness {
     payoutConfig: async () => TEST_PAYOUT_CONFIG,
     mailer: mailbox,
     networkFee: async () => ({ available: false, reason: 'no_feed' }),
+    qiePrice: async () => ({ available: false, reason: 'unavailable' }),
     payWithQie: async () => ({
       available: false,
       reason: 'not_configured',

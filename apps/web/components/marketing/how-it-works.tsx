@@ -3,24 +3,20 @@ import { PUBLISHED_FEES } from '@/lib/fees';
 import { Section } from './landing-ui';
 import { Reveal } from './reveal';
 
-/** "How it works": four numbered steps on a thin line, then the flow diagram panel. */
+/** "How it works": three numbered steps on a thin line, then the flow diagram panel. */
 
 const STEPS = [
   {
     title: 'Create an invoice',
-    body: 'Add your customer and the amount. You get a link and a QR code to send in any chat or email.',
+    body: 'Add the customer and the amount. You get a link and a QR code to send in any chat or email.',
   },
   {
-    title: 'Your client pays',
-    body: 'They open the link on their phone and pay in QUSDC from their own wallet. No account needed.',
+    title: 'Your client pays in QUSDC',
+    body: 'They open the link on their phone and pay from their own wallet. They need no account.',
   },
   {
-    title: 'Funds reach your wallet',
-    body: 'The money goes straight to your wallet. Tidewire marks the invoice paid once QIE confirms it.',
-  },
-  {
-    title: 'Everyone gets a receipt',
-    body: 'Every payment gets a receipt with the exact fee and a link to its confirmation on QIE.',
+    title: 'You get the exact dollars, in seconds',
+    body: 'The money goes straight to your wallet, with every fee shown before anyone confirms. Every payment gets a receipt with a link to its confirmation on QIE.',
   },
 ];
 
@@ -29,9 +25,9 @@ export function HowItWorks() {
     <Section
       id="how-it-works"
       eyebrow="How it works"
-      title="From invoice to receipt in four steps."
+      title="From invoice to receipt in three steps."
     >
-      <ol className="tw-steps grid gap-6 md:grid-cols-4">
+      <ol className="tw-steps grid gap-6 md:grid-cols-3">
         {STEPS.map((step, index) => (
           <li key={step.title}>
             {/* The circle stays grey until its step scrolls into view, then fills dark. */}

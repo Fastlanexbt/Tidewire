@@ -117,6 +117,7 @@
 | POST | `/payments/{id}/approve` | `payouts:approve` | approver ≠ requester |
 | POST | `/payments/{id}/reject` | `payouts:approve` | `{ comment }` |
 | POST | `/payments/{id}/submitted` | `payouts:create` | `{ txHash }` → SETTLING |
+| POST | `/payments/{id}/confirm` | `payments:read` | **The fast confirmation** (CLAUDE.md rule 4, 29 Nov 2026). No body. The server reads the reported transaction's receipt and the router's logs itself and, once the transaction is `CONFIRMATIONS` (3) blocks deep, applies its router events through the indexer's own entry point. Answers `{ progress, payment }` where `progress` is `{state:'pending'}` (no receipt), `{state:'confirming', confirmations, required}` (mined, nothing applied yet), `{state:'applied', events}`, `{state:'reverted'}` (the reconciler fails the payment, reason `reverted`), `{state:'no_router_event'}`, `{state:'not_sent'}` or `{state:'settled'}` (already final). Idempotent with the indexer. 120 requests a minute per user |
 | POST | `/payments/{id}/cancel` | `payouts:create` | only before the transaction is reported (DRAFT, PENDING_APPROVAL, AWAITING_FUNDING) |
 | GET | `/payments/{id}/receipt.pdf` | `payments:read` | |
 | GET | `/payments/export.csv?…filters` | `reports:export` | streamed CSV |
@@ -130,6 +131,7 @@
 | POST | `/batches/{id}/approve` / `reject` | `payouts:approve` | |
 | GET | `/batches/{id}/tx-params` | `payouts:create` | `{ batchRef, token, refs[], recipients[], amounts[], totalUnits, feeUnits, router }` |
 | POST | `/batches/{id}/submitted` | `payouts:create` | `{ txHash }` |
+| POST | `/batches/{id}/confirm` | `payments:read` | The fast confirmation for the batch's one transaction (see `/payments/{id}/confirm`): every line and `BatchSettled` are applied together once it is 3 blocks deep. Answers `{ progress, batch }` |
 | GET | `/batches/{id}/report.csv` | `reports:export` | per-line status + tx hash |
 | GET | `/batches/template.csv` | authed | sample file |
 
@@ -155,6 +157,7 @@ CSV columns: `name,email,wallet,amount,reference` (header required; `email`, `re
 | POST | `/public/checkout/link/{slug}/intent` **[I]** | |
 | POST | `/public/payments/{paymentId}/submitted` | `{ ref, txHash }`: ref must match (acts as a bearer secret) |
 | GET | `/public/payments/{paymentId}?ref=` | status polling (every 3s on checkout) |
+| POST | `/public/payments/{paymentId}/confirm` | `{ ref }` (the bearer secret): the fast confirmation for a checkout payment (see `/payments/{id}/confirm`). Answers `{ progress, payment }`; the checkout calls it every 2 s once the payer's transaction is reported. Nothing the browser sends can complete a payment |
 | GET | `/public/receipts/{paymentId}` | only COMPLETED payments; shows parties, amount, fee, tx link |
 | GET | `/public/config` | `{ chainId, router, tokens:[{symbol,address,decimals}], explorerUrl, rpcUrls }` |
 

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { FeeBreakdown } from '@/components/app/fee-breakdown';
 import { PageHeader } from '@/components/app/page-header';
+import { WalletBalances } from '@/components/wallet/wallet-balances';
 import { useNetworkFee } from '@/components/app/use-network-fee';
 import { Card } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/modal';
@@ -146,6 +147,9 @@ export function SendPayment({
         title="Send payment"
         description="Pay one recipient in digital dollars. You see the fee before you confirm."
       />
+
+      {/* The same QIE and QUSDC balances every screen shows (one shared hook). */}
+      <WalletBalances variant="list" />
 
       <ol aria-label="Steps" className="flex gap-2">
         {STEPS.map((s, i) => (

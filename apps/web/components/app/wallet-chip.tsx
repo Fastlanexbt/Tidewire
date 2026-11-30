@@ -1,19 +1,19 @@
 'use client';
 
 import { useState } from 'react';
-import { useAccount, useConnect, useDisconnect } from 'wagmi';
+import { useConnect } from 'wagmi';
 import { CopyButton } from '@/components/ui/copy-button';
 import { Popover } from '@/components/ui/popover';
 import { Button } from '@/components/ui/primitives';
 import { shortAddress } from '@/lib/format';
 import { walletErrorMessage } from '@/lib/wallet/button-state';
 import { dedupeWallets, isQieWallet, QIE_WALLET_URL, rankWallets } from '@/lib/wallet/connectors';
-import { LOCAL_WALLET_RDNS } from '@/lib/wallet/local/announce';
 import { openWalletDialog } from '@/lib/wallet/local/dialogs';
 import { lockWallet } from '@/lib/wallet/local/session';
 import { useWalletConnectors } from '@/lib/wallet/use-wallet-connectors';
-import { useWalletNetwork } from '@/lib/wallet/use-wallet-network';
+import { useWalletConnection } from '@/lib/wallet/use-wallet-connection';
 import { useLocalWallet } from '@/components/wallet/local/local-wallet-host';
+import { WalletBalances } from '@/components/wallet/wallet-balances';
 
 const METAMASK_URL = 'https://metamask.io/download/';
 const isMetaMask = (wallet: { name: string }) => wallet.name.toLowerCase().includes('metamask');
@@ -29,11 +29,10 @@ const ROW =
  * Switch network). The menu itself is the shared overlay (components/ui/popover.tsx).
  */
 export function WalletChip() {
-  const net = useWalletNetwork();
+  const net = useWalletConnection(); // the one wallet connection every screen reads
   const connectors = useWalletConnectors();
   const { connectAsync, isPending } = useConnect();
-  const { disconnect } = useDisconnect();
-  const { connector: active } = useAccount();
+  const { disconnect } = net;
   const { stored } = useLocalWallet();
   const [error, setError] = useState<string | null>(null);
 
@@ -64,6 +63,18 @@ export function WalletChip() {
     }
   }
 
+  // A reload restores the last wallet: until it has, a quiet placeholder of the chip's size, never a flash of "Connect".
+  if (net.settling) {
+    return (
+      <div
+        role="status"
+        aria-busy="true"
+        className="inline-flex h-11 w-28 motion-safe:animate-pulse items-center rounded-full border border-border-strong bg-surface-2"
+      >
+        <span className="sr-only">Checking your wallet…</span>
+      </div>
+    );
+  }
   if (!net.connected) {
     return (
       <Popover
@@ -191,6 +202,10 @@ export function WalletChip() {
               <CopyButton value={net.address ?? ''} label="wallet address" touch />
             </div>
           </div>
+          {/* The same balances every screen shows (QIE and QUSDC), from the same shared hook. */}
+          <div className="border-t border-border px-3 py-2">
+            <WalletBalances variant="menu" />
+          </div>
           <div className="flex min-h-11 items-center gap-2 border-t border-border px-3 py-2 text-body text-text">
             <span
               aria-hidden="true"
@@ -205,7 +220,7 @@ export function WalletChip() {
               onClick={() => void net.switchNetwork()}
               className={ROW}
             >
-              Switch network
+              Switch to {net.networkName}
             </button>
           ) : null}
           {net.error ? (
@@ -213,7 +228,7 @@ export function WalletChip() {
               {net.error}
             </p>
           ) : null}
-          {active?.id === LOCAL_WALLET_RDNS ? (
+          {net.isLocal ? (
             <div className="border-t border-border pt-2">
               <p className="t-caption px-3 py-1 text-text-muted">Tidewire Wallet</p>
               <button

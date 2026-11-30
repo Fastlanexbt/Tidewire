@@ -1,11 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useAccount, useConnect, useDisconnect, useSignMessage } from 'wagmi';
+import { useConnect, useSignMessage } from 'wagmi';
 import { connectState, walletErrorMessage } from '@/lib/wallet/button-state';
-import { appChainId, appChainParams } from '@/lib/wallet/app-chain';
-import { parseChainId, switchToChain } from '@/lib/wallet/switch-chain';
+import { appChainId } from '@/lib/wallet/app-chain';
+import { requestSwitchToApp } from '@/lib/wallet/network-switch';
+import { parseChainId } from '@/lib/wallet/switch-chain';
 import type { Eip1193Provider } from '@/lib/wallet/switch-chain';
+import { useWalletConnection } from '@/lib/wallet/use-wallet-connection';
 import { errorMessage } from '@/lib/api-client';
 import { onWalletReady } from '@/lib/wallet/local/dialogs';
 import { WalletStartOptions } from './local/wallet-start-options';
@@ -41,8 +43,9 @@ export function WalletConnectButton({
 }) {
   const wallets = useWalletConnectors();
   const { connectAsync, status } = useConnect();
-  const { address, chainId, status: accountStatus } = useAccount();
-  const { disconnect } = useDisconnect();
+  // The one wallet connection every screen reads. `status` is wagmi's own (this view's "connecting" state needs it, and the
+  // server draws the wallet list, not a spinner).
+  const { address, chainId, disconnect, status: accountStatus } = useWalletConnection();
   const { signMessageAsync } = useSignMessage();
   const [phase, setPhase] = useState<Phase>('idle');
   const [error, setError] = useState<string | undefined>();
@@ -85,7 +88,8 @@ export function WalletConnectButton({
       if (connected.chainId !== appChainId()) {
         setPhase('switching');
         const provider = (await connector.getProvider()) as Eip1193Provider;
-        const switched = await switchToChain(provider, appChainParams());
+        // The same shared request the automatic switch uses (one prompt, never two; a wallet already switched is not asked).
+        const switched = await requestSwitchToApp(async () => provider);
         if (!switched.ok) {
           setError(switched.message);
           return;

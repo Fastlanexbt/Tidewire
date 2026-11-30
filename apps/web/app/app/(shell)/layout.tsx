@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
  */
 export default async function ShellLayout({ children }: { children: ReactNode }) {
   const { me } = await requireAccount('BUSINESS');
-  // Production has no always-on worker: when the last good sync is older than a minute, catch up in the background after
+  // Production has no always-on worker: when the last good sync is older than 20 seconds, catch up in the background after
   // this page has been sent (the page never waits for it).
   syncInBackgroundIfStale();
   return (

@@ -38,7 +38,7 @@ export function Hero() {
 
         <div className="relative mx-auto max-w-content px-4 pb-48 pt-40 text-center sm:pb-56 lg:px-8 lg:pt-48">
           <p className="tw-rise t-eyebrow text-brand-200" style={step(0)}>
-            Borderless payments, built on QIE
+            A payments app built on QIE
           </p>
           <h1 id="hero-title" className="t-hero mt-6 text-brand-50">
             <span className="tw-rise block" style={step(1)}>
@@ -49,8 +49,9 @@ export function Hero() {
             </span>
           </h1>
           <p className="tw-rise t-hero-sub mx-auto mt-8 text-brand-100" style={step(3)}>
-            Invoice global clients and pay your team anywhere, in QUSDC on QIE. Payments settle in
-            seconds, you see every fee before you confirm and Tidewire never holds your money.
+            Invoice clients, send money and get paid in QUSDC, a digital dollar on QIE. Payments
+            settle in seconds, you see every fee before you confirm, and your keys stay on your
+            device.
           </p>
           <div
             className="tw-rise mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-3"

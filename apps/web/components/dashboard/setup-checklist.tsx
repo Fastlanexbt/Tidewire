@@ -1,5 +1,6 @@
 import { ButtonLink } from '@/components/ui/button-link';
 import { Card, CardTitle } from '@/components/ui/card';
+import { WalletChecklistText, WalletLinkCta } from '@/components/wallet/wallet-link';
 
 const ITEMS = [
   {
@@ -7,7 +8,7 @@ const ITEMS = [
     title: 'Connect your wallet',
     body: 'QIE Wallet or MetaMask. It is where you receive payments and pay from. Tidewire never holds your money.',
     href: '/onboarding',
-    action: 'Connect a wallet',
+    action: 'Set up a wallet',
   },
   {
     key: 'recipient',
@@ -57,15 +58,23 @@ export function SetupChecklist({
                 >
                   {complete ? '✓' : ''}
                 </span>
-                <div>
-                  <p className="text-body font-medium text-text">
-                    {item.title}
-                    {complete ? <span className="sr-only"> (done)</span> : null}
-                  </p>
-                  <p className="text-caption text-text-muted">{item.body}</p>
-                </div>
+                {item.key === 'wallet' && !complete ? (
+                  // Words that follow the connection: "Connect your wallet", or "Link your wallet" once one is connected here.
+                  <WalletChecklistText />
+                ) : (
+                  <div>
+                    <p className="text-body font-medium text-text">
+                      {item.title}
+                      {complete ? <span className="sr-only"> (done)</span> : null}
+                    </p>
+                    <p className="text-caption text-text-muted">{item.body}</p>
+                  </div>
+                )}
               </div>
-              {complete ? null : (
+              {complete ? null : item.key === 'wallet' ? (
+                // Connect, or (when a wallet is already connected here) link it: never "Connect" for a connected wallet.
+                <WalletLinkCta linked={[]} />
+              ) : (
                 <ButtonLink href={item.href} variant="secondary" size="sm">
                   {item.action}
                 </ButtonLink>

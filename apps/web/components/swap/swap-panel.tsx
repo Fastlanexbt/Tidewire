@@ -9,14 +9,23 @@ import {
 } from '@tidewire/core/swap';
 import { useEffect, useState } from 'react';
 import type { Hex } from 'viem';
-import { useAccount, usePublicClient, useWalletClient } from 'wagmi';
-import { InfoRow, RowList } from '@/components/app/list-rows';
+import { usePublicClient, useWalletClient } from 'wagmi';
+import { ConfirmStatus } from '@/components/app/confirm-status';
 import { TxLink } from '@/components/app/tx-link';
-import { usePayerBalances } from '@/components/checkout/use-balances';
 import { MoneyInput } from '@/components/ui/money-input';
 import { Alert, Button } from '@/components/ui/primitives';
+import { ConnectionSkeleton } from '@/components/wallet/connection-skeleton';
+import { WalletBalances } from '@/components/wallet/wallet-balances';
 import { WalletConnectButton } from '@/components/wallet/wallet-connect-button';
+import { WrongNetworkNotice } from '@/components/wallet/wrong-network';
+import { useWalletConnection } from '@/lib/wallet/use-wallet-connection';
+import {
+  refreshWalletBalances,
+  useWalletBalances,
+} from '@/lib/wallet/balances/use-wallet-balances';
 import { api, errorMessage } from '@/lib/api-client';
+import { describeConfirmation } from '@/lib/confirm/describe';
+import { useChainConfirmations } from '@/lib/confirm/use-chain-confirmations';
 import { friendlyTxError } from '@/lib/wallet/tx-errors';
 import type { FriendlyError } from '@/lib/wallet/tx-errors';
 import { SwapBlocked, SwapSummary, show } from './swap-summary';
@@ -33,7 +42,6 @@ const [PAIR_A, PAIR_B] = SWAP_PAIRS[0] ?? ['QIE', 'QUSDC'];
  * the token needs a little QIE for fees. One approval (for exactly the amount) then one swap when the token is the one given.
  */
 export function SwapPanel({
-  tokenAddress,
   tokenSymbol,
   tokenDecimals,
 }: {
@@ -41,10 +49,13 @@ export function SwapPanel({
   tokenSymbol: string;
   tokenDecimals: number;
 }) {
-  const { address, status } = useAccount();
+  const net = useWalletConnection(); // the one wallet connection every screen reads
+  const { address } = net;
   const publicClient = usePublicClient();
   const { data: walletClient } = useWalletClient();
-  const { balances, refresh } = usePayerBalances(address, tokenAddress);
+  // The same balances every screen shows (one shared hook; it follows the wallet the chip shows).
+  const { snapshot } = useWalletBalances();
+  const balances = snapshot ? { qusdc: snapshot.tokenUnits ?? 0n, qie: snapshot.qieWei } : null;
 
   const [fromId, setFromId] = useState<string>(PAIR_A);
   const toId = fromId === PAIR_A ? PAIR_B : PAIR_A;
@@ -58,12 +69,35 @@ export function SwapPanel({
   );
   const [busy, setBusy] = useState<'approving' | 'sending' | 'confirming' | null>(null);
   const [failure, setFailure] = useState<FriendlyError | null>(null);
-  const [doneHash, setDoneHash] = useState<string | null>(null);
+  // A swap that was sent: the screen watches it on the chain (0/3 to 3/3). Everything below is DERIVED from what the chain says.
+  const [pendingHash, setPendingHash] = useState<string | null>(null);
+  const watched = useChainConfirmations(pendingHash);
+  const watching = pendingHash !== null && watched.outcome === 'pending';
+  const doneHash = pendingHash !== null && watched.outcome === 'success' ? pendingHash : null;
+  const swapReverted = pendingHash !== null && watched.outcome === 'reverted';
+  const watchView = describeConfirmation({
+    status: 'SETTLING',
+    progress: watched.progress,
+    elapsedMs: watched.elapsedMs,
+  });
+  // The swap settled or reverted: every balance on screen is read from the chain again.
+  useEffect(() => {
+    if (doneHash !== null || swapReverted) refreshWalletBalances();
+  }, [doneHash, swapReverted]);
+  const shownFailure: FriendlyError | null =
+    failure ??
+    (swapReverted
+      ? {
+          kind: 'contract',
+          message:
+            'The swap did not go through. Nothing was spent except the network fee. Try again.',
+        }
+      : null);
 
   const symbolOf = (id: string) => (id === 'QIE' ? 'QIE' : tokenSymbol);
   const decimalsOf = (id: string) => (id === 'QIE' ? QIE_DECIMALS : tokenDecimals);
   const fromNative = fromId === 'QIE';
-  const connected = status === 'connected' && address !== undefined;
+  const connected = net.connected;
 
   // What the wallet holds of the asset given, and what can be spent: from QIE the network-fee reserve stays behind.
   const held = balances ? (fromNative ? balances.qie : balances.qusdc) : null;
@@ -103,7 +137,7 @@ export function SwapPanel({
 
   function reset(clearAmount: boolean) {
     setFailure(null);
-    setDoneHash(null);
+    setPendingHash(null);
     setAnswer(null);
     if (clearAmount) {
       setAmountText('');
@@ -121,11 +155,12 @@ export function SwapPanel({
   async function run(p: AvailablePlan) {
     if (!walletClient || !publicClient || !address) return;
     setFailure(null);
+    setPendingHash(null);
     if (Math.floor(Date.now() / 1000) >= p.deadline - 30) {
       setRound((r) => r + 1); // an offer past its deadline is refreshed, not sent
       return;
     }
-    const send = async (tx: { to: string; data: string; valueWei: string }) => {
+    const send = async (tx: { to: string; data: string; valueWei: string }, wait: boolean) => {
       const request = {
         account: address as Hex,
         to: tx.to as Hex,
@@ -134,13 +169,14 @@ export function SwapPanel({
       };
       await publicClient.call(request); // a swap that would be refused shows as words before the wallet asks for a signature
       const hash = await walletClient.sendTransaction({ ...request, chain: walletClient.chain });
-      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+      if (!wait) return { hash, ok: true };
+      const receipt = await publicClient.waitForTransactionReceipt({ hash, timeout: 120_000 });
       return { hash, ok: receipt.status === 'success' };
     };
     try {
       if (p.approval) {
         setBusy('approving');
-        const approved = await send(p.approval.tx);
+        const approved = await send(p.approval.tx, true);
         if (!approved.ok) {
           setFailure({
             kind: 'contract',
@@ -155,40 +191,22 @@ export function SwapPanel({
         return;
       }
       setBusy('sending');
-      const swapped = await send(p.tx);
-      if (!swapped.ok) {
-        setFailure({
-          kind: 'contract',
-          message:
-            'The swap did not go through. Nothing was spent except the network fee. Try again.',
-        });
-        setBusy(null);
-        return;
-      }
+      // Sent: from here the screen watches the transaction (0/3 to 3/3) and says "Swapped" only once it is confirmed.
+      const swapped = await send(p.tx, false);
       setBusy(null);
-      setDoneHash(swapped.hash);
-      refresh();
+      setPendingHash(swapped.hash);
+      refreshWalletBalances();
     } catch (e) {
       setFailure(friendlyTxError(e));
       setBusy(null);
     }
   }
 
-  const none = <span className="text-text-muted">{connected ? 'Unavailable' : '—'}</span>;
   const fromSymbol = symbolOf(fromId);
   const toSymbol = symbolOf(toId);
   return (
     <div className="space-y-6">
-      <RowList label="Your balances">
-        <InfoRow label={`${tokenSymbol} balance`}>
-          <span className="t-amount">
-            {balances ? formatAmount(balances.qusdc, tokenDecimals) : none}
-          </span>
-        </InfoRow>
-        <InfoRow label="QIE balance">
-          <span className="t-amount">{balances ? show(balances.qie, QIE_DECIMALS) : none}</span>
-        </InfoRow>
-      </RowList>
+      <WalletBalances variant="list" />
 
       <div className="space-y-2">
         <MoneyInput
@@ -196,7 +214,7 @@ export function SwapPanel({
           value={amountText}
           decimals={decimalsOf(fromId)}
           unit={fromSymbol}
-          disabled={doneHash !== null}
+          disabled={doneHash !== null || watching}
           error={
             overBalance
               ? `More than you can swap: ${spendable === null ? '' : show(spendable, decimalsOf(fromId))} ${fromSymbol}`
@@ -213,10 +231,18 @@ export function SwapPanel({
               : undefined
           }
         />
+        {held !== null ? (
+          <p className="text-caption text-text-muted">
+            Your {fromSymbol} balance:{' '}
+            <span className="t-amount font-medium text-text">
+              {show(held, decimalsOf(fromId))} {fromSymbol}
+            </span>
+          </p>
+        ) : null}
         <div className="flex items-center justify-between gap-3">
           <button
             type="button"
-            disabled={spendable === null || doneHash !== null}
+            disabled={spendable === null || doneHash !== null || watching}
             onClick={() => {
               if (spendable === null) return;
               const text = formatAmount(spendable, decimalsOf(fromId), { minFraction: 0 }).replace(
@@ -233,7 +259,7 @@ export function SwapPanel({
           <button
             type="button"
             onClick={flip}
-            disabled={busy !== null}
+            disabled={busy !== null || watching}
             aria-label={`Swap direction: now ${fromSymbol} to ${toSymbol}. Switch to ${toSymbol} to ${fromSymbol}`}
             className="inline-flex size-11 items-center justify-center rounded-full border border-border-strong bg-surface text-text hover:bg-surface-2 disabled:opacity-60"
           >
@@ -275,7 +301,11 @@ export function SwapPanel({
         </div>
       </fieldset>
 
-      {!connected ? (
+      {net.settling ? (
+        <ConnectionSkeleton />
+      ) : net.wrongNetwork ? (
+        <WrongNetworkNotice net={net} what="Swaps" />
+      ) : !connected ? (
         <div className="space-y-2">
           <p className="text-body text-text-muted">Connect your wallet to get a price and swap.</p>
           <WalletConnectButton
@@ -283,6 +313,8 @@ export function SwapPanel({
             action={{ label: (name) => `Connect ${name}`, run: async () => undefined }}
           />
         </div>
+      ) : watching && pendingHash ? (
+        <ConfirmStatus view={watchView} txHash={pendingHash} />
       ) : doneHash ? (
         <>
           <Alert tone="success">
@@ -341,8 +373,10 @@ export function SwapPanel({
                   : 'Waiting for the swap to be confirmed on QIE…'}
             </Alert>
           ) : null}
-          {failure ? (
-            <Alert tone={failure.kind === 'rejected' ? 'info' : 'danger'}>{failure.message}</Alert>
+          {shownFailure ? (
+            <Alert tone={shownFailure.kind === 'rejected' ? 'info' : 'danger'}>
+              {shownFailure.message}
+            </Alert>
           ) : null}
         </div>
       )}

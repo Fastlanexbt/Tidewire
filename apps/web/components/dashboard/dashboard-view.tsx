@@ -8,6 +8,8 @@ import { ButtonLink } from '@/components/ui/button-link';
 import { Card, CardTitle } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/table';
+import { WalletBalances } from '@/components/wallet/wallet-balances';
+import { WalletLinkCta } from '@/components/wallet/wallet-link';
 import type { DashboardView } from '@/lib/api/dashboard';
 import { formatDateTimeUtc, formatDateUtc } from '@/lib/format';
 import { SetupChecklist } from './setup-checklist';
@@ -33,60 +35,46 @@ function Stat({
   return <StatTile label={label} value={value} unit={unit} helper={note} />;
 }
 
-function Balances({ view }: { view: DashboardView }) {
-  const { wallets, totalQusdc } = view.balances;
+/** The Business overview's wallet card: the shared balance display plus the organization's wallets. */
+export function BalancesCard({ view }: { view: DashboardView }) {
+  const { wallets } = view.balances;
+  const verified = wallets.filter((w) => w.verified);
+  const primary = verified.find((w) => w.isReceiving) ?? verified[0] ?? null;
   return (
     <Card as="section" className="lg:col-span-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <CardTitle id="balances">Wallet balances</CardTitle>
-        <ButtonLink href="/onboarding" variant="secondary" size="sm">
-          {wallets.length === 0 ? 'Connect a wallet' : 'Manage wallets'}
-        </ButtonLink>
+        <WalletLinkCta linked={verified.map((w) => w.address)} />
       </div>
-      {wallets.length === 0 ? (
-        <p className="mt-3 text-body text-text-muted">
-          No wallet connected yet. Connect QIE Wallet or MetaMask to receive and send payments.
-        </p>
-      ) : (
-        <>
-          <p className="t-amount mt-2 text-h1 font-semibold text-text">
-            {totalQusdc ? totalQusdc.display : 'Unavailable'}{' '}
-            <span className="text-body font-medium text-text-muted">USD in your wallets</span>
-          </p>
-          <ul aria-labelledby="balances" className="mt-3 divide-y divide-border">
-            {wallets.map((w) => (
-              <li
-                key={w.id}
-                className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3 text-body"
-              >
-                <span>
-                  <span className="font-medium text-text">{w.label}</span>{' '}
-                  <AddressDisplay value={w.address} />
-                  {w.isReceiving ? (
-                    <span className="ml-2 text-caption text-text-muted">Receives payments</span>
-                  ) : null}
-                </span>
-                <span className="t-amount text-right">
-                  {w.verified ? (
-                    <>
-                      {w.qusdc ? `${w.qusdc.display} USD` : 'Balance unavailable'}
-                      <span className="ml-3 text-caption text-text-muted">
-                        {w.qie !== null ? `${w.qie} QIE for network fees` : ''}
-                      </span>
-                    </>
-                  ) : (
-                    <span className="text-caption text-text-muted">Not verified</span>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      {/* The same balance display as the Individual home, Send, Swap and the wallet chip: it follows the wallet that is CONNECTED
+          in this browser, and shows the organization's own receiving wallet when none is. */}
+      <div className="mt-3">
+        <WalletBalances variant="panel" fallbackAddress={primary?.address ?? null} />
+      </div>
+      {wallets.length > 0 ? (
+        <ul
+          aria-label="The organization's wallets"
+          className="mt-4 divide-y divide-border border-t border-border"
+        >
+          {wallets.map((w) => (
+            <li
+              key={w.id}
+              className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3 text-body"
+            >
+              <span>
+                <span className="font-medium text-text">{w.label}</span>{' '}
+                <AddressDisplay value={w.address} />
+              </span>
+              <span className="text-caption text-text-muted">
+                {w.verified ? (w.isReceiving ? 'Receives payments' : 'Linked') : 'Not verified'}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </Card>
   );
 }
-
 function QuickActions() {
   const actions = [
     { href: '/app/payments/new', label: 'Send payment' },
@@ -152,7 +140,7 @@ export function DashboardPage({
       />
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <Balances view={view} />
+        <BalancesCard view={view} />
         <QuickActions />
       </div>
 

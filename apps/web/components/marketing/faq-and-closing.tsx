@@ -17,7 +17,7 @@ const FAQ = [
   },
   {
     q: 'Which wallet do I need?',
-    a: 'QIE Wallet is the first choice, and MetaMask works too. You connect the wallet you already own; if you do not have one, the app links you to Get QIE Wallet.',
+    a: 'You sign up with your email. To send or receive money you connect a wallet: QIE Wallet or any EVM wallet, or you can create one in your browser. A wallet made in your browser keeps its keys on your device.',
   },
   {
     q: 'How do I know a payment has arrived?',
@@ -72,7 +72,7 @@ export function ClosingCards() {
           <p className="t-eyebrow text-text-muted">Start</p>
           <h3 className="t-section mt-4 text-[clamp(30px,3.4vw,40px)] text-text">Open the app</h3>
           <p className="mt-3 text-body-lg text-text-muted">
-            Create an account, connect your wallet and send your first invoice.
+            Sign up with your email, connect a wallet and send your first invoice or payment.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <ButtonLink href="/register" variant="dark" size="lg">

@@ -17,15 +17,17 @@ import { defaultRpcUrls } from '@tidewire/config';
 import { Redis } from '@upstash/redis';
 import { getAuth } from '../auth';
 import type { Auth } from '../auth';
-import { estimateNetworkFee, realNetworkFeeDeps } from '../chain/network-fee';
+import { estimateNetworkFee, readQiePrice, realNetworkFeeDeps } from '../chain/network-fee';
 import type { NetworkFeeResult } from '../chain/network-fee';
 import { createPayWithQie } from '../chain/pay-with-qie';
 import type { PayWithQieResult } from '../chain/pay-with-qie';
 import { createSwapPlanner } from '../chain/swap';
+import type { QiePriceResult } from '../chain/network-fee';
 import type { SwapResult } from '../chain/swap';
 import { readPayoutConfig } from '../chain/payout-config';
 import { webEnv } from '../env';
-import { syncForStatusPoll } from '../sync';
+import { confirmBatchNow, confirmPaymentNow, syncForStatusPoll } from '../sync';
+import type { BatchConfirmation, PaymentConfirmation } from '@tidewire/core/sync';
 
 /** Everything the route toolkit needs, injected so tests can run the real handlers on the test database. */
 export interface ApiDeps {
@@ -44,6 +46,8 @@ export interface ApiDeps {
   payoutConfig(): Promise<PayoutConfig>;
   /** The network-fee estimate in USD for an action (hidden, with a reason, when the QIE price feed cannot be trusted). */
   networkFee(input: { action: FeeAction; lines?: number }): Promise<NetworkFeeResult>;
+  /** The price of one QIE (oracle or QIEDEX), for the dollar total on the balance screens. */
+  qiePrice(): Promise<QiePriceResult>;
   /** Pay with QIE: the swap a payer short of QUSDC can sign (or why not). The token and router are Tidewire's, never the browser's. */
   payWithQie(input: { amountOutUnits: bigint; payer: string }): Promise<PayWithQieResult>;
   /** The swap page: QIE to a token or a token to QIE (exact input) for the signed-in person's own wallet, or why not. */
@@ -59,6 +63,13 @@ export interface ApiDeps {
    * tests that do not exercise it need not provide one.
    */
   syncForStatus?(): Promise<void>;
+  /**
+   * The fast confirmation: reads a payment's (or batch's) reported transaction from the chain and, once it is
+   * `CONFIRMATIONS` blocks deep, applies its router events through the indexer's entry point. Null when nothing can be read.
+   * The caller authorizes first. Optional so tests that do not exercise it need not provide one.
+   */
+  confirmPayment?(paymentId: string): Promise<PaymentConfirmation | null>;
+  confirmBatch?(batchId: string): Promise<BatchConfirmation | null>;
 }
 
 /** Shared by every route: the host, URL and chain that wallet challenges are issued for. */
@@ -117,6 +128,7 @@ export function getApiDeps(): ApiDeps {
       mailer: createTransport(server),
       payoutConfig: () => readPayoutConfig(server.CHAIN_ID, server.QIE_RPC_URLS),
       networkFee: (input) => estimateNetworkFee(feeDeps, { chainId: feeChainId, ...input }),
+      qiePrice: () => readQiePrice(feeDeps, feeChainId),
       payWithQie: createPayWithQie({
         apiUrl: server.QIEDEX_API_URL,
         routerOverride: server.QIEDEX_ROUTER,
@@ -130,6 +142,8 @@ export function getApiDeps(): ApiDeps {
         token: async () => (await readPayoutConfig(server.CHAIN_ID, server.QIE_RPC_URLS)).token,
       }),
       syncForStatus: syncForStatusPoll,
+      confirmPayment: confirmPaymentNow,
+      confirmBatch: confirmBatchNow,
     };
   }
   return defaults;

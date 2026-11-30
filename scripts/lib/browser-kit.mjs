@@ -22,8 +22,13 @@ export const launch = () =>
     slowMo: Number(process.env.SLOW_MO ?? 0),
   });
 
-/** A browser context, optionally with the test wallet for `account` (announced as QIE Wallet). */
-export async function newContext(browser, { width, height, account, storageState }) {
+/**
+ * A browser context, optionally with the test wallet for `account` (announced as QIE Wallet).
+ * `wallet.startChain` (a hex chain id such as '0x1') makes the wallet start on ANOTHER network until it is asked to
+ * `wallet_switchEthereumChain` (then it moves to the local chain and emits `chainChanged`); `wallet.rejectSwitch` makes it refuse
+ * that request like a person pressing "Cancel" (error 4001). Every request the page makes is recorded in `window.__walletCalls`.
+ */
+export async function newContext(browser, { width, height, account, storageState, wallet = {} }) {
   const mobile = width < 600;
   const context = await browser.newContext({
     viewport: { width, height },
@@ -41,38 +46,84 @@ export async function newContext(browser, { width, height, account, storageState
       if (json.error) throw Object.assign(new Error(json.error.message), { code: json.error.code });
       return json.result;
     });
-    await context.addInitScript((acct) => {
-      let authorized = false;
-      const provider = {
-        async request({ method, params = [] }) {
-          if (method === 'eth_requestAccounts') {
-            authorized = true;
-            return [acct];
-          }
-          if (method === 'eth_accounts') return authorized ? [acct] : [];
-          if (method === 'wallet_switchEthereumChain' || method === 'wallet_requestPermissions')
-            return null;
-          if (method === 'wallet_getPermissions') return [{ parentCapability: 'eth_accounts' }];
-          if (method === 'eth_sendTransaction') params = [{ ...params[0], from: acct }];
-          return window.__tidewireRpc(method, params);
-        },
-        on() {},
-        removeListener() {},
-      };
-      const detail = Object.freeze({
-        info: {
-          uuid: '00000000-0000-4000-8000-000000000001',
-          name: 'QIE Wallet',
-          icon: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E',
-          rdns: 'me.qiewallet',
-        },
-        provider,
-      });
-      const announce = () =>
-        window.dispatchEvent(new CustomEvent('eip6963:announceProvider', { detail }));
-      window.addEventListener('eip6963:requestProvider', announce);
-      announce();
-    }, account);
+    await context.addInitScript(
+      ({ acct, opts }) => {
+        // Authorization survives a reload of the page (like a real wallet), but not a new browser context.
+        const AUTH = '__tidewireWalletAuthorized';
+        let authorized = false;
+        try {
+          authorized = window.sessionStorage.getItem(AUTH) === '1';
+        } catch {
+          // storage blocked: the wallet simply asks again
+        }
+        // Like a real wallet, a network the person switched to stays after a reload.
+        const SWITCHED = '__tidewireWalletSwitched';
+        let switched = false;
+        try {
+          switched = window.sessionStorage.getItem(SWITCHED) === '1';
+        } catch {
+          // storage blocked
+        }
+        let wrongChain = switched ? null : (opts.startChain ?? null);
+        const calls = (window.__walletCalls = []);
+        const handlers = {};
+        const emit = (name, arg) => (handlers[name] ?? []).forEach((h) => h(arg));
+        const provider = {
+          async request({ method, params = [] }) {
+            calls.push(method);
+            if (method === 'eth_requestAccounts') {
+              authorized = true;
+              try {
+                window.sessionStorage.setItem(AUTH, '1');
+              } catch {
+                // storage blocked
+              }
+              return [acct];
+            }
+            if (method === 'eth_accounts') return authorized ? [acct] : [];
+            if (method === 'eth_chainId' && wrongChain) return wrongChain;
+            if (method === 'wallet_switchEthereumChain') {
+              if (opts.rejectSwitch)
+                throw Object.assign(new Error('User rejected the request.'), { code: 4001 });
+              if (wrongChain) {
+                wrongChain = null;
+                try {
+                  window.sessionStorage.setItem(SWITCHED, '1');
+                } catch {
+                  // storage blocked
+                }
+                emit('chainChanged', await window.__tidewireRpc('eth_chainId', []));
+              }
+              return null;
+            }
+            if (method === 'wallet_requestPermissions') return null;
+            if (method === 'wallet_getPermissions') return [{ parentCapability: 'eth_accounts' }];
+            if (method === 'eth_sendTransaction') params = [{ ...params[0], from: acct }];
+            return window.__tidewireRpc(method, params);
+          },
+          on(name, handler) {
+            (handlers[name] ??= []).push(handler);
+          },
+          removeListener(name, handler) {
+            handlers[name] = (handlers[name] ?? []).filter((h) => h !== handler);
+          },
+        };
+        const detail = Object.freeze({
+          info: {
+            uuid: '00000000-0000-4000-8000-000000000001',
+            name: 'QIE Wallet',
+            icon: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E',
+            rdns: 'me.qiewallet',
+          },
+          provider,
+        });
+        const announce = () =>
+          window.dispatchEvent(new CustomEvent('eip6963:announceProvider', { detail }));
+        window.addEventListener('eip6963:requestProvider', announce);
+        announce();
+      },
+      { acct: account, opts: wallet },
+    );
   }
   return context;
 }
@@ -80,9 +131,15 @@ export async function newContext(browser, { width, height, account, storageState
 /** Collects console errors and page errors; `errors` is the live list. */
 export function trackErrors(page, label) {
   const errors = [];
+  // ERR_FULL=1 keeps the whole message and the page it happened on (a hydration mismatch is unreadable at 200 characters).
+  const keep = process.env.ERR_FULL === '1' ? 4000 : 200;
   page.on(
     'console',
-    (m) => m.type() === 'error' && errors.push(`${label}: ${m.text().slice(0, 200)}`),
+    (m) =>
+      m.type() === 'error' &&
+      errors.push(
+        `${label}: ${process.env.ERR_FULL === '1' ? `[${new URL(page.url()).pathname}] ` : ''}${m.text().slice(0, keep)}`,
+      ),
   );
   page.on('pageerror', (e) => errors.push(`${label} pageerror: ${e.message.slice(0, 200)}`));
   return errors;

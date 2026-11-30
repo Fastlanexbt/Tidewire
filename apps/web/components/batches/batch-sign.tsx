@@ -1,16 +1,22 @@
 'use client';
 
 import { useState } from 'react';
-import { useAccount, useDisconnect, usePublicClient, useWalletClient } from 'wagmi';
+import { usePublicClient, useWalletClient } from 'wagmi';
 import { FeeBreakdown } from '@/components/app/fee-breakdown';
 import { TxLink } from '@/components/app/tx-link';
 import { useNetworkFee } from '@/components/app/use-network-fee';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Alert, Button } from '@/components/ui/primitives';
+import { ConnectionSkeleton } from '@/components/wallet/connection-skeleton';
+import { WalletBalances } from '@/components/wallet/wallet-balances';
+import { WrongNetworkNotice } from '@/components/wallet/wrong-network';
 import { WalletConnectButton } from '@/components/wallet/wallet-connect-button';
+import { LinkThisWalletButton } from '@/components/wallet/wallet-link';
 import { api } from '@/lib/api-client';
+import { refreshWalletBalances } from '@/lib/wallet/balances/use-wallet-balances';
 import type { BatchDetailView, BatchTxView, BatchView } from '@/lib/api';
 import { shortAddress } from '@/lib/format';
+import { useWalletConnection } from '@/lib/wallet/use-wallet-connection';
 import { createPayoutChain } from '@/lib/wallet/payout-chain';
 import { runPayout } from '@/lib/wallet/payout-flow';
 import type { PayoutStep } from '@/lib/wallet/payout-flow';
@@ -49,15 +55,15 @@ export function BatchSign({
   onCancel: () => void;
   cancelling: boolean;
 }) {
-  const { address, chainId, status } = useAccount();
-  const { disconnect } = useDisconnect();
+  const net = useWalletConnection(); // the one wallet connection every screen reads
+  const { address, disconnect } = net;
   const publicClient = usePublicClient();
   const { data: walletClient } = useWalletClient();
   const [running, setRunning] = useState<PayoutStep | null>(null);
   const [failure, setFailure] = useState<FriendlyError | null>(null);
   const networkFee = useNetworkFee('batch', tx.refs.length);
 
-  const ready = status === 'connected' && address !== undefined && chainId === tx.chainId;
+  const ready = net.onChain && net.chainId === tx.chainId;
   const linked =
     address !== undefined && linkedWallets.some((w) => w.toLowerCase() === address.toLowerCase());
 
@@ -91,6 +97,7 @@ export function BatchSign({
         },
         onStep: setRunning,
       });
+      refreshWalletBalances(); // the money has left the wallet: every balance on screen is read again
       if (latest) onSent(latest);
     } catch (e) {
       setFailure(friendlyTxError(e));
@@ -123,7 +130,14 @@ export function BatchSign({
         the fees), then to send the batch.
       </p>
 
-      {!ready ? (
+      {/* The same QIE and QUSDC balances every screen shows (one shared hook). */}
+      <WalletBalances variant="list" />
+
+      {net.settling ? (
+        <ConnectionSkeleton />
+      ) : !ready && net.wrongNetwork ? (
+        <WrongNetworkNotice net={net} />
+      ) : !ready ? (
         <div className="space-y-2">
           <p className="text-body text-text-muted">
             Connect the wallet you pay from. We switch it to the QIE network if needed.
@@ -136,17 +150,18 @@ export function BatchSign({
       ) : !linked ? (
         <div className="space-y-3">
           <Alert tone="warning">
-            This wallet ({shortAddress(address)}) is not linked to your organization. A batch must
-            be sent from a linked wallet. Switch to a linked wallet, or link this one from your
-            overview.
+            This wallet ({shortAddress(address ?? '')}) is not linked to your account. A batch must
+            be sent from a linked wallet. Link this one with a free signature, or switch to a linked
+            wallet.
           </Alert>
+          <LinkThisWalletButton />
           <Button full={false} variant="secondary" onClick={() => disconnect()}>
             Disconnect this wallet
           </Button>
         </div>
       ) : (
         <p className="text-caption text-text-muted">
-          Paying from {shortAddress(address)}.{' '}
+          Paying from {shortAddress(address ?? '')}.{' '}
           <button
             type="button"
             className="underline underline-offset-2"

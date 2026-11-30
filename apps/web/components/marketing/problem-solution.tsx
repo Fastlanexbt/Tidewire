@@ -43,7 +43,7 @@ const SOLUTIONS: Card[] = [
     tone: 'amber',
     icon: 'swap',
     title: 'Pay with QIE',
-    body: 'A payer who only holds QIE can still settle a dollar invoice: the swap through QIEDEX happens at checkout and you receive the exact amount in QUSDC.',
+    body: 'A payer holding QIE can swap to dollars at checkout on invoices and payment links, and you receive the exact amount in QUSDC.',
   },
   {
     tone: 'sage',
@@ -91,9 +91,8 @@ export function Solution() {
       <CardGrid cards={SOLUTIONS} />
       <Reveal delay={200}>
         <p className="mt-8 max-w-3xl text-body text-text-muted">
-          An honest note: Pay with QIE works for small amounts while QIEDEX liquidity is thin
-          (roughly $130 to $140 per swap), and cashing out to a bank account is coming soon through
-          licensed partners.
+          An honest note: cashing out to a bank account is not available yet. It is coming soon,
+          through licensed partners only.
         </p>
       </Reveal>
     </Section>

@@ -3,8 +3,8 @@ import type { Metadata } from 'next';
 import { SubPageHeader } from '@/components/app/sub-page-header';
 import { DepositView } from '@/components/receive/deposit-view';
 import { RequestView } from '@/components/receive/request-view';
-import { ButtonLink } from '@/components/ui/button-link';
-import { EmptyState, ErrorState } from '@/components/ui/empty-state';
+import { ReceiveUnlinked } from '@/components/receive/receive-unlinked';
+import { ErrorState } from '@/components/ui/empty-state';
 import { loadWalletHome } from '@/lib/api';
 import { requireUser } from '@/lib/server/require-session';
 
@@ -47,14 +47,10 @@ export default async function ReceiveModePage({ params }: { params: Promise<{ mo
           />
         )
       ) : (
-        <EmptyState
-          title="Connect a wallet first"
-          description="Your wallet address is where money arrives. Connect QIE Wallet or MetaMask to get yours."
-          action={
-            <ButtonLink href="/onboarding" size="lg">
-              Connect a wallet
-            </ButtonLink>
-          }
+        <ReceiveUnlinked
+          mode={mode}
+          handle={me.user.handle ?? null}
+          tokenSymbol={wallet.tokenSymbol}
         />
       )}
     </div>

@@ -1,8 +1,9 @@
 import type { PrismaClient } from '@tidewire/db';
-import { noopLogger, systemClock } from '../context';
+import { systemClock } from '../context';
 import type { ChainPort, Clock, Ctx } from '../context';
 import { readCursor } from '../indexer/cursor';
 import { recordIndexerError } from '../indexer/health';
+import { syncCtx } from './ctx';
 import { Indexer } from './indexer';
 import type { IndexerChain, SyncLog } from './indexer';
 import { acquireSyncLease, releaseSyncLease } from './lock';
@@ -71,7 +72,6 @@ const RETRIES = 2;
 /** The lease outlives the time budget by this much, so a slow last query cannot lose the lock mid-write. */
 const LEASE_MARGIN_MS = 30_000;
 
-const noopJobs = { enqueue: async () => undefined };
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export async function syncOnce(deps: SyncDeps, options: SyncOptions): Promise<SyncResult> {
@@ -100,14 +100,7 @@ export async function syncOnce(deps: SyncDeps, options: SyncOptions): Promise<Sy
   let periodic: PeriodicResult | null = null;
 
   try {
-    const ctx: Ctx = {
-      db: deps.db,
-      actor: { kind: 'system' },
-      clock,
-      chain: deps.chainPort,
-      logger: noopLogger,
-      jobs: noopJobs,
-    };
+    const ctx: Ctx = syncCtx(deps);
     const indexer = new Indexer(
       {
         chainId: deps.chainId,
@@ -177,19 +170,25 @@ export async function syncOnce(deps: SyncDeps, options: SyncOptions): Promise<Sy
   }
 
   const durationMs = elapsed();
-  await recordSyncRun(deps.db, {
-    chainId: deps.chainId,
-    trigger: options.trigger,
-    startedAt,
-    durationMs,
-    ok,
-    blocksProcessed,
-    eventsApplied,
-    headBlock,
-    cursorBlock,
-    periodic: periodic ? (periodic as unknown as Record<string, unknown>) : null,
-    error,
-  }).catch((e) => log('sync.record_failed', { message: safeMessage(e) }));
+  // The frequent triggers (a page load every 20 s at most, the checkout poll) prune the run log on one run in ten only.
+  const frequent = options.trigger === 'page' || options.trigger === 'status';
+  await recordSyncRun(
+    deps.db,
+    {
+      chainId: deps.chainId,
+      trigger: options.trigger,
+      startedAt,
+      durationMs,
+      ok,
+      blocksProcessed,
+      eventsApplied,
+      headBlock,
+      cursorBlock,
+      periodic: periodic ? (periodic as unknown as Record<string, unknown>) : null,
+      error,
+    },
+    { prune: !frequent || Math.random() < 0.1 },
+  ).catch((e) => log('sync.record_failed', { message: safeMessage(e) }));
 
   return {
     status: ok ? 'ok' : 'error',

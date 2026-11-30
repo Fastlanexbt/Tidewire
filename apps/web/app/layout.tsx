@@ -20,10 +20,30 @@ const mono = IBM_Plex_Mono({
   variable: '--font-plex-mono',
 });
 
+const SITE_TITLE = 'Tidewire: a payments app built on QIE';
+const SITE_DESCRIPTION =
+  'Invoice clients, send money and get paid in QUSDC on QIE. You see every fee first, and your keys stay on your device.';
+
+/** The address link previews resolve against, from APP_URL (never written in code). Missing or invalid: Next's own default. */
+function metadataBase(): URL | undefined {
+  try {
+    return process.env.APP_URL ? new URL(process.env.APP_URL) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export const metadata: Metadata = {
-  title: { default: 'Tidewire: borderless payments on QIE', template: '%s · Tidewire' },
-  description:
-    'Invoice global clients and pay your team anywhere, in QUSDC on QIE. Non-custodial: Tidewire never holds your money.',
+  metadataBase: metadataBase(),
+  title: { default: SITE_TITLE, template: '%s · Tidewire' },
+  description: SITE_DESCRIPTION,
+  openGraph: {
+    type: 'website',
+    siteName: 'Tidewire',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+  twitter: { card: 'summary', title: SITE_TITLE, description: SITE_DESCRIPTION },
 };
 
 export const viewport: Viewport = { width: 'device-width', initialScale: 1 };

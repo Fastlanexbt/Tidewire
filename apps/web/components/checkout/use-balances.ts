@@ -1,9 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { erc20Abi } from 'viem';
-import type { Hex } from 'viem';
-import { usePublicClient } from 'wagmi';
+import { isAppToken, useWalletBalances } from '@/lib/wallet/balances/use-wallet-balances';
 
 export interface PayerBalances {
   /** The settlement token (QUSDC) in base units. */
@@ -13,40 +10,21 @@ export interface PayerBalances {
 }
 
 /**
- * The connected wallet's QUSDC and QIE, read from the chain. `null` until the first read and after a failed one: an
- * unreadable balance is never shown as zero. `refresh()` reads again (after a swap).
+ * The connected wallet's QUSDC and QIE for the checkout's "Pay with QIE" offer: the SAME numbers every other screen shows (the
+ * shared hook, `useWalletBalances`, which follows the connected wallet); this is only the shape the checkout wants. `null` until the
+ * first read and after a failed one: an unreadable balance is never shown as zero. `refresh()` reads again (after a swap). The token
+ * must be this deployment's settlement token (the one the shared hook reads), else there are no numbers.
  */
 export function usePayerBalances(
   account: string | undefined,
   token: string,
 ): { balances: PayerBalances | null; refresh: () => void } {
-  const publicClient = usePublicClient();
-  const [balances, setBalances] = useState<PayerBalances | null>(null);
-  const [tick, setTick] = useState(0);
-  const refresh = useCallback(() => setTick((t) => t + 1), []);
-
-  useEffect(() => {
-    if (!publicClient || !account) return;
-    let cancelled = false;
-    void Promise.all([
-      publicClient.readContract({
-        address: token as Hex,
-        abi: erc20Abi,
-        functionName: 'balanceOf',
-        args: [account as Hex],
-      }),
-      publicClient.getBalance({ address: account as Hex }),
-    ])
-      .then(([qusdc, qie]) => {
-        if (!cancelled) setBalances({ qusdc, qie });
-      })
-      .catch(() => {
-        if (!cancelled) setBalances(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [publicClient, account, token, tick]);
-
-  return { balances: account ? balances : null, refresh };
+  const { snapshot, address, refresh } = useWalletBalances();
+  const same =
+    account !== undefined && address !== null && account.toLowerCase() === address.toLowerCase();
+  const balances =
+    same && snapshot && snapshot.tokenUnits !== null && isAppToken(token)
+      ? { qusdc: snapshot.tokenUnits, qie: snapshot.qieWei }
+      : null;
+  return { balances, refresh };
 }

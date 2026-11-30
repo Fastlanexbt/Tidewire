@@ -1,16 +1,21 @@
 'use client';
 
 import { useState } from 'react';
-import { useAccount, useDisconnect, usePublicClient, useWalletClient } from 'wagmi';
+import { usePublicClient, useWalletClient } from 'wagmi';
 import { FeeBreakdown } from '@/components/app/fee-breakdown';
 import { useNetworkFee } from '@/components/app/use-network-fee';
 import { Alert, Button } from '@/components/ui/primitives';
 import { TxLink } from '@/components/app/tx-link';
+import { ConnectionSkeleton } from '@/components/wallet/connection-skeleton';
+import { WrongNetworkNotice } from '@/components/wallet/wrong-network';
+import { WalletBalances } from '@/components/wallet/wallet-balances';
 import { WalletConnectButton } from '@/components/wallet/wallet-connect-button';
+import { LinkThisWalletButton } from '@/components/wallet/wallet-link';
 import { api } from '@/lib/api-client';
+import { refreshWalletBalances } from '@/lib/wallet/balances/use-wallet-balances';
 import type { PaymentDetailView, PaymentView, TxParamsView } from '@/lib/api';
 import { shortAddress } from '@/lib/format';
-import { useWalletNetwork } from '@/lib/wallet/use-wallet-network';
+import { useWalletConnection } from '@/lib/wallet/use-wallet-connection';
 import { createPayoutChain } from '@/lib/wallet/payout-chain';
 import { runPayout } from '@/lib/wallet/payout-flow';
 import type { PayoutStep } from '@/lib/wallet/payout-flow';
@@ -47,16 +52,15 @@ export function SignStep({
   onCancel: () => void;
   cancelling: boolean;
 }) {
-  const { address, chainId, status } = useAccount();
-  const { disconnect } = useDisconnect();
+  const net = useWalletConnection(); // the one wallet connection every screen reads
+  const { address, disconnect } = net;
   const publicClient = usePublicClient();
   const { data: walletClient } = useWalletClient();
   const [running, setRunning] = useState<PayoutStep | null>(null);
   const [failure, setFailure] = useState<FriendlyError | null>(null);
   const networkFee = useNetworkFee('payout');
-  const net = useWalletNetwork();
 
-  const ready = status === 'connected' && address !== undefined && chainId === tx.chainId;
+  const ready = net.onChain && net.chainId === tx.chainId;
   const linked =
     address !== undefined && linkedWallets.some((w) => w.toLowerCase() === address.toLowerCase());
   const amount = BigInt(tx.amountUnits);
@@ -86,6 +90,7 @@ export function SignStep({
         },
         onStep: setRunning,
       });
+      refreshWalletBalances(); // the money has left the wallet: every balance on screen is read again
       if (latest) onSent(latest);
     } catch (e) {
       setFailure(friendlyTxError(e));
@@ -114,17 +119,13 @@ export function SignStep({
         networkFeeSource={networkFee?.source}
       />
 
-      {!ready && net.wrongNetwork ? (
-        <div className="space-y-3">
-          <Alert tone="warning">
-            Your wallet is on a different network. Payments are made on {net.networkName}. Switch
-            networks to continue; nothing has been sent.
-          </Alert>
-          {net.error ? <Alert>{net.error}</Alert> : null}
-          <Button full={false} busy={net.switching} onClick={() => void net.switchNetwork()}>
-            Switch to {net.networkName}
-          </Button>
-        </div>
+      {/* The same QIE and QUSDC balances every screen shows (one shared hook). */}
+      <WalletBalances variant="list" />
+
+      {net.settling ? (
+        <ConnectionSkeleton />
+      ) : !ready && net.wrongNetwork ? (
+        <WrongNetworkNotice net={net} />
       ) : !ready ? (
         <div className="space-y-2">
           <p className="text-body text-text-muted">
@@ -138,17 +139,18 @@ export function SignStep({
       ) : !linked ? (
         <div className="space-y-3">
           <Alert tone="warning">
-            This wallet ({shortAddress(address)}) is not linked to your organization. Payments must
-            be sent from a linked wallet. Switch to a linked wallet, or link this one from your
-            overview.
+            This wallet ({shortAddress(address ?? '')}) is not linked to your account. Payments must
+            be sent from a linked wallet. Link this one with a free signature, or switch to a linked
+            wallet.
           </Alert>
+          <LinkThisWalletButton />
           <Button full={false} variant="secondary" onClick={() => disconnect()}>
             Disconnect this wallet
           </Button>
         </div>
       ) : (
         <p className="text-caption text-text-muted">
-          Paying from {shortAddress(address)}.{' '}
+          Paying from {shortAddress(address ?? '')}.{' '}
           <button
             type="button"
             className="inline-flex min-h-11 items-center underline underline-offset-2"
