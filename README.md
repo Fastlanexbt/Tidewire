@@ -1,11 +1,15 @@
 <p align="center"><img src="docs/design/readme-hero.png" alt="Tidewire: Get paid across borders" width="100%"></p>
 
 # Tidewire
+> **A borderless stablecoin payments platform on QIE.** Individuals and businesses pay, invoice and get paid in QUSDC, with every fee shown before you confirm and keys that never leave your device.
+
 
 Cross-border payments are slow, costly and opaque: days of waiting, a slice lost to wire fees and hidden markups, and no clear answer to "has it arrived?". Tidewire is a non-custodial payments app on QIE Mainnet. A business creates an invoice or a payment link, the client pays from their own wallet in QUSDC, and the router contract moves the money straight to the merchant while taking a fee shown up front.
 
 
 **Live app** https://tidewirepay.xyz · **Repository** https://github.com/Fastlanexbt/Tidewire
+
+**Watch the demo:** https://youtu.be/REPLACE_WITH_YOUR_VIDEO_ID
 <!-- DEMO_VIDEO_LINK -->
 
 ## Contents
