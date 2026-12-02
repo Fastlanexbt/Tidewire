@@ -32,8 +32,11 @@ import { webEnv } from '../env';
  */
 
 export const SYNC_BUDGETS = {
-  /** The pinger, the daily cron and the admin button. */
-  internal: { maxBlocks: 100_000, maxMs: 50_000, minIntervalMs: 5_000 },
+  /**
+   * The pinger, the daily cron and the admin button. 35 s of work leaves room, inside the function's 60 s, for the step
+   * watchdog's grace (3 s) and the three closing writes (5 s each at most) that follow it.
+   */
+  internal: { maxBlocks: 100_000, maxMs: 35_000, minIntervalMs: 5_000 },
   /** A checkout or receipt waiting for confirmation: small and fast, and spaced out by the lease. */
   status: { maxBlocks: 5_000, maxMs: 6_000, minIntervalMs: 3_000, periodic: false },
   /** A signed-in page found the sync stale. */

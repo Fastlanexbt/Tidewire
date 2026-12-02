@@ -3,9 +3,10 @@ import { tidewireRouterAbi } from './abi';
 import { publicClient } from './clients';
 
 /**
- * The read-only view of the chain the payment sync needs (the indexer and the reconciler), built on viem's fallback
- * transport: every RPC in the given order (rpc5, rpc1, rpc2, rpc3, rpc4 on mainnet), each retried twice with a 10 s
- * timeout, then the next one. Used by the always-on worker (local development) and by the serverless sync (production).
+ * The read-only view of the chain the payment sync needs (the indexer and the reconciler), built on `publicClient`: every RPC
+ * in the given order (rpc5, rpc1, rpc2, rpc3, rpc4 on mainnet) is tried once with an 8 s timeout, and an endpoint that failed
+ * is tried last for the next minute (see clients.ts). Used by the always-on worker (local development) and by the serverless
+ * sync (production).
  * It holds no key and sends no transaction. The shapes returned are structural: `@tidewire/core` declares the matching
  * interfaces (`IndexerChain`, `ChainPort`), and this package does not import it.
  */

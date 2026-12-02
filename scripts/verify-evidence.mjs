@@ -5,7 +5,8 @@
 //
 // For each transaction: it exists, its status is success, and its block. For each call to the router that emitted a
 // PaymentSettled event: the router is the recorded one, the token is QUSDC, and the fee equals floor(amount x 50 / 10000)
-// (the published collection fee, which the contract computes the same way).
+// (the published collection fee, which the contract computes the same way). For a PayoutSettled event: the same, with the
+// published payout fee of 0 bps.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -24,6 +25,11 @@ const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const PaymentSettled = parseAbiItem(
   'event PaymentSettled(bytes32 indexed ref, address indexed payer, address indexed merchant, address token, uint256 amount, uint256 fee)',
 );
+const PayoutSettled = parseAbiItem(
+  'event PayoutSettled(bytes32 indexed ref, address indexed sender, address indexed recipient, address token, uint256 amount, uint256 fee, bytes32 batchRef)',
+);
+/** The published payout fee: 0 bps (docs/MAINNET_LIVE_TEST.md, "Fees"). */
+const PAYOUT_BPS = 0n;
 
 // Every row of the document that links a transaction: "| Step | [`0x…`](…/tx/0x…) |".
 const doc = readFileSync(path.join(root, 'docs', 'MAINNET_LIVE_TEST.md'), 'utf8');
@@ -66,6 +72,21 @@ for (const row of rows) {
 
   const routerLogs = receipt.logs.filter((l) => same(l.address, ROUTER));
   for (const log of routerLogs) {
+    // A payout (an Individual send, a Business payout): the router, QUSDC and the 0 bps payout fee.
+    try {
+      const payout = decodeEventLog({ abi: [PayoutSettled], data: log.data, topics: log.topics });
+      const { sender, recipient, token, amount, fee } = payout.args;
+      const expectedPayoutFee = (amount * PAYOUT_BPS) / 10_000n;
+      console.log(
+        `       PayoutSettled: sender ${short(sender)} -> recipient ${short(recipient)}, amount ${formatUnits(amount, 6)} QUSDC, fee ${formatUnits(fee, 6)} (expected floor(${amount} x ${PAYOUT_BPS} / 10000) = ${expectedPayoutFee})`,
+      );
+      if (!same(token, QUSDC)) fail(`${row.step}: the token is not QUSDC`);
+      if (fee !== expectedPayoutFee)
+        fail(`${row.step}: the fee is not floor(amount x payout bps / 10000)`);
+      continue;
+    } catch {
+      // not a PayoutSettled event: try PaymentSettled below
+    }
     let event;
     try {
       event = decodeEventLog({ abi: [PaymentSettled], data: log.data, topics: log.topics });
@@ -87,6 +108,6 @@ for (const row of rows) {
 console.log(
   failed
     ? `\n${failed} check(s) FAILED`
-    : `\nAll ${rows.length} transactions exist on chain with status success; every PaymentSettled event is from the router, in QUSDC, with the fee the formula gives.`,
+    : `\nAll ${rows.length} transactions exist on chain with status success; every PaymentSettled and PayoutSettled event is from the router, in QUSDC, with the fee the formula gives.`,
 );
 process.exit(failed ? 1 : 0);

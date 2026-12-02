@@ -4,10 +4,21 @@ import { createTestDb } from '@tidewire/db/testing';
 import type { PrismaClient } from '@tidewire/db';
 import { bearerOf, secretsMatch } from '@/lib/sync/auth';
 
+// `after` only exists inside a request; here the route is called directly, so the callbacks are collected and awaited.
+const background = vi.hoisted(() => ({ pending: [] as Promise<unknown>[] }));
+vi.mock('next/server', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/server')>()),
+  after: (work: () => Promise<unknown>) => void background.pending.push(Promise.resolve(work())),
+}));
+const settleBackground = async () => {
+  await Promise.all(background.pending.splice(0));
+};
+
 /**
  * /api/internal/sync (the pinger, the daily cron and any external scheduler call it): only the secret gets in, a call with
- * the secret runs `syncOnce` and returns counts, and the production boot refuses a build that is not fit for mainnet.
- * The route runs for real on the TEST database with a fake chain, under its own chain id.
+ * the secret answers 200 AT ONCE and runs `syncOnce` after the response (its outcome is the `SyncRun` row), and the
+ * production boot refuses a build that is not fit for mainnet. The route runs for real on the TEST database with a fake
+ * chain, under its own chain id.
  */
 
 const CHAIN = 424244;
@@ -123,7 +134,7 @@ describe('GET and POST /api/internal/sync', () => {
     expect(await db.chainCursor.count({ where: { chainId: CHAIN } })).toBe(0);
   });
 
-  it('with the secret it runs the sync, returns counts only, and records the run with its label', async () => {
+  it('with the secret it answers 200 at once, then runs the sync and records the run with its label', async () => {
     const { route } = await load({ CRON_SECRET: SECRET });
     const res = await route.GET(
       request('GET', { authorization: `Bearer ${SECRET}`, 'x-sync-trigger': 'pinger' }),
@@ -131,10 +142,29 @@ describe('GET and POST /api/internal/sync', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('no-store');
     const body = await res.json();
-    expect(body).toMatchObject({ ok: true, head: '100', cursor: '97', behind: false, error: null });
+    expect(body).toEqual({ ok: true, accepted: true, trigger: 'pinger' });
     expect(JSON.stringify(body)).not.toContain(SECRET);
+    await settleBackground();
     const run = await db.syncRun.findFirstOrThrow({ where: { chainId: CHAIN } });
-    expect(run).toMatchObject({ trigger: 'pinger', ok: true });
+    expect(run).toMatchObject({ trigger: 'pinger', ok: true, headBlock: 100n, cursorBlock: 97n });
+  });
+
+  it('answers before a slow sync has finished (a scheduler that gives up after 30 s must get its 200)', async () => {
+    const { route, sync } = await load({ CRON_SECRET: SECRET });
+    const slow = fakeDeps();
+    slow.chain.getBlockNumber = async () => {
+      await new Promise((r) => setTimeout(r, 1500));
+      return 100n;
+    };
+    sync.overrideSyncDeps(slow);
+    const started = Date.now();
+    const res = await route.GET(request('GET', { authorization: `Bearer ${SECRET}` }));
+    expect(res.status).toBe(200);
+    expect(Date.now() - started).toBeLessThan(1000);
+    expect(await db.syncRun.count({ where: { chainId: CHAIN } })).toBe(0); // not finished yet
+    await settleBackground();
+    // the run finished and was recorded (whether it was ok is the first test's business)
+    expect(await db.syncRun.count({ where: { chainId: CHAIN } })).toBe(1);
   });
 
   it('an unknown trigger label is recorded as "cron" (it grants nothing), POST works like GET', async () => {
@@ -143,10 +173,11 @@ describe('GET and POST /api/internal/sync', () => {
       request('POST', { authorization: `Bearer ${SECRET}`, 'x-sync-trigger': 'admin; drop table' }),
     );
     expect(res.status).toBe(200);
+    await settleBackground();
     expect((await db.syncRun.findFirstOrThrow({ where: { chainId: CHAIN } })).trigger).toBe('cron');
   });
 
-  it('a second call while one is running is answered "skipped", not an error', async () => {
+  it('two calls at once both get 200 and only one sync runs (the lease)', async () => {
     const { route, sync } = await load({ CRON_SECRET: SECRET });
     const slow = fakeDeps();
     slow.chain.getBlockNumber = async () => {
@@ -159,12 +190,12 @@ describe('GET and POST /api/internal/sync', () => {
       route.GET(request('GET', auth)),
       route.GET(request('GET', auth)),
     ]);
-    const bodies = [await a.json(), await b.json()];
-    expect(bodies.filter((x) => x.skipped === 'locked')).toHaveLength(1);
-    expect(bodies.filter((x) => x.ok === true && x.skipped === undefined)).toHaveLength(1);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    await settleBackground();
+    expect(await db.syncRun.count({ where: { chainId: CHAIN } })).toBe(1);
   });
 
-  it('a failing chain read is a 500 with a short error and no address, and the lock is released', async () => {
+  it('a failing chain read is recorded with a short error and no address, and the lock is released', async () => {
     const { route, sync } = await load({ CRON_SECRET: SECRET });
     const broken = fakeDeps();
     broken.chain.getBlockNumber = async () => {
@@ -172,10 +203,11 @@ describe('GET and POST /api/internal/sync', () => {
     };
     sync.overrideSyncDeps(broken);
     const res = await route.GET(request('GET', { authorization: `Bearer ${SECRET}` }));
-    expect(res.status).toBe(500);
-    const body = await res.json();
-    expect(body.ok).toBe(false);
-    expect(String(body.error)).not.toMatch(/https?:/);
+    expect(res.status).toBe(200);
+    await settleBackground();
+    const run = await db.syncRun.findFirstOrThrow({ where: { chainId: CHAIN } });
+    expect(run.ok).toBe(false);
+    expect(String(run.error)).not.toMatch(/https?:/);
     const lock = await db.syncLock.findUniqueOrThrow({ where: { id: String(CHAIN) } });
     expect(lock.lockedUntil).toBeNull();
   });

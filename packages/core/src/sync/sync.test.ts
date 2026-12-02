@@ -264,6 +264,27 @@ describe('syncOnce', () => {
     expect(second).toMatchObject({ status: 'ok', cursorBlock: 2_997n, behind: false });
   });
 
+  it('gives up on a step that never answers: lease released, a failed run recorded that names the step', async () => {
+    const state = { head: 100n };
+    const hung = fakeChain(state);
+    hung.chain.getBlockNumber = () => new Promise<bigint>(() => undefined); // an RPC that never replies
+    const started = Date.now();
+    // A frozen clock keeps the budget from running out while the (slow, hosted) test database takes the lease; the
+    // watchdog's own timer is real time.
+    const clock = new TestClock();
+    const result = await syncOnce(depsFor(state, { ...hung, clock }), { ...OPTS, maxMs: 300 });
+    expect(Date.now() - started).toBeLessThan(30_000); // about 3 s of watchdog plus database round trips, not forever
+    expect(result).toMatchObject({ status: 'error' });
+    if (result.status === 'skipped') throw new Error('unreachable');
+    expect(result.error).toContain('step_timeout:index');
+    const lock = await db.syncLock.findUniqueOrThrow({ where: { id: String(CHAIN) } });
+    expect(lock.lockedUntil).toBeNull();
+    expect(await db.syncRun.count({ where: { chainId: CHAIN, ok: false } })).toBe(1);
+    // and the next sync works at once
+    const next = await syncOnce(depsFor(state), { ...OPTS, minIntervalMs: 0 });
+    expect(next).toMatchObject({ status: 'ok', cursorBlock: 97n });
+  }, 90_000);
+
   it('is idempotent: calling again with nothing new changes nothing and does no work', async () => {
     const state = { head: 200n };
     await syncOnce(depsFor(state), OPTS);

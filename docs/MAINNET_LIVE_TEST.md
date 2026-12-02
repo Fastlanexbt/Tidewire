@@ -63,6 +63,7 @@ Everything below was checked read-only on chain and in the production database (
 | **Test B** swap on QIEDEX (`swapETHForExactTokens`) | [`0x7cc32d70…fa28431`](https://mainnet.qie.digital/tx/0x7cc32d7092a0eb452722f40bf2f570cd4c5e444802f054d07d7280681fa28431) |
 | **Test B** approve exactly 0.05 QUSDC | [`0x1078df58…51ea5c`](https://mainnet.qie.digital/tx/0x1078df58958e01a689ae8fe3a4d1a6f78e73d09c74c0fa8722db16551d51ea5c) |
 | **Test B** `pay()` 0.05 | [`0xbb4f45e9…b54eec5a`](https://mainnet.qie.digital/tx/0xbb4f45e96938b49431302ab8f5df7c2cd35ad9c240f62e26f2566c83b54eec5a) |
+| **Test C** Individual send: `payout()` 0.00167 | [`0xe9128aa7…01d4`](https://mainnet.qie.digital/tx/0xe9128aa7dd6ecddd5d8225e0219472c09725950f353c5d8746df1389291601d4) |
 
 ### Test A: $0.10 invoice paid in QUSDC (INV-0001): PASSED
 - Payment **COMPLETED**, invoice **PAID** (paid 0.10 QUSDC); one `PaymentSettled` event stored and processed, one ledger transaction; settled at 20:34:13Z, completed by the indexer at 20:34:42Z (3 confirmations); the transaction had 22 confirmations when checked.
@@ -77,6 +78,11 @@ Everything below was checked read-only on chain and in the production database (
 - Network fees: swap 0.000124, approve 0.000053, `pay()` 0.000091 QIE (80,936 gas).
 - Totals after both tests: merchant 0.149250 QUSDC, treasury 0.000750 QUSDC.
 
+### Test C: an Individual account sends 0.00167 QUSDC to a wallet address (29 Nov 2026): PASSED
+- Sent from the Individual **Send** screen: one `payout()` on the router, block **12261269**, **2026-11-29 16:04:09Z**. The `PayoutSettled` event: sender `0xe2d6b3473FD6225b7aC5dfB48ac9d676F2Ab9C65`, recipient `0x2EA7C820e68f32A7b48b5E73454bcCA93A2F1603`, token QUSDC, amount **1670** base units (**0.00167 QUSDC**), fee **0** (payout fee 0 bps), no batch. The ERC-20 `Transfer` of the same amount from the sender to the recipient is in the same transaction. Read from the explorer's API on 2 Dec 2026 (status `ok`, 51,253 confirmations by then).
+- The payment record in the production database is **COMPLETED**: the indexer matched the event by its reference and applied it at 16:06:47Z, from a sync run triggered by an app page load (the screen had still said "Confirming on QIE" because History did not refresh by itself; the fast confirmation and the History and Home polling were added after this).
+- This is the first payout (not an invoice payment) on mainnet. A batch payout and a payout from a Business account are still not exercised live.
+
 ### Spend
 - Deployer: 0.11 QIE before the deploy, 0.108488 after deploy, allowlist and ownership transfer (about 0.0015 QIE). Payer: 0.65 QIE to 0.396348 QIE: swap 0.253196 plus network fees 0.000456 in five transactions.
 
@@ -84,4 +90,4 @@ Everything below was checked read-only on chain and in the production database (
 QIE Wallet not listed first when it only exposes `window.qie`; the onboarding Continue spinner; "Pay with QIE" refusing a quote because QIEDEX flagged the sender's low QIE balance (`INSUFFICIENT_BALANCE`); a merchant paying from its own receiving wallet (now blocked with a clear message).
 
 ### Not covered
-Batches and payouts on mainnet; a swap above 3% price impact on mainnet; the real QIE Wallet extension (the payer used Rabby); the fee-estimate display (needs the oracle to be fresh).
+Batch payouts on mainnet (a single Individual payout is Test C); the Individual Swap page's own transactions (only the Pay with QIE swap of Test B is recorded here); a swap above 3% price impact on mainnet; the real QIE Wallet extension (the payer used Rabby); the fee-estimate display (needs the oracle to be fresh).

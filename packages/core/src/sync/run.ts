@@ -74,6 +74,37 @@ const LEASE_MARGIN_MS = 30_000;
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/**
+ * How long past the time budget one step may take before the sync gives up on it. The budget is only checked BETWEEN steps, so
+ * a single RPC or database call that never answers would otherwise hold the function until the platform kills it (60 s), leave
+ * the lease taken and write no run. A step that overruns is abandoned (its promise is left to settle by itself), the run is
+ * recorded as failed with the step's name, and the next sync resumes from the saved cursor.
+ */
+const STEP_GRACE_MS = 3_000;
+/** The closing writes (lease release, run record) get a little longer: losing them costs the diagnosis or the lease. */
+const FINISH_GRACE_MS = 5_000;
+
+class StepTimeoutError extends Error {
+  constructor(step: string) {
+    super(`step_timeout:${step}`);
+    this.name = 'StepTimeoutError';
+  }
+}
+
+async function withDeadline<T>(step: string, ms: number, work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new StepTimeoutError(step)), Math.max(1, ms));
+  });
+  // The abandoned promise may still reject later: keep that from becoming an unhandled rejection.
+  work.catch(() => undefined);
+  try {
+    return await Promise.race([work, expired]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function syncOnce(deps: SyncDeps, options: SyncOptions): Promise<SyncResult> {
   const clock = deps.clock ?? systemClock;
   const log: SyncLog = deps.log ?? (() => undefined);
@@ -120,7 +151,11 @@ export async function syncOnce(deps: SyncDeps, options: SyncOptions): Promise<Sy
     let failures = 0;
     while (clock.now().getTime() < deadline) {
       try {
-        const tick = await indexer.tick();
+        const tick = await withDeadline(
+          'index',
+          deadline + STEP_GRACE_MS - clock.now().getTime(),
+          indexer.tick(),
+        );
         failures = 0;
         headBlock = tick.head;
         cursorBlock = tick.lastBlock;
@@ -132,62 +167,84 @@ export async function syncOnce(deps: SyncDeps, options: SyncOptions): Promise<Sy
         // An RPC or database error: the indexer already halved its range, so try again once or twice, then give up
         // and let the next sync resume from the saved cursor (nothing half-applied: a block's events commit with it).
         failures += 1;
-        if (failures > RETRIES || elapsed() + 500 >= options.maxMs) throw e;
+        if (e instanceof StepTimeoutError || failures > RETRIES || elapsed() + 500 >= options.maxMs)
+          throw e;
         await wait(300 * failures);
       }
     }
 
     if (options.periodic !== false && clock.now().getTime() < deadline) {
-      const row = await deps.db.syncLock.findUnique({ where: { id: String(deps.chainId) } });
+      log('sync.phase', { phase: 'periodic', afterMs: elapsed() });
+      const row = await withDeadline(
+        'periodic_lock_read',
+        deadline + STEP_GRACE_MS - clock.now().getTime(),
+        deps.db.syncLock.findUnique({ where: { id: String(deps.chainId) } }),
+      );
       const due =
         !row?.lastHousekeepingAt ||
         startedAt.getTime() - row.lastHousekeepingAt.getTime() >= HOUSEKEEPING_EVERY_MS;
-      periodic = await runPeriodicWork(ctx, {
-        deadlineMs: deadline,
-        now: () => clock.now().getTime(),
-        housekeeping: due,
-      });
+      periodic = await withDeadline(
+        'periodic',
+        deadline + STEP_GRACE_MS - clock.now().getTime(),
+        runPeriodicWork(ctx, {
+          deadlineMs: deadline,
+          now: () => clock.now().getTime(),
+          housekeeping: due,
+        }),
+      );
     }
   } catch (e) {
     ok = false;
     error = safeMessage(e);
     log('sync.failed', { message: error });
-    await recordIndexerError(deps.db, {
-      chainId: deps.chainId,
-      now: clock.now(),
-      error,
-    }).catch(() => undefined);
+    await withDeadline(
+      'record_error',
+      FINISH_GRACE_MS,
+      recordIndexerError(deps.db, {
+        chainId: deps.chainId,
+        now: clock.now(),
+        error,
+      }),
+    ).catch(() => undefined);
   } finally {
     const finishedAt = clock.now();
-    await releaseSyncLease(deps.db, {
-      chainId: deps.chainId,
-      token: lease.token,
-      now: finishedAt,
-      ok,
-      // Housekeeping counts as done only when it actually ran (a cut-short sync leaves it due for the next one).
-      housekeeping: ok && periodic !== null && periodic.housekeeping !== null,
-    }).catch((e) => log('sync.release_failed', { message: safeMessage(e) }));
+    await withDeadline(
+      'release',
+      FINISH_GRACE_MS,
+      releaseSyncLease(deps.db, {
+        chainId: deps.chainId,
+        token: lease.token,
+        now: finishedAt,
+        ok,
+        // Housekeeping counts as done only when it actually ran (a cut-short sync leaves it due for the next one).
+        housekeeping: ok && periodic !== null && periodic.housekeeping !== null,
+      }),
+    ).catch((e) => log('sync.release_failed', { message: safeMessage(e) }));
   }
 
   const durationMs = elapsed();
   // The frequent triggers (a page load every 20 s at most, the checkout poll) prune the run log on one run in ten only.
   const frequent = options.trigger === 'page' || options.trigger === 'status';
-  await recordSyncRun(
-    deps.db,
-    {
-      chainId: deps.chainId,
-      trigger: options.trigger,
-      startedAt,
-      durationMs,
-      ok,
-      blocksProcessed,
-      eventsApplied,
-      headBlock,
-      cursorBlock,
-      periodic: periodic ? (periodic as unknown as Record<string, unknown>) : null,
-      error,
-    },
-    { prune: !frequent || Math.random() < 0.1 },
+  await withDeadline(
+    'record_run',
+    FINISH_GRACE_MS,
+    recordSyncRun(
+      deps.db,
+      {
+        chainId: deps.chainId,
+        trigger: options.trigger,
+        startedAt,
+        durationMs,
+        ok,
+        blocksProcessed,
+        eventsApplied,
+        headBlock,
+        cursorBlock,
+        periodic: periodic ? (periodic as unknown as Record<string, unknown>) : null,
+        error,
+      },
+      { prune: !frequent || Math.random() < 0.1 },
+    ),
   ).catch((e) => log('sync.record_failed', { message: safeMessage(e) }));
 
   return {
