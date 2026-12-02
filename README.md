@@ -4,8 +4,6 @@
 
 **A borderless stablecoin payments platform on QIE.**
 
-Invoice anyone, anywhere, and get paid in QUSDC on QIE, with every fee shown before you confirm.
-
 Cross-border payments are slow, costly and opaque: days of waiting, a slice lost to wire fees and hidden markups, and no clear answer to "has it arrived?". Tidewire is a non-custodial payments app on QIE Mainnet. A business creates an invoice or a payment link, the client pays from their own wallet in QUSDC, and the router contract moves the money straight to the merchant while taking a fee shown up front. A person can also hold, send, receive and swap QUSDC and QIE from an Individual account. Tidewire marks a payment paid only when the chain says so.
 
 > **Verified means** QIE Mainnet confirmed it, not the server and not the browser. A payment becomes Completed only when the router's own event (`PaymentSettled` or `PayoutSettled`), read from a block with at least 3 confirmations, matches what Tidewire recorded for that payment's unique reference: the token, the amount and the recipient (for payouts, the sender must also be one of the organisation's verified wallets). Two code paths may apply that event, and both go through the same function and the same state machine: the indexer, and the fast confirmation, where the server re-reads the receipt and the router logs itself. A transaction ID reported by the browser moves a payment to Confirming on QIE at most and never completes it. See `applyChainEvent` in [packages/core/src/payments/apply-event.ts](packages/core/src/payments/apply-event.ts) and `confirmTxFromChain` in [packages/core/src/sync/confirm.ts](packages/core/src/sync/confirm.ts).
