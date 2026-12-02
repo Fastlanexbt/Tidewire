@@ -1,10 +1,8 @@
 <p align="center"><img src="docs/design/readme-hero.png" alt="Tidewire: Get paid across borders" width="100%"></p>
 
 # Tidewire
-> **A borderless stablecoin payments platform on QIE.** Individuals and businesses pay, invoice and get paid in QUSDC, with every fee shown before you confirm and keys that never leave your device.
 
-
-Cross-border payments are slow, costly and opaque: days of waiting, a slice lost to wire fees and hidden markups, and no clear answer to "has it arrived?". Tidewire is a non-custodial payments app on QIE Mainnet. A business creates an invoice or a payment link, the client pays from their own wallet in QUSDC, and the router contract moves the money straight to the merchant while taking a fee shown up front.
+Cross-border payments are slow, costly and opaque: days of waiting, a slice lost to wire fees and hidden markups, and no clear answer to "has it arrived?". Tidewire is a  borderless stablecoin payments platform  on QIE Mainnet. A business creates an invoice or a payment link, the client pays from their own wallet in QUSDC, and the router contract moves the money straight to the merchant while taking a fee shown up front.
 
 
 **Live app** https://tidewirepay.xyz · **Repository** https://github.com/Fastlanexbt/Tidewire
@@ -36,19 +34,30 @@ Cross-border payments are slow, costly and opaque: days of waiting, a slice lost
 
 ## Try it in 2 minutes
 
-You need QIE Wallet (or MetaMask) in the browser, a few cents of QUSDC, and a little QIE for network fees. The wallet that pays must be a different wallet from the merchant's receiving wallet; the checkout refuses a payment from the merchant's own wallet.
+You need nothing to start: sign-up is just an email. To move money you need QIE Wallet, MetaMask or any EVM wallet (or create a wallet in the browser), a few cents of QUSDC, and a little QIE for network fees. The wallet that pays must be a different wallet from the merchant's receiving wallet; the checkout refuses a payment from the merchant's own wallet.
+
+**Individual path**
 
 | Do | See |
 |---|---|
-| 1. Open https://tidewirepay.xyz | The landing page: headline, the four-step flow, features and fees |
-| 2. Press **Get started**, choose **Business**, and fill in the business name, country, your name, email and password | The sign-up steps: Account type, Your details, Verify email, Connect wallet |
-| 3. Open the verification email and follow its link | You are signed in and asked to **Connect your wallet** |
-| 4. Connect QIE Wallet (listed first) or MetaMask and sign the short message | Your receiving wallet is verified and the dashboard opens |
-| 5. Go to **Invoices**, then **New invoice**: add a customer, a description and a unit price, then **Create and send** | The invoice appears in the list as Sent, with its public link |
-| 6. Open the public link (`/i/...`) in another browser profile that has a different wallet | The invoice, the fee breakdown, and **Check before you sign** with the token address, amount, network and recipient |
-| 7. **Connect QIE Wallet**, press **Pay**, approve the exact amount, then confirm the payment | **Confirming on QIE**, then **Payment received.** |
-| 8. Press **View your receipt** | The receipt with the **Verified on QIE** stamp, the exact fee, and a Transaction ID that links to the QIE explorer |
+| 1. Open https://tidewirepay.xyz and press Sign in | A page asking for your email |
+| 2. Enter your email and the six-digit code we send you (check spam once if it is not in the inbox) | You are signed in. No password, no seed phrase |
+| 3. Choose **Individual** | Your Home with balances and Send, Receive, Swap |
+| 4. Connect QIE Wallet or any EVM wallet, or choose **Create a wallet for me** | Your address and QIE and QUSDC balances |
+| 5. Swap a small amount of QIE to QUSDC | The quote, pool fee and minimum received before you sign |
+| 6. Send a small amount of QUSDC to a wallet address or @handle | The review with every fee, then a success screen and the explorer link |
+| 7. Open History | Each payment with its status, counting to Completed |
 
+**Business path**
+
+| Do | See |
+|---|---|
+| 1. Sign up as above and choose **Business**; name your workspace | Your business dashboard |
+| 2. Connect and verify your receiving wallet (one signed message) | The wallet shows as verified |
+| 3. Invoices, then New invoice: add a customer, a description and a unit price, then Create and send | The invoice in the list as Sent, with its public link |
+| 4. Open the public link (/i/...) in another browser profile that has a different wallet | The invoice, the fee breakdown, and Check before you sign |
+| 5. Connect a wallet, press Pay, approve the exact amount, then confirm | Confirming on QIE, then Payment received |
+| 6. Press View your receipt | The receipt with the Verified on QIE stamp and a link to the transaction on the QIE explorer |
 ## Screens
 
 All four are the live site, captured at 1280 px.
